@@ -33,9 +33,9 @@ public final class IptvLogoLoader {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     private static final int[] MONO_COLORS = {
-            Color.parseColor("#1D4ED8"), Color.parseColor("#7C3AED"),
-            Color.parseColor("#0F766E"), Color.parseColor("#B45309"),
-            Color.parseColor("#BE123C"), Color.parseColor("#0369A1")
+            Color.parseColor("#38BDF8"), Color.parseColor("#A78BFA"),
+            Color.parseColor("#34D399"), Color.parseColor("#F59E0B"),
+            Color.parseColor("#FB7185"), Color.parseColor("#60A5FA")
     };
 
     private IptvLogoLoader() {}

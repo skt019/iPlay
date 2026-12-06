@@ -1,6 +1,10 @@
 package com.buddyapps.iplay;
 
 import android.Manifest;
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.AnimatorSet;
+import android.animation.ObjectAnimator;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
@@ -28,6 +32,9 @@ import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.AccelerateDecelerateInterpolator;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.OvershootInterpolator;
 import android.widget.AbsListView;
 import android.widget.BaseAdapter;
 import android.widget.Button;
@@ -126,7 +133,11 @@ public class MainActivity extends Activity {
     private String searchQuery = "";
     private String appliedTheme = "";
     private boolean hasLoadedLibrary = false;
+    private boolean welcomeShownThisLaunch = false;
+    private boolean welcomeFinished = false;
 
+    private FrameLayout activityContainer;
+    private FrameLayout welcomeOverlay;
     private LinearLayout rootLayout;
     private TextView subtitleTv;
     private TextView atmosPillTv;
@@ -166,13 +177,32 @@ public class MainActivity extends Activity {
         UiHelper.applyTheme(this);
         buildUi();
         UiHelper.enableFullDisplayWindow(this);
-        rootLayout.post(new Runnable() {
-            @Override public void run() {
-                checkAndShowWhatsNew(false);
-                UpdateChecker.autoCheckOnLaunch(MainActivity.this);
-            }
-        });
-        checkPermissionsAndLoad();
+        if (hasAnyMediaPermission()) {
+            permissionBox.setVisibility(View.GONE);
+            listView.setVisibility(View.VISIBLE);
+            reloadLibraryAsync(true);
+        }
+        if (welcomeOverlay == null) {
+            onWelcomeFinished();
+        }
+    }
+
+    private void onWelcomeFinished() {
+        if (welcomeFinished) return;
+        welcomeFinished = true;
+        if (isFinishing() || isDestroyed()) return;
+        if (!hasAllPermissions()) {
+            checkPermissionsAndLoad();
+        }
+        if (rootLayout != null) {
+            rootLayout.post(new Runnable() {
+                @Override public void run() {
+                    if (isFinishing() || isDestroyed()) return;
+                    checkAndShowWhatsNew(false);
+                    UpdateChecker.autoCheckOnLaunch(MainActivity.this);
+                }
+            });
+        }
     }
 
     private void checkAndShowWhatsNew(boolean forceShow) {
@@ -223,9 +253,9 @@ public class MainActivity extends Activity {
         box.addView(hdrRow);
 
         String[] notes = {
-                "• Advanced Pro UI: refreshed home/player styling, richer cards, smoother navigation and cleaner premium look across the app.",
-                "• IPTV Guide + Live: JioTV-style Guide view comes first with category browsing, plus a quick Live option to jump straight into channels.",
-                "• Faster & cleaner playback: quicker IPTV open/start, bug fixes across tabs/player, and Music Share option removed for a simpler experience."
+                "• Dark Black AMOLED Theme: pure pitch-black (#000000) across home, player, dialogs, settings & IPTV.",
+                "• Animated Welcome UI & Live + Favourite IPTV Tabs: smooth iPlay launch animation + instant Favourite tab.",
+                "• Expanded Indian Channels: Discovery, Cartoon Network, Sony SAB, Hindi Movies & more open-source live streams."
         };
         for (String line : notes) {
             TextView tv = new TextView(this);
@@ -272,6 +302,9 @@ public class MainActivity extends Activity {
             appliedTheme = settings.getTheme();
             UiHelper.applyTheme(this);
             buildUi();
+        }
+        if (welcomeOverlay == null && !welcomeFinished) {
+            onWelcomeFinished();
         }
         refreshAtmosPill();
         MusicPlaybackService.setMiniBarListener(miniBarUpdateRunnable);
@@ -353,6 +386,9 @@ public class MainActivity extends Activity {
     }
 
     private void buildUi() {
+        if (getWindow() != null && getWindow().getDecorView() != null) {
+            getWindow().getDecorView().setBackgroundColor(UiHelper.BG_DARK);
+        }
         rootLayout = new LinearLayout(this);
         rootLayout.setOrientation(LinearLayout.VERTICAL);
         UiHelper.applyRootBackdrop(rootLayout, this);
@@ -771,13 +807,212 @@ public class MainActivity extends Activity {
         rootLayout.addView(navBar);
 
         UiHelper.applySystemBarInsets(rootLayout, topBar, navBar);
-        setContentView(rootLayout);
+        activityContainer = new FrameLayout(this);
+        activityContainer.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        activityContainer.addView(rootLayout, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (!welcomeShownThisLaunch) {
+            welcomeShownThisLaunch = true;
+            welcomeOverlay = buildAndPlayWelcomeOverlay();
+            activityContainer.addView(welcomeOverlay, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        setContentView(activityContainer);
         rootLayout.requestApplyInsets();
         refreshAtmosPill();
         refreshNavStyle();
         rebuildSubHeader();
         rebuildVisibleRows();
         updateMiniPlayerBar();
+    }
+
+    private FrameLayout buildAndPlayWelcomeOverlay() {
+        final FrameLayout overlay = new FrameLayout(this);
+        UiHelper.applyRootBackdrop(overlay, this);
+        overlay.setClickable(true);
+        overlay.setFocusable(true);
+        overlay.setElevation(UiHelper.dp(this, 24));
+
+        // Ambient radial glow behind the logo & title
+        final View glowView = new View(this);
+        android.graphics.drawable.GradientDrawable glowDrawable = new android.graphics.drawable.GradientDrawable();
+        glowDrawable.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        glowDrawable.setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT);
+        glowDrawable.setGradientRadius(UiHelper.dp(this, 130));
+        glowDrawable.setColors(new int[]{
+                UiHelper.withAlpha(UiHelper.ACCENT, 88),
+                UiHelper.withAlpha(UiHelper.PURPLE, 42),
+                Color.TRANSPARENT
+        });
+        glowView.setBackground(glowDrawable);
+        FrameLayout.LayoutParams glLp = new FrameLayout.LayoutParams(
+                UiHelper.dp(this, 250), UiHelper.dp(this, 250), Gravity.CENTER);
+        glLp.bottomMargin = UiHelper.dp(this, 28);
+        glowView.setLayoutParams(glLp);
+        glowView.setAlpha(0f);
+        glowView.setScaleX(0.65f);
+        glowView.setScaleY(0.65f);
+        overlay.addView(glowView);
+
+        // Center column: Animated Logo + "iPlay" + accent bar
+        LinearLayout centerBox = new LinearLayout(this);
+        centerBox.setOrientation(LinearLayout.VERTICAL);
+        centerBox.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams cbLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        cbLp.bottomMargin = UiHelper.dp(this, 24);
+        centerBox.setLayoutParams(cbLp);
+
+        final ImageView logoIv = UiHelper.makeAppLogoView(this, 90);
+        logoIv.setAlpha(0f);
+        logoIv.setScaleX(0.55f);
+        logoIv.setScaleY(0.55f);
+        logoIv.setElevation(UiHelper.dp(this, 10));
+        centerBox.addView(logoIv);
+
+        final TextView titleTv = new TextView(this);
+        titleTv.setText("iPlay");
+        titleTv.setTextSize(42f);
+        titleTv.setTypeface(null, Typeface.BOLD);
+        titleTv.setLetterSpacing(0.06f);
+        titleTv.setGravity(Gravity.CENTER);
+        final int c1 = UiHelper.ACCENT;
+        final int c2 = UiHelper.PURPLE;
+        final int c3 = UiHelper.isLightTheme(this) ? UiHelper.TEXT_PRIMARY : Color.WHITE;
+        titleTv.getPaint().setShader(new LinearGradient(
+                0f, 0f, UiHelper.dp(this, 140), 0f,
+                new int[]{c1, c3, c2}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
+        LinearLayout.LayoutParams ttLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ttLp.topMargin = UiHelper.dp(this, 14);
+        titleTv.setLayoutParams(ttLp);
+        titleTv.setAlpha(0f);
+        titleTv.setTranslationY(UiHelper.dp(this, 22));
+        titleTv.setScaleX(0.86f);
+        titleTv.setScaleY(0.86f);
+        centerBox.addView(titleTv);
+
+        final View accentBar = new View(this);
+        accentBar.setBackground(UiHelper.makeGradientPill(
+                this, UiHelper.ACCENT, UiHelper.PURPLE, Color.TRANSPARENT, 4));
+        LinearLayout.LayoutParams abLp = new LinearLayout.LayoutParams(
+                UiHelper.dp(this, 56), UiHelper.dp(this, 3));
+        abLp.topMargin = UiHelper.dp(this, 8);
+        accentBar.setLayoutParams(abLp);
+        accentBar.setAlpha(0f);
+        accentBar.setScaleX(0f);
+        centerBox.addView(accentBar);
+
+        overlay.addView(centerBox);
+
+        // Very small developer name at the bottom: only "Santosh Thakur"
+        final TextView devTv = new TextView(this);
+        devTv.setText("Santosh Thakur");
+        devTv.setTextSize(9.5f);
+        devTv.setLetterSpacing(0.05f);
+        devTv.setTextColor(UiHelper.TEXT_SECONDARY);
+        devTv.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams devLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        devLp.bottomMargin = UiHelper.dp(this, 38);
+        devTv.setLayoutParams(devLp);
+        devTv.setAlpha(0f);
+        devTv.setTranslationY(UiHelper.dp(this, 8));
+        overlay.addView(devTv);
+
+        final boolean[] dismissed = {false};
+        final Runnable dismissAction = new Runnable() {
+            @Override public void run() {
+                if (dismissed[0]) return;
+                dismissed[0] = true;
+                overlay.animate()
+                        .alpha(0f)
+                        .scaleX(1.04f)
+                        .scaleY(1.04f)
+                        .setDuration(300)
+                        .setInterpolator(new AccelerateDecelerateInterpolator())
+                        .setListener(new AnimatorListenerAdapter() {
+                            @Override public void onAnimationEnd(Animator animation) {
+                                if (activityContainer != null) {
+                                    activityContainer.removeView(overlay);
+                                }
+                                if (welcomeOverlay == overlay) {
+                                    welcomeOverlay = null;
+                                }
+                                onWelcomeFinished();
+                            }
+                        })
+                        .start();
+            }
+        };
+
+        overlay.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                overlay.removeCallbacks(dismissAction);
+                dismissAction.run();
+            }
+        });
+
+        overlay.post(new Runnable() {
+            @Override public void run() {
+                AnimatorSet logoSet = new AnimatorSet();
+                logoSet.playTogether(
+                        ObjectAnimator.ofFloat(logoIv, View.ALPHA, 0f, 1f),
+                        ObjectAnimator.ofFloat(logoIv, View.SCALE_X, 0.55f, 1f),
+                        ObjectAnimator.ofFloat(logoIv, View.SCALE_Y, 0.55f, 1f)
+                );
+                logoSet.setDuration(560);
+                logoSet.setInterpolator(new OvershootInterpolator(1.35f));
+
+                AnimatorSet glowSet = new AnimatorSet();
+                glowSet.playTogether(
+                        ObjectAnimator.ofFloat(glowView, View.ALPHA, 0f, 0.9f),
+                        ObjectAnimator.ofFloat(glowView, View.SCALE_X, 0.65f, 1.15f),
+                        ObjectAnimator.ofFloat(glowView, View.SCALE_Y, 0.65f, 1.15f)
+                );
+                glowSet.setDuration(720);
+                glowSet.setInterpolator(new DecelerateInterpolator());
+
+                AnimatorSet titleSet = new AnimatorSet();
+                titleSet.playTogether(
+                        ObjectAnimator.ofFloat(titleTv, View.ALPHA, 0f, 1f),
+                        ObjectAnimator.ofFloat(titleTv, View.TRANSLATION_Y, UiHelper.dp(MainActivity.this, 22), 0f),
+                        ObjectAnimator.ofFloat(titleTv, View.SCALE_X, 0.86f, 1f),
+                        ObjectAnimator.ofFloat(titleTv, View.SCALE_Y, 0.86f, 1f)
+                );
+                titleSet.setStartDelay(130);
+                titleSet.setDuration(520);
+                titleSet.setInterpolator(new DecelerateInterpolator());
+
+                AnimatorSet barSet = new AnimatorSet();
+                barSet.playTogether(
+                        ObjectAnimator.ofFloat(accentBar, View.ALPHA, 0f, 1f),
+                        ObjectAnimator.ofFloat(accentBar, View.SCALE_X, 0f, 1f)
+                );
+                barSet.setStartDelay(300);
+                barSet.setDuration(420);
+                barSet.setInterpolator(new DecelerateInterpolator());
+
+                AnimatorSet devSet = new AnimatorSet();
+                devSet.playTogether(
+                        ObjectAnimator.ofFloat(devTv, View.ALPHA, 0f, 0.72f),
+                        ObjectAnimator.ofFloat(devTv, View.TRANSLATION_Y, UiHelper.dp(MainActivity.this, 8), 0f)
+                );
+                devSet.setStartDelay(380);
+                devSet.setDuration(420);
+                devSet.setInterpolator(new DecelerateInterpolator());
+
+                AnimatorSet master = new AnimatorSet();
+                master.playTogether(logoSet, glowSet, titleSet, barSet, devSet);
+                master.start();
+
+                overlay.postDelayed(dismissAction, 1550L);
+            }
+        });
+
+        return overlay;
     }
 
     private void updateMiniPlayerBar() {
@@ -940,19 +1175,91 @@ public class MainActivity extends Activity {
     }
 
     private void showQuickThemePicker() {
-                new AlertDialog.Builder(this)
-                .setTitle("Select App Theme")
-                .setItems(SettingsStore.THEMES, new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        settings.setTheme(SettingsStore.THEMES[which]);
-                        appliedTheme = settings.getTheme();
-                        UiHelper.applyTheme(MainActivity.this);
-                        buildUi();
-                        rebuildVisibleRows();
-                    }
-                })
-                .show();
+        final AlertDialog[] dlgRef = new AlertDialog[1];
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackground(UiHelper.borderedRectPx(
+                this, UiHelper.BG_MODAL, UiHelper.blendColor(UiHelper.BORDER_SUBTLE, UiHelper.ACCENT, 0.35f), 1, 18));
+        int pad = UiHelper.dp(this, 16);
+        root.setPadding(pad, pad, pad, pad);
+
+        TextView title = new TextView(this);
+        title.setText("🎨 Select App Theme");
+        title.setTextSize(17);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setTextColor(UiHelper.TEXT_PRIMARY);
+        root.addView(title);
+
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout.LayoutParams scLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 360));
+        scLp.topMargin = UiHelper.dp(this, 10);
+        scroll.setLayoutParams(scLp);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(list);
+
+        String activeTheme = settings.getTheme();
+        for (final String themeName : SettingsStore.THEMES) {
+            boolean isSel = themeName.equals(activeTheme);
+            int[] sw = UiHelper.getThemeSwatch(themeName);
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.HORIZONTAL);
+            card.setGravity(Gravity.CENTER_VERTICAL);
+            card.setBackground(UiHelper.borderedRectPx(
+                    this,
+                    isSel ? UiHelper.blendColor(UiHelper.BG_ELEVATED, sw[2], 0.16f) : UiHelper.BG_ELEVATED,
+                    isSel ? sw[2] : UiHelper.BORDER_SUBTLE, 1, 13));
+            card.setPadding(UiHelper.dp(this, 12), UiHelper.dp(this, 10),
+                    UiHelper.dp(this, 12), UiHelper.dp(this, 10));
+            LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            cLp.bottomMargin = UiHelper.dp(this, 6);
+            card.setLayoutParams(cLp);
+
+            View swatch = new View(this);
+            swatch.setBackground(UiHelper.makeGradientPill(
+                    this, sw[2], sw[3], Color.argb(110, 255, 255, 255), 16));
+            swatch.setLayoutParams(new LinearLayout.LayoutParams(
+                    UiHelper.dp(this, 26), UiHelper.dp(this, 26)));
+            card.addView(swatch);
+
+            TextView nameTv = new TextView(this);
+            nameTv.setText(themeName);
+            nameTv.setTextSize(14);
+            nameTv.setTypeface(null, isSel ? Typeface.BOLD : Typeface.NORMAL);
+            nameTv.setTextColor(UiHelper.TEXT_PRIMARY);
+            LinearLayout.LayoutParams nLp = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            nLp.leftMargin = UiHelper.dp(this, 12);
+            nameTv.setLayoutParams(nLp);
+            card.addView(nameTv);
+
+            if (isSel) {
+                TextView badge = UiHelper.makeBadge(this, "✓ ACTIVE",
+                        UiHelper.withAlpha(sw[2], 45), sw[2]);
+                card.addView(badge);
+            }
+            card.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    if (dlgRef[0] != null) dlgRef[0].dismiss();
+                    settings.setTheme(themeName);
+                    appliedTheme = settings.getTheme();
+                    UiHelper.applyTheme(MainActivity.this);
+                    buildUi();
+                    rebuildVisibleRows();
+                }
+            });
+            list.addView(card);
+        }
+        root.addView(scroll);
+
+        AlertDialog dlg = new AlertDialog.Builder(this).setView(root).create();
+        dlgRef[0] = dlg;
+        dlg.show();
+        if (dlg.getWindow() != null) {
+            dlg.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        }
     }
 
     private void showLibraryStatsDialog() {
@@ -1397,13 +1704,14 @@ public class MainActivity extends Activity {
             }
 
         } else if (activeTab == TAB_IPTV) {
+            int favCount = iptvStore.getFavouriteUrls().size();
             addProHeroCard("📡",
-                    "Live TV • IPTV Guide",
-                    iptvStore.getTotalChannelCount() + " channels • JioTV-style Guide • Live in one tap",
+                    "Live TV • iPlay",
+                    iptvStore.getTotalChannelCount() + " channels • Live Categories & Favourites",
                     UiHelper.withAlpha(Color.parseColor("#DC2626"), UiHelper.isLightTheme(this) ? 30 : 52),
                     UiHelper.withAlpha(UiHelper.ACCENT, UiHelper.isLightTheme(this) ? 30 : 44),
                     Color.parseColor("#EF4444"),
-                    "▶ Live", new Runnable() {
+                    "▶ All Channels", new Runnable() {
                         @Override public void run() {
                             iptvFavOnly = false;
                             iptvViewMode = 1;
@@ -1416,45 +1724,49 @@ public class MainActivity extends Activity {
                         @Override public void run() { syncIptvChannelsAsync(false); }
                     });
 
-            // Guide / Live toggle (Guide first, like JioTV)
+            // Live / Favourite tabs (Guide is integrated directly inside Live)
             LinearLayout modeRow = new LinearLayout(this);
             modeRow.setOrientation(LinearLayout.HORIZONTAL);
             LinearLayout.LayoutParams mrLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             mrLp.topMargin = UiHelper.dp(this, 8);
             modeRow.setLayoutParams(mrLp);
-            TextView guideMode = UiHelper.makePill(this, "🗂 Guide", iptvViewMode == 0 && "All".equalsIgnoreCase(iptvCategoryFilter) && !iptvFavOnly);
-            LinearLayout.LayoutParams gmLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            gmLp.rightMargin = UiHelper.dp(this, 6);
-            guideMode.setLayoutParams(gmLp);
-            guideMode.setGravity(Gravity.CENTER);
-            guideMode.setPadding(0, UiHelper.dp(this, 9), 0, UiHelper.dp(this, 9));
-            guideMode.setOnClickListener(new View.OnClickListener() {
+            TextView liveTab = UiHelper.makePill(this, "📺 Live", !iptvFavOnly);
+            LinearLayout.LayoutParams lmLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            lmLp.rightMargin = UiHelper.dp(this, 6);
+            liveTab.setLayoutParams(lmLp);
+            liveTab.setGravity(Gravity.CENTER);
+            liveTab.setPadding(0, UiHelper.dp(this, 9), 0, UiHelper.dp(this, 9));
+            liveTab.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
-                    iptvViewMode = 0;
                     iptvFavOnly = false;
+                    iptvViewMode = 0;
                     iptvCategoryFilter = "All";
                     rebuildSubHeader();
                     rebuildVisibleRows();
                 }
             });
-            modeRow.addView(guideMode);
-            TextView liveMode = UiHelper.makePill(this, "📺 Live", iptvViewMode == 1 || !"All".equalsIgnoreCase(iptvCategoryFilter) || iptvFavOnly);
-            LinearLayout.LayoutParams lmLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            liveMode.setLayoutParams(lmLp);
-            liveMode.setGravity(Gravity.CENTER);
-            liveMode.setPadding(0, UiHelper.dp(this, 9), 0, UiHelper.dp(this, 9));
-            liveMode.setOnClickListener(new View.OnClickListener() {
+            modeRow.addView(liveTab);
+
+            String favTabLabel = favCount > 0 ? ("★ Favourite (" + favCount + ")") : "★ Favourite";
+            TextView favTab = UiHelper.makePill(this, favTabLabel, iptvFavOnly);
+            LinearLayout.LayoutParams fmLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            favTab.setLayoutParams(fmLp);
+            favTab.setGravity(Gravity.CENTER);
+            favTab.setPadding(0, UiHelper.dp(this, 9), 0, UiHelper.dp(this, 9));
+            favTab.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
+                    iptvFavOnly = true;
                     iptvViewMode = 1;
+                    iptvCategoryFilter = "All";
                     rebuildSubHeader();
                     rebuildVisibleRows();
                 }
             });
-            modeRow.addView(liveMode);
+            modeRow.addView(favTab);
             subHeaderBox.addView(modeRow);
 
-            if (iptvViewMode == 1 || !"All".equalsIgnoreCase(iptvCategoryFilter) || iptvFavOnly) {
+            if (!iptvFavOnly) {
                 HorizontalScrollView catScroll = new HorizontalScrollView(this);
                 catScroll.setHorizontalScrollBarEnabled(false);
                 LinearLayout.LayoutParams csLp = new LinearLayout.LayoutParams(
@@ -1465,18 +1777,19 @@ public class MainActivity extends Activity {
                 chips.setOrientation(LinearLayout.HORIZONTAL);
                 chips.setPadding(0, UiHelper.dp(this, 4), 0, UiHelper.dp(this, 4));
 
-                int favCount = iptvStore.getFavouriteUrls().size();
                 List<String> cats = new ArrayList<>();
+                cats.add("__CATEGORIES__");
                 cats.add("All");
-                cats.add("★ Favourites");
                 for (IptvStore.CategorySummary cs : iptvStore.getCategorySummaries()) {
                     if (!cats.contains(cs.name)) cats.add(cs.name);
                 }
                 for (int i = 0; i < cats.size(); i++) {
                     final String cName = cats.get(i);
-                    final boolean isFavChip = "★ Favourites".equals(cName);
-                    boolean selected = isFavChip ? iptvFavOnly : (!iptvFavOnly && cName.equalsIgnoreCase(iptvCategoryFilter));
-                    String lbl = isFavChip ? ("★ Favourites (" + favCount + ")")
+                    final boolean isCatsChip = "__CATEGORIES__".equals(cName);
+                    boolean selected = isCatsChip
+                            ? (iptvViewMode == 0 && "All".equalsIgnoreCase(iptvCategoryFilter))
+                            : (iptvViewMode == 1 && cName.equalsIgnoreCase(iptvCategoryFilter));
+                    String lbl = isCatsChip ? "🗂 Categories"
                             : ("All".equals(cName) ? "📺 All Channels" : (categoryEmoji(cName) + " " + cName));
                     TextView p = UiHelper.makePill(this, lbl, selected);
                     p.setTextSize(11);
@@ -1486,9 +1799,14 @@ public class MainActivity extends Activity {
                     p.setLayoutParams(lp);
                     p.setOnClickListener(new View.OnClickListener() {
                         @Override public void onClick(View v) {
-                            iptvViewMode = 1;
-                            if (isFavChip) { iptvFavOnly = true; iptvCategoryFilter = "All"; }
-                            else { iptvFavOnly = false; iptvCategoryFilter = cName; }
+                            iptvFavOnly = false;
+                            if (isCatsChip) {
+                                iptvViewMode = 0;
+                                iptvCategoryFilter = "All";
+                            } else {
+                                iptvViewMode = 1;
+                                iptvCategoryFilter = cName;
+                            }
                             rebuildSubHeader();
                             rebuildVisibleRows();
                         }
@@ -1499,7 +1817,7 @@ public class MainActivity extends Activity {
                 subHeaderBox.addView(catScroll);
             } else {
                 TextView hint = new TextView(this);
-                hint.setText("  Choose a category below, or tap Live for all channels");
+                hint.setText("  Tap ☆ on any Live TV channel to add or remove it here");
                 hint.setTextColor(UiHelper.TEXT_SECONDARY);
                 hint.setTextSize(11);
                 LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(
@@ -2060,22 +2378,22 @@ public class MainActivity extends Activity {
             }
 
         } else if (activeTab == TAB_IPTV) {
-            boolean guideHome = (iptvViewMode == 0) && "All".equalsIgnoreCase(iptvCategoryFilter) && !iptvFavOnly && searchQuery.isEmpty();
-            if (guideHome) {
-                // JioTV-style Guide first: favourites on top, then category cards
-                displayRows.addAll(iptvStore.getChannelsOrdered("All", "", true));
+            boolean liveCategoriesHome = !iptvFavOnly && (iptvViewMode == 0)
+                    && "All".equalsIgnoreCase(iptvCategoryFilter) && searchQuery.isEmpty();
+            if (liveCategoriesHome) {
+                // JioTV-style categories inside Live tab
                 displayRows.addAll(iptvStore.getCategorySummaries());
             } else {
-                // Live view / category drilldown / search / favourites
+                // All channels / category drilldown / search / Favourite tab
                 displayRows.addAll(iptvStore.getChannelsOrdered(iptvCategoryFilter, searchQuery, iptvFavOnly));
             }
             if (iptvStore.getSourceUrls().isEmpty() && iptvStore.getTotalChannelCount() == 0) {
                 emptyTv.setText("No IPTV source. Tap ⚙ to add an M3U URL, or Sync to load channels.");
-            } else if (guideHome) {
-                emptyTv.setText("No categories yet. Tap 🔄 Sync to load live TV guide.");
+            } else if (liveCategoriesHome) {
+                emptyTv.setText("No categories yet. Tap 🔄 Sync to load Live TV channels.");
             } else {
                 emptyTv.setText(iptvFavOnly
-                        ? "No favourite channels yet. Tap ☆ on a channel to pin it."
+                        ? "No favourite channels yet. Tap ☆ on any channel in Live to add it here."
                         : "No channels found. Tap 🔄 Sync or try another category.");
             }
 
@@ -2956,7 +3274,10 @@ public class MainActivity extends Activity {
                 h.wrapper.addView(card);
 
                 h.logoTile = new FrameLayout(MainActivity.this);
-                h.logoTile.setBackground(UiHelper.roundRectPx(MainActivity.this, Color.parseColor("#F3F3F7"), 10));
+                boolean isAmoled = UiHelper.isPureBlackAmoled(MainActivity.this);
+                h.logoTile.setBackground(isAmoled
+                        ? UiHelper.borderedRectPx(MainActivity.this, Color.parseColor("#121218"), Color.parseColor("#242430"), 1, 10)
+                        : UiHelper.roundRectPx(MainActivity.this, Color.parseColor("#F3F3F7"), 10));
                 h.logoTile.setClipToOutline(true);
                 h.logoTile.setElevation(UiHelper.dp(MainActivity.this, 1));
                 h.logoTile.setLayoutParams(new LinearLayout.LayoutParams(
@@ -3031,7 +3352,7 @@ public class MainActivity extends Activity {
                         if (h.boundChannel == null) return;
                         boolean added = iptvStore.toggleFavourite(h.boundChannel.url);
                         Toast.makeText(MainActivity.this,
-                                added ? "★ Pinned to top of IPTV" : "Removed from IPTV Favourites",
+                                added ? "★ Added to Favourite tab" : "Removed from Favourite",
                                 Toast.LENGTH_SHORT).show();
                         rebuildSubHeader();
                         rebuildVisibleRows();
@@ -3744,7 +4065,7 @@ public class MainActivity extends Activity {
     }
 
     private void showIptvChannelMenu(final IptvStore.Channel ch) {
-        final String favLbl = ch.isFavourite ? "★ Remove from Top Favourites" : "☆ Pin to Top Favourites";
+        final String favLbl = ch.isFavourite ? "★ Remove from Favourite" : "☆ Add to Favourite";
         String[] opts = {"▶ Watch Live Channel", favLbl, "🗑 Delete Channel"};
         new AlertDialog.Builder(this)
                 .setTitle(ch.name)
@@ -3755,7 +4076,7 @@ public class MainActivity extends Activity {
                         } else if (which == 1) {
                             boolean added = iptvStore.toggleFavourite(ch.url);
                             Toast.makeText(MainActivity.this,
-                                    added ? "★ Pinned to top of IPTV" : "Removed from IPTV Favourites",
+                                    added ? "★ Added to Favourite tab" : "Removed from Favourite",
                                     Toast.LENGTH_SHORT).show();
                             rebuildSubHeader();
                             rebuildVisibleRows();

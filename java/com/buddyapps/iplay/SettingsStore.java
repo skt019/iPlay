@@ -14,6 +14,7 @@ public class SettingsStore {
 
     public static final String THEME_MIDNIGHT = "Midnight Dark";
     public static final String THEME_GLASS = "Glass Look";
+    public static final String THEME_DARK_BLACK_AMOLED = "Dark Black AMOLED";
     public static final String THEME_AMOLED = "AMOLED Black";
     public static final String THEME_OCEAN = "Ocean Blue";
     public static final String THEME_PURPLE = "Royal Purple";
@@ -26,7 +27,7 @@ public class SettingsStore {
     public static final String THEME_LIGHT = "Light Clean";
     public static final String THEME_LAVENDER = "Soft Lavender";
     public static final String[] THEMES = {
-            THEME_MIDNIGHT, THEME_GLASS, THEME_AMOLED, THEME_OCEAN, THEME_PURPLE,
+            THEME_MIDNIGHT, THEME_DARK_BLACK_AMOLED, THEME_GLASS, THEME_OCEAN, THEME_PURPLE,
             THEME_CRIMSON, THEME_EMERALD, THEME_AMBER, THEME_CYBER,
             THEME_COBALT, THEME_ROSEGOLD, THEME_LIGHT, THEME_LAVENDER
     };
@@ -99,7 +100,15 @@ public class SettingsStore {
     }
 
     public String getTheme() { return prefs.getString("theme", THEME_MIDNIGHT); }
-    public void setTheme(String t) { prefs.edit().putString("theme", t).apply(); }
+    public void setTheme(String t) {
+        if (t != null && !THEME_DARK_BLACK_AMOLED.equals(t) && !THEME_AMOLED.equals(t)) {
+            prefs.edit().putString("last_non_amoled_theme", t).apply();
+        }
+        prefs.edit().putString("theme", t).apply();
+    }
+    public String getLastNonAmoledTheme() {
+        return prefs.getString("last_non_amoled_theme", THEME_MIDNIGHT);
+    }
 
     public String getRotateMode() { return prefs.getString("rotate_mode", ROTATE_AUTO_SENSOR); }
     public void setRotateMode(String m) { prefs.edit().putString("rotate_mode", m).apply(); }

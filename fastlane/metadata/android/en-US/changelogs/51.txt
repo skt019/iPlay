@@ -1,0 +1,4 @@
+v9.8
+- Animated Welcome UI on launch featuring iPlay branding and subtle Santosh Thakur developer credit.
+- Live TV IPTV redesigned with Live (categories + channels) and Favourite tabs.
+- Expanded to 1,609 live Indian channels (Discovery, Cartoon Network, Sony SAB, Star, Zee & Movies).

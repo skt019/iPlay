@@ -89,18 +89,20 @@ public class UiHelper {
                     Color.argb(138, 255, 255, 255)
             };
         }
-        int bgDark, bgCard, bgElev, bgNav, accent, accentDim, purple, txtPri, txtSec, border;
-        if (SettingsStore.THEME_AMOLED.equals(t)) {
+        int bgDark, bgCard, bgModal, bgElev, bgNav, accent, accentDim, purple, txtPri, txtSec, border;
+        if (SettingsStore.THEME_DARK_BLACK_AMOLED.equals(t) || SettingsStore.THEME_AMOLED.equals(t)) {
             bgDark = Color.parseColor("#000000");
-            bgCard = Color.parseColor("#0C0E14");
-            bgElev = Color.parseColor("#171A24");
-            bgNav = Color.parseColor("#050608");
+            bgCard = Color.parseColor("#000000");
+            bgModal = Color.parseColor("#050507");
+            bgElev = Color.parseColor("#08080C");
+            bgNav = Color.parseColor("#000000");
             accent = Color.parseColor("#38BDF8");
-            accentDim = Color.parseColor("#12304A");
-            purple = Color.parseColor("#A78BFA");
-            txtPri = Color.parseColor("#FFFFFF");
-            txtSec = Color.parseColor("#94A3B8");
-            border = Color.parseColor("#1E2433");
+            accentDim = Color.parseColor("#0B2033");
+            purple = Color.parseColor("#818CF8");
+            txtPri = Color.parseColor("#F8FAFC");
+            txtSec = Color.parseColor("#8A93A6");
+            border = Color.parseColor("#181822");
+            return new int[]{bgDark, bgCard, bgModal, bgElev, bgNav, accent, accentDim, purple, txtPri, txtSec, border};
         } else if (SettingsStore.THEME_OCEAN.equals(t)) {
             bgDark = Color.parseColor("#06131E");
             bgCard = Color.parseColor("#0D2133");
@@ -230,6 +232,11 @@ public class UiHelper {
         return SettingsStore.THEME_GLASS.equals(new SettingsStore(ctx).getTheme());
     }
 
+    public static boolean isPureBlackAmoled(Context ctx) {
+        String t = new SettingsStore(ctx).getTheme();
+        return SettingsStore.THEME_DARK_BLACK_AMOLED.equals(t) || SettingsStore.THEME_AMOLED.equals(t);
+    }
+
     public static int withAlpha(int color, int alpha) {
         int a = Math.max(0, Math.min(255, alpha));
         return (color & 0x00FFFFFF) | (a << 24);
@@ -256,10 +263,11 @@ public class UiHelper {
         if (root == null) return;
         if (isGlassTheme(ctx)) {
             root.setBackground(new GlassBackdropDrawable());
+        } else if (isPureBlackAmoled(ctx)) {
+            root.setBackgroundColor(Color.BLACK);
         } else {
             boolean light = isLightTheme(ctx);
-            boolean amoled = SettingsStore.THEME_AMOLED.equals(new SettingsStore(ctx).getTheme());
-            root.setBackground(new ProThemeBackdropDrawable(BG_DARK, ACCENT, PURPLE, light, amoled));
+            root.setBackground(new ProThemeBackdropDrawable(BG_DARK, ACCENT, PURPLE, light, false));
         }
     }
 
@@ -269,6 +277,15 @@ public class UiHelper {
         float[] radii = topRounded
                 ? new float[]{r, r, r, r, 0, 0, 0, 0}
                 : new float[]{0, 0, 0, 0, r, r, r, r};
+        if (isPureBlackAmoled(ctx)) {
+            GradientDrawable base = new GradientDrawable();
+            base.setColor(Color.BLACK);
+            base.setCornerRadii(radii);
+            base.setStroke(dp(ctx, 1), BORDER_SUBTLE);
+            dock.setBackground(base);
+            dock.setElevation(0f);
+            return;
+        }
         if (isGlassTheme(ctx)) {
             GradientDrawable base = new GradientDrawable(
                     GradientDrawable.Orientation.TL_BR,
@@ -488,6 +505,14 @@ public class UiHelper {
     }
 
     public static Drawable makeGradientCard(Context ctx, int startCol, int endCol, int strokeCol, int strokeDp, int radiusDp) {
+        if (isPureBlackAmoled(ctx)) {
+            GradientDrawable amoledBody = new GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    new int[]{blendColor(Color.BLACK, startCol, 0.14f), Color.BLACK});
+            amoledBody.setCornerRadius(dp(ctx, radiusDp));
+            amoledBody.setStroke(dp(ctx, strokeDp), blendColor(BORDER_SUBTLE, strokeCol, 0.45f));
+            return amoledBody;
+        }
         int rad = dp(ctx, radiusDp);
         GradientDrawable body = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
@@ -544,6 +569,13 @@ public class UiHelper {
             int inset = dp(ctx, 1);
             ld.setLayerInset(1, inset, inset, inset, inset);
             return ld;
+        }
+        if (isPureBlackAmoled(ctx) && (fillColor == BG_CARD || fillColor == BG_ELEVATED || fillColor == BG_MODAL)) {
+            GradientDrawable d = new GradientDrawable();
+            d.setColor(fillColor);
+            d.setStroke(dp(ctx, strokeDp), strokeColor);
+            d.setCornerRadius(dp(ctx, radiusDp));
+            return d;
         }
         if (fillColor == BG_CARD || fillColor == BG_ELEVATED || fillColor == BG_MODAL) {
             boolean light = isLightTheme(ctx);

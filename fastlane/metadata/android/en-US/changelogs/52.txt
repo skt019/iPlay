@@ -1,0 +1,4 @@
+v9.9
+- Added Dark Black AMOLED theme option (and 1-tap toggle in Settings) turning the entire app pure #000000 pitch-black.
+- Animated Welcome UI on launch featuring iPlay branding and Santosh Thakur credit.
+- Live TV IPTV redesigned with Live and Favourite tabs + 1,609 live Indian channels.

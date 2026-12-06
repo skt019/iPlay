@@ -52,6 +52,9 @@ public class SettingsActivity extends Activity {
 
     private void buildUi() {
         UiHelper.applyTheme(this);
+        if (getWindow() != null && getWindow().getDecorView() != null) {
+            getWindow().getDecorView().setBackgroundColor(UiHelper.BG_DARK);
+        }
 
         rootLayout = new LinearLayout(this);
         rootLayout.setOrientation(LinearLayout.VERTICAL);
@@ -353,7 +356,7 @@ public class SettingsActivity extends Activity {
                     @Override public void run() { showEditIptvUrlDialog(); }
                 });
         addActionRow("Update Indian IPTV Channels",
-                "Reload uploaded 1,268-channel playlist & configured custom M3U URLs",
+                "Reload bundled Indian playlist & configured custom M3U URLs",
                 new Runnable() {
                     @Override public void run() { runIptvSyncInSettings(); }
                 });
@@ -362,8 +365,8 @@ public class SettingsActivity extends Activity {
                 new Runnable() {
                     @Override public void run() { confirmDeleteIptvSettings(); }
                 });
-        addActionRow("Restore Uploaded IPTV Playlist (1,268 Channels)",
-                "Your complete uploaded Indian IPTV playlist with channel logos",
+        addActionRow("Restore Bundled IPTV Playlist (" + iptvCount + " Channels)",
+                "Complete Indian IPTV playlist (Discovery, Cartoon, Sony SAB, Movies & more)",
                 new Runnable() {
                     @Override public void run() {
                         iptvStore.restoreDefaultIndiaSource();
@@ -948,6 +951,7 @@ public class SettingsActivity extends Activity {
         String sym = "⚙";
         String c1 = "#38BDF8", c2 = "#2563EB";
         if (lo.contains("music shar")) { sym = "🎧"; c1 = "#EC4899"; c2 = "#8B5CF6"; }
+        else if (lo.contains("amoled") || lo.contains("dark black")) { sym = "🌑"; c1 = "#1E293B"; c2 = "#09090B"; }
         else if (lo.contains("theme")) { sym = "🎨"; c1 = "#F59E0B"; c2 = "#EC4899"; }
         else if (lo.contains("clock") || lo.contains("battery")) { sym = "🕒"; c1 = "#06B6D4"; c2 = "#3B82F6"; }
         else if (lo.contains("rotat") || lo.contains("aspect") || lo.contains("pip") || lo.contains("speed")) { sym = "🎬"; c1 = "#0EA5E9"; c2 = "#6366F1"; }

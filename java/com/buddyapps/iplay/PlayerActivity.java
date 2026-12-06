@@ -827,8 +827,9 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         rootLayout.addView(touchLayer);
 
         // Full-Screen Atmospheric Now Playing Music Interface
+        final boolean amoledMode = UiHelper.isPureBlackAmoled(this);
         musicCardView = new FrameLayout(this);
-        musicCardView.setBackgroundColor(Color.parseColor("#060912"));
+        musicCardView.setBackgroundColor(amoledMode ? Color.BLACK : Color.parseColor("#060912"));
         musicCardView.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         musicCardView.setVisibility(View.GONE);
@@ -836,7 +837,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         // Soft full-screen ambient backdrop artwork (blurred/dimmed tone behind scrim)
         musicFallbackArtIv = new ImageView(this);
         musicFallbackArtIv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        musicFallbackArtIv.setAlpha(0.55f);
+        musicFallbackArtIv.setAlpha(amoledMode ? 0.22f : 0.55f);
         musicFallbackArtIv.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         String coverAssetPath = SettingsStore.STUDIO_COVERS[settings.getStudioCoverIndex()];
@@ -848,23 +849,30 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
         musicArtIv = new ImageView(this);
         musicArtIv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        musicArtIv.setAlpha(0.50f);
+        musicArtIv.setAlpha(amoledMode ? 0.20f : 0.50f);
         musicArtIv.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         musicCardView.addView(musicArtIv);
 
-        // Rich midnight gradient scrim over ambient art
+        // Rich midnight gradient scrim over ambient art (pure pitch black in AMOLED mode)
         View musicScrim = new View(this);
         musicScrim.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         GradientDrawable scrimGrad = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{
-                        Color.argb(215, 6, 9, 18),
-                        Color.argb(120, 10, 15, 32),
-                        Color.argb(200, 6, 9, 18),
-                        Color.argb(250, 5, 7, 14)
-                });
+                amoledMode
+                        ? new int[]{
+                                Color.argb(242, 0, 0, 0),
+                                Color.argb(210, 0, 0, 0),
+                                Color.argb(245, 0, 0, 0),
+                                Color.BLACK
+                        }
+                        : new int[]{
+                                Color.argb(215, 6, 9, 18),
+                                Color.argb(120, 10, 15, 32),
+                                Color.argb(200, 6, 9, 18),
+                                Color.argb(250, 5, 7, 14)
+                        });
         musicScrim.setBackground(scrimGrad);
         musicCardView.addView(musicScrim);
 
@@ -1141,7 +1149,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicAtmosChipTv.setEllipsize(TextUtils.TruncateAt.END);
         musicAtmosChipTv.setTextColor(Color.WHITE);
         musicAtmosChipTv.setBackground(UiHelper.borderedRectPx(
-                this, Color.argb(185, 20, 25, 38), UiHelper.BORDER_SUBTLE, 1, 18));
+                this, amoledMode ? Color.parseColor("#08080C") : Color.argb(185, 20, 25, 38), UiHelper.BORDER_SUBTLE, 1, 18));
         musicAtmosChipTv.setPadding(UiHelper.dp(this, 12), UiHelper.dp(this, 8),
                 UiHelper.dp(this, 12), UiHelper.dp(this, 8));
         LinearLayout.LayoutParams acLp = new LinearLayout.LayoutParams(
@@ -1588,7 +1596,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         // YouTube-style Video Frame Preview Card shown while dragging seekbar
         seekPreviewCard = new FrameLayout(this);
         seekPreviewCard.setBackground(UiHelper.borderedRectPx(
-                this, Color.parseColor("#0A0E19"), UiHelper.ACCENT, 2, 12));
+                this, amoledMode ? Color.BLACK : Color.parseColor("#0A0E19"), UiHelper.ACCENT, 2, 12));
         seekPreviewCard.setElevation(UiHelper.dp(this, 10));
         final float pvRadius = UiHelper.dp(this, 12);
         seekPreviewCard.setOutlineProvider(new ViewOutlineProvider() {
@@ -1606,7 +1614,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
         seekPreviewIv = new ImageView(this);
         seekPreviewIv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        seekPreviewIv.setBackgroundColor(Color.parseColor("#0B101D"));
+        seekPreviewIv.setBackgroundColor(amoledMode ? Color.BLACK : Color.parseColor("#0B101D"));
         seekPreviewIv.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         seekPreviewCard.addView(seekPreviewIv);

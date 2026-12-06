@@ -22,7 +22,7 @@
 
 - **Official Website:** [https://skt019.github.io/iPlay/](https://skt019.github.io/iPlay/)
 - **Latest Release:** [Releases Page](https://github.com/skt019/iPlay/releases/latest)
-- **Direct APK Download:** [iPlay-v9.7.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.7.apk)
+- **Direct APK Download:** [iPlay-v9.9.1.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.9.1.apk)
 - **Obtainium Config:** [`obtainium.json`](obtainium.json) · **Source URL for Obtainium:** `https://github.com/skt019/iPlay`
 - **License:** [MIT License](LICENSE)
 
@@ -34,7 +34,7 @@
 
 iPlay is **not published on Google Play**, so Android shows its standard one-time
 “install unknown apps / Play Protect” confirmation for any downloaded APK. Tap **Install**
-or **Install anyway**. Starting with `v9.7` the app no longer requests
+or **Install anyway**. Starting with `v9.6+` the app no longer requests
 `REQUEST_INSTALL_PACKAGES`, no longer installs APKs itself, and no longer asks for
 Bluetooth or location permissions — updates simply open the official download page in your
 browser. For silent auto-updates without repeat prompts, add the repository URL in
