@@ -233,15 +233,22 @@ public class DolbyAudioEngine {
     public void applySpeakerBalance(MediaPlayer mp) {
         if (mp == null) return;
         float[] lr = computeSpeakerLrVolume();
-        try { mp.setVolume(lr[0], lr[1]); } catch (Throwable ignored) {}
-        applyDynamicsChannelGain(lr[0], lr[1]);
+        try {
+            // Brief micro-nudge guarantees AudioTrack commits non-zero volume to EffectChain
+            float lNudge = (lr[0] > 0.02f) ? Math.max(0.01f, lr[0] * 0.996f) : lr[0];
+            float rNudge = (lr[1] > 0.02f) ? Math.max(0.01f, lr[1] * 0.996f) : lr[1];
+            mp.setVolume(lNudge, rNudge);
+            mp.setVolume(lr[0], lr[1]);
+        } catch (Throwable ignored) {}
     }
 
     public void applySpeakerBalance(UniversalPlayer p) {
         if (p == null) return;
         float[] lr = computeSpeakerLrVolume();
+        float lNudge = (lr[0] > 0.02f) ? Math.max(0.01f, lr[0] * 0.996f) : lr[0];
+        float rNudge = (lr[1] > 0.02f) ? Math.max(0.01f, lr[1] * 0.996f) : lr[1];
+        p.setVolume(lNudge, rNudge);
         p.setVolume(lr[0], lr[1]);
-        applyDynamicsChannelGain(lr[0], lr[1]);
         p.applyDolbyToVlcIfNeeded(this);
     }
 
@@ -475,7 +482,47 @@ public class DolbyAudioEngine {
     }
 
     public boolean hasActiveEffects() {
-        return virtualizer != null || equalizer != null || bassBoost != null || dynamicsProcessing != null;
+        return virtualizer != null || equalizer != null || bassBoost != null || loudnessEnhancer != null;
+    }
+
+    private boolean isMasterMonoEnabled() {
+        try {
+            return android.provider.Settings.System.getInt(
+                    context.getContentResolver(), "master_mono", 0) == 1;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static volatile Boolean cachedUnsafeHalEffects = null;
+
+    /**
+     * On Android 12+ (especially AIDL EffectHAL and Xiaomi/Dolby DAP devices with Music Volume
+     * Listener), attaching HAL effects carrying EFFECT_FLAG_VOLUME_CTRL (Equalizer, BassBoost,
+     * Virtualizer, DynamicsProcessing) intercepts EffectChain::findVolumeControl_l() and leaves
+     * AudioTrack gain at -inf (silence). Skipping them keeps AudioMixer output crystal clear.
+     */
+    private boolean shouldSkipHalVolumeControlEffects() {
+        if (Build.VERSION.SDK_INT >= 31) return true;
+        Boolean cached = cachedUnsafeHalEffects;
+        if (cached != null) return cached;
+        boolean unsafe = false;
+        try {
+            AudioEffect.Descriptor[] descs = AudioEffect.queryEffects();
+            if (descs != null) {
+                for (AudioEffect.Descriptor d : descs) {
+                    if (d != null && d.name != null) {
+                        String n = d.name.toLowerCase(java.util.Locale.US);
+                        if (n.contains("volume listener") || n.contains("dap") || n.contains("misound")) {
+                            unsafe = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+        cachedUnsafeHalEffects = unsafe;
+        return unsafe;
     }
 
     public synchronized void reattachSession() {
@@ -493,23 +540,18 @@ public class DolbyAudioEngine {
         }
         releaseEffects();
         this.currentSessionId = audioSessionId;
-        try { virtualizer = new Virtualizer(EFFECT_PRIORITY, audioSessionId); } catch (Throwable ignored) { virtualizer = null; }
-        try { equalizer = new Equalizer(EFFECT_PRIORITY, audioSessionId); } catch (Throwable ignored) { equalizer = null; }
-        try { bassBoost = new BassBoost(EFFECT_PRIORITY, audioSessionId); } catch (Throwable ignored) { bassBoost = null; }
-        try { loudnessEnhancer = new LoudnessEnhancer(audioSessionId); } catch (Throwable ignored) { loudnessEnhancer = null; }
-        try { presetReverb = new PresetReverb(EFFECT_PRIORITY, audioSessionId); } catch (Throwable ignored) { presetReverb = null; }
-        if (Build.VERSION.SDK_INT >= 28) {
-            try {
-                // Pure anti-clipping Limiter stage only (no MBC/PostEq fighting hardware Equalizer)
-                DynamicsProcessing.Config cfg = new DynamicsProcessing.Config.Builder(
-                        DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
-                        2, false, 0, false, 0, false, 0, true
-                ).build();
-                dynamicsProcessing = new DynamicsProcessing(EFFECT_PRIORITY, audioSessionId, cfg);
-            } catch (Throwable ignored) {
-                dynamicsProcessing = null;
-            }
+        if (!shouldSkipHalVolumeControlEffects()) {
+            try { virtualizer = new Virtualizer(EFFECT_PRIORITY, audioSessionId); } catch (Throwable ignored) { virtualizer = null; }
+            try { equalizer = new Equalizer(EFFECT_PRIORITY, audioSessionId); } catch (Throwable ignored) { equalizer = null; }
+            try { bassBoost = new BassBoost(EFFECT_PRIORITY, audioSessionId); } catch (Throwable ignored) { bassBoost = null; }
+        } else {
+            virtualizer = null;
+            equalizer = null;
+            bassBoost = null;
         }
+        loudnessEnhancer = null;
+        presetReverb = null;
+        dynamicsProcessing = null;
         applyCurrentSettings();
     }
 
@@ -552,10 +594,10 @@ public class DolbyAudioEngine {
         float lfeScale = atmos71 ? (getSpeakerLevel(3) / 100f) : 1.0f;
         float centerScale = atmos71 ? (getSpeakerLevel(2) / 100f) : 1.0f;
 
-        // 1) Virtualizer: crisp 3D spatial width; capped <=460 on Bluetooth to prevent phase blur
+        // 1) Virtualizer: crisp 3D spatial width; disabled when system Master Mono is enabled
         if (virtualizer != null) {
             try {
-                boolean virtOn = enabled && surround > 25;
+                boolean virtOn = enabled && surround > 25 && !isMasterMonoEnabled();
                 virtualizer.setEnabled(virtOn);
                 if (virtOn) {
                     int preferredMode;
@@ -626,13 +668,16 @@ public class DolbyAudioEngine {
         float[] curLr = computeSpeakerLrVolume();
         applyDynamicsChannelGain(curLr[0], curLr[1]);
 
-        // 5) LoudnessEnhancer ONLY when user explicitly boosts volume > 100% or enables Night Mode
+        // 5) LoudnessEnhancer ONLY when safe on HAL & user explicitly boosts volume > 100% or Night Mode
+        int extraBoostMb = (volBoost - 100) * 18;
+        int nightMb = night ? 420 : 0;
+        int totalMb = extraBoostMb + nightMb;
+        boolean boostOn = !shouldSkipHalVolumeControlEffects() && enabled && totalMb > 40;
+        if (boostOn && loudnessEnhancer == null && currentSessionId > 0) {
+            try { loudnessEnhancer = new LoudnessEnhancer(currentSessionId); } catch (Throwable ignored) { loudnessEnhancer = null; }
+        }
         if (loudnessEnhancer != null) {
             try {
-                int extraBoostMb = (volBoost - 100) * 18;
-                int nightMb = night ? 420 : 0;
-                int totalMb = extraBoostMb + nightMb;
-                boolean boostOn = enabled && totalMb > 40;
                 loudnessEnhancer.setEnabled(boostOn);
                 if (boostOn) {
                     loudnessEnhancer.setTargetGain(Math.min(1400, totalMb));
@@ -640,9 +685,13 @@ public class DolbyAudioEngine {
             } catch (Throwable ignored) {}
         }
 
+        boolean revOn = !shouldSkipHalVolumeControlEffects()
+                && ((enabled && reverbIdx > 0 && reverbIdx < REVERB_PRESETS.length) || spatial8dMode);
+        if (revOn && presetReverb == null && currentSessionId > 0) {
+            try { presetReverb = new PresetReverb(EFFECT_PRIORITY, currentSessionId); } catch (Throwable ignored) { presetReverb = null; }
+        }
         if (presetReverb != null) {
             try {
-                boolean revOn = (enabled && reverbIdx > 0 && reverbIdx < REVERB_PRESETS.length) || spatial8dMode;
                 presetReverb.setEnabled(revOn);
                 if (revOn) {
                     short preset = (reverbIdx > 0 && reverbIdx < REVERB_PRESETS.length)
@@ -727,6 +776,37 @@ public class DolbyAudioEngine {
         if (presetReverb != null) { try { presetReverb.release(); } catch (Throwable ignored) {} presetReverb = null; }
         if (dynamicsProcessing != null) { try { dynamicsProcessing.release(); } catch (Throwable ignored) {} dynamicsProcessing = null; }
         currentSessionId = 0;
+    }
+
+    /** Returns a diagnostic key if the OS/device is silencing media playback, else null. */
+    @SuppressWarnings("deprecation")
+    public static String diagnoseAudioOutputBlock(Context ctx) {
+        if (ctx == null) return null;
+        try {
+            android.app.AppOpsManager aom =
+                    (android.app.AppOpsManager) ctx.getSystemService(Context.APP_OPS_SERVICE);
+            if (aom != null) {
+                int uid = android.os.Process.myUid();
+                String pkg = ctx.getPackageName();
+                int mode = (Build.VERSION.SDK_INT >= 29)
+                        ? aom.unsafeCheckOpNoThrow("android:play_audio", uid, pkg)
+                        : aom.checkOpNoThrow("android:play_audio", uid, pkg);
+                if (mode != android.app.AppOpsManager.MODE_ALLOWED) {
+                    return "APPOPS_PLAY_AUDIO_BLOCKED";
+                }
+            }
+        } catch (Throwable ignored) {}
+        try {
+            AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+            if (am != null) {
+                int vol = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+                boolean muted = (Build.VERSION.SDK_INT >= 23) && am.isStreamMute(AudioManager.STREAM_MUSIC);
+                if (vol <= 0 || muted) {
+                    return "STREAM_MUSIC_MUTED";
+                }
+            }
+        } catch (Throwable ignored) {}
+        return null;
     }
 
     public static boolean openSystemDolbyEq(Activity activity, int audioSessionId) {

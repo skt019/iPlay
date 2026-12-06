@@ -119,7 +119,7 @@ public class UniversalPlayer {
         vlcInitTried = true;
         try {
             ArrayList<String> opts = new ArrayList<>();
-            opts.add("--aout=android_audiotrack");
+            opts.add("--aout=opensles_android");
             opts.add("--audio-time-stretch");
             opts.add("--no-stats");
             opts.add("--file-caching=450");
@@ -663,6 +663,7 @@ public class UniversalPlayer {
                 sysMp.setWakeMode(appCtx, PowerManager.PARTIAL_WAKE_LOCK);
             }
             sysMp.setAudioAttributes(DolbyAudioEngine.buildMediaAudioAttributes(audioOnly));
+            try { sysMp.setVolume(1.0f, 1.0f); } catch (Throwable ignored) {}
             if (!audioOnly && boundSurface != null) {
                 sysMp.setSurface(boundSurface);
             }
@@ -700,7 +701,8 @@ public class UniversalPlayer {
                                     }
                                 }
                             }
-                            if (sysAudioCount == 0 && !audioOnly && containerHasAudioTrack(uriStr)) {
+                            if (sysAudioCount == 0
+                                    && (isHttpStream(uriStr) || containerHasAudioTrack(uriStr))) {
                                 fallbackToVlc();
                                 return;
                             }
@@ -791,7 +793,11 @@ public class UniversalPlayer {
         try {
             vlcMp = new org.videolan.libvlc.MediaPlayer(vlc);
             mainHandler.removeCallbacks(vlcStallWatchdog);
-            try { vlcMp.setAudioOutput("android_audiotrack"); } catch (Throwable ignored) {}
+            try {
+                if (!vlcMp.setAudioOutput("opensles_android") && !vlcMp.setAudioOutput("opensles")) {
+                    vlcMp.setAudioOutput("android_audiotrack");
+                }
+            } catch (Throwable ignored) {}
             if (!audioOnly && boundSurface != null) {
                 IVLCVout vout = vlcMp.getVLCVout();
                 vout.setVideoSurface(boundSurface, null);
@@ -865,9 +871,17 @@ public class UniversalPlayer {
                                     if (audioDelayMs != 0) {
                                         try { vlcMp.setAudioDelay(audioDelayMs * 1000L); } catch (Throwable ignored) {}
                                     }
-                                    if (softwareVolumePct > 100) {
-                                        try { vlcMp.setVolume(softwareVolumePct); } catch (Throwable ignored) {}
-                                    }
+                                    try {
+                                        if (vlcMp.getAudioTrack() < 0) {
+                                            List<TrackOption> aTracks = getAudioTracks();
+                                            if (!aTracks.isEmpty()) {
+                                                vlcMp.setAudioTrack(aTracks.get(0).id);
+                                            }
+                                        }
+                                    } catch (Throwable ignored) {}
+                                    try {
+                                        vlcMp.setVolume(Math.max(100, softwareVolumePct));
+                                    } catch (Throwable ignored) {}
                                     if (keepWakeLock) acquireWakeLock();
                                     if (callbacks != null) callbacks.onPrepared(UniversalPlayer.this);
                                 }
@@ -901,6 +915,9 @@ public class UniversalPlayer {
             if (isHttpStream(uriStr)) {
                 mainHandler.postDelayed(vlcStallWatchdog, 4200L);
             }
+            try {
+                vlcMp.setVolume(Math.max(100, softwareVolumePct));
+            } catch (Throwable ignored) {}
             vlcMp.play();
         } catch (Throwable t) {
             mainHandler.removeCallbacks(vlcStallWatchdog);

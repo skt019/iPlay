@@ -413,6 +413,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             if (musicWaveSeekBar != null) musicWaveSeekBar.setProgress(0, durationMs);
             updateProgress();
             updatePlayPauseLabels();
+            scheduleSystemAudioBlockCheck();
         }
 
         @Override
@@ -456,7 +457,66 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private long lastClockBatteryMs = 0L;
     private AudioManager audioManager;
     private AudioFocusRequest audioFocusRequest;
+    private boolean audioFocusForAudio = false;
     private boolean pausedByAudioFocus = false;
+    private boolean systemAudioGuardShown = false;
+    private final Runnable audioBlockCheckRunnable = new Runnable() {
+        @Override public void run() {
+            if (isFinishing() || isDestroyed() || isInPipMode() || systemAudioGuardShown) return;
+            UniversalPlayer mp = activePlayer();
+            if (!activePrepared() || mp == null) return;
+            String issue = DolbyAudioEngine.diagnoseAudioOutputBlock(PlayerActivity.this);
+            if ("STREAM_MUSIC_MUTED".equals(issue)) {
+                systemAudioGuardShown = true;
+                new AlertDialog.Builder(PlayerActivity.this)
+                        .setTitle("🔇 Media Volume is 0%")
+                        .setMessage("Your phone's Media Volume is muted or at 0%. Turn it up to hear audio.")
+                        .setPositiveButton("Turn Volume Up", new DialogInterface.OnClickListener() {
+                            @Override public void onClick(DialogInterface d, int w) {
+                                try {
+                                    if (audioManager != null) {
+                                        if (Build.VERSION.SDK_INT >= 23) {
+                                            audioManager.adjustStreamVolume(
+                                                    AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0);
+                                        }
+                                        int max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+                                        int cur = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
+                                        if (cur <= 0 && max > 0) {
+                                            audioManager.setStreamVolume(
+                                                    AudioManager.STREAM_MUSIC, Math.max(1, Math.round(max * 0.6f)), 0);
+                                        }
+                                    }
+                                } catch (Throwable ignored) {}
+                            }
+                        })
+                        .setNegativeButton("Dismiss", null)
+                        .show();
+            } else if ("APPOPS_PLAY_AUDIO_BLOCKED".equals(issue)) {
+                systemAudioGuardShown = true;
+                new AlertDialog.Builder(PlayerActivity.this)
+                        .setTitle("🔇 System Muted iPlay Audio")
+                        .setMessage("Android / HyperOS system settings or Sound Assistant has muted iPlay's audio permission. Check Sound Assistant / App Info → Battery (No restrictions) to restore sound.")
+                        .setPositiveButton("Sound Settings", new DialogInterface.OnClickListener() {
+                            @Override public void onClick(DialogInterface d, int w) {
+                                try {
+                                    startActivity(new Intent(android.provider.Settings.ACTION_SOUND_SETTINGS));
+                                } catch (Throwable ignored) {}
+                            }
+                        })
+                        .setNeutralButton("App Info", new DialogInterface.OnClickListener() {
+                            @Override public void onClick(DialogInterface d, int w) {
+                                try {
+                                    Intent i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            Uri.parse("package:" + getPackageName()));
+                                    startActivity(i);
+                                } catch (Throwable ignored) {}
+                            }
+                        })
+                        .setNegativeButton("Close", null)
+                        .show();
+            }
+        }
+    };
     private final AudioManager.OnAudioFocusChangeListener focusListener =
             new AudioManager.OnAudioFocusChangeListener() {
                 @Override
@@ -680,7 +740,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             musicStageFrame.setVisibility(newConfig.screenHeightDp >= 500 ? View.VISIBLE : View.GONE);
         }
         handler.postDelayed(new Runnable() {
-            @Override public void run() { updateSurfaceSize(); }
+            @Override public void run() {
+                updateSurfaceSize();
+                if (isInPipMode()) hideAllUiForPip();
+            }
         }, 120);
     }
 
@@ -3062,6 +3125,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     }
 
     private void showHud(String text) {
+        if (isInPipMode()) return;
         gestureHudTv.setText(text);
         gestureHudTv.setVisibility(View.VISIBLE);
         handler.removeCallbacks(hideHudRunnable);
@@ -3069,7 +3133,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     }
 
     private void showSwipeOsd(boolean brightness, float fraction, int pct) {
-        if (swipeOsdView == null) return;
+        if (swipeOsdView == null || isInPipMode()) return;
         swipeOsdView.animate().cancel();
         swipeOsdView.setAlpha(1f);
         swipeOsdView.setState(brightness, fraction, pct);
@@ -3283,7 +3347,9 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         if (quickQualityChipTv != null) quickQualityChipTv.setVisibility(iptv ? View.VISIBLE : View.GONE);
         if (quickSimilarChipTv != null) quickSimilarChipTv.setVisibility(iptv ? View.VISIBLE : View.GONE);
         if (iptvSwipeHintTv != null && !iptv) iptvSwipeHintTv.setVisibility(View.GONE);
-        if (videoQuickBar != null) videoQuickBar.setVisibility((!audio && controlsVisible) ? View.VISIBLE : View.GONE);
+        if (videoQuickBar != null) {
+            videoQuickBar.setVisibility((!audio && controlsVisible && !isInPipMode()) ? View.VISIBLE : View.GONE);
+        }
         refreshFavIcon();
         if (bottomActionRow != null) bottomActionRow.setVisibility(audio ? View.GONE : View.VISIBLE);
         if (audioTrackBtn != null) audioTrackBtn.setVisibility(audio ? View.GONE : View.VISIBLE);
@@ -3417,7 +3483,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         iptvErrorPopupShown = false;
         iptvPlayStartMs = System.currentTimeMillis();
         if (iptvLoadingBox != null) {
-            if (isHttpLive) {
+            if (isHttpLive && !isInPipMode()) {
                 if (iptvLoadingTv != null) iptvLoadingTv.setText("📡 Connecting " + curTitle + "…");
                 iptvLoadingBox.setVisibility(View.VISIBLE);
             } else {
@@ -3430,6 +3496,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 handler.post(new Runnable() {
                     @Override public void run() {
                         if (iptvLoadingBox == null || isCurrentAudio() || !isCurrentIptvStream()) return;
+                        if (isInPipMode()) {
+                            iptvLoadingBox.setVisibility(View.GONE);
+                            return;
+                        }
                         if (buffering) {
                             if (iptvLoadingTv != null) iptvLoadingTv.setText("📡 Buffering…");
                             iptvLoadingBox.setVisibility(View.VISIBLE);
@@ -3452,7 +3522,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 handler.removeCallbacks(iptvTimeoutRunnable);
                 if (iptvLoadingBox != null) iptvLoadingBox.setVisibility(View.GONE);
                 final boolean httpLive = UniversalPlayer.isHttpStream(uriStr);
-                if (httpLive && iptvSwipeHintTv != null) {
+                if (httpLive && iptvSwipeHintTv != null && !isInPipMode()) {
                     iptvSwipeHintTv.setVisibility(View.VISIBLE);
                     iptvSwipeHintTv.setAlpha(1f);
                     handler.postDelayed(new Runnable() {
@@ -3467,9 +3537,12 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                         }
                     }, 3600L);
                 }
-                // IPTV / HLS live streams: start the first frame immediately so no UI or DSP
-                // setup below can delay playback (this was the "IPTV takes long to start" bug).
-                // Local files keep the seek-then-play order further down.
+                // Attach Atmos DSP + non-zero speaker gain BEFORE starting AudioTrack so EffectChain
+                // never latches an initial (0, 0) track volume on AIDL HAL devices.
+                autoSelectPreferredAudioTrack(p);
+                int sid = p.getAudioSessionId();
+                if (sid > 0) atmosEngine.attachToSession(sid);
+                atmosEngine.applySpeakerBalance(p);
                 if (httpLive) {
                     requestAudioFocus();
                     p.start();
@@ -3513,10 +3586,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     p.start();
                 }
 
-                // Post-start DSP/audio-track tuning is safe for both live and local media.
-                autoSelectPreferredAudioTrack(p);
-                int sid = p.getAudioSessionId();
-                if (sid > 0) atmosEngine.attachToSession(sid);
+                // Re-commit non-zero speaker balance right after start()
                 atmosEngine.applySpeakerBalance(p);
                 applySpeed();
                 refreshHeaderState();
@@ -3535,6 +3605,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 }, 240);
                 updatePlayPauseLabels();
                 scheduleHideControls();
+                scheduleSystemAudioBlockCheck();
             }
 
             @Override
@@ -4571,13 +4642,24 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         showHud("Repeat: " + next);
     }
 
+    private void scheduleSystemAudioBlockCheck() {
+        handler.removeCallbacks(audioBlockCheckRunnable);
+        handler.postDelayed(audioBlockCheckRunnable, 1400L);
+    }
+
     private void requestAudioFocus() {
         if (audioManager == null) return;
         try {
+            boolean curAud = isCurrentAudio();
             if (Build.VERSION.SDK_INT >= 26) {
-                if (audioFocusRequest == null) {
+                if (audioFocusRequest == null || audioFocusForAudio != curAud) {
+                    if (audioFocusRequest != null) {
+                        try { audioManager.abandonAudioFocusRequest(audioFocusRequest); } catch (Throwable ignored) {}
+                    }
+                    audioFocusForAudio = curAud;
                     audioFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                            .setAudioAttributes(DolbyAudioEngine.buildMediaAudioAttributes(isCurrentAudio()))
+                            .setAudioAttributes(DolbyAudioEngine.buildMediaAudioAttributes(curAud))
+                            .setWillPauseWhenDucked(false)
                             .setOnAudioFocusChangeListener(focusListener)
                             .build();
                 }
@@ -5048,19 +5130,50 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         handler.postDelayed(hideUnlockRunnable, 2500);
     }
 
+    private boolean isInPipMode() {
+        return Build.VERSION.SDK_INT >= 26 && isInPictureInPictureMode();
+    }
+
+    private void hideAllUiForPip() {
+        controlsVisible = false;
+        handler.removeCallbacks(hideControlsRunnable);
+        handler.removeCallbacks(hideHudRunnable);
+        handler.removeCallbacks(hideSwipeOsdRunnable);
+        handler.removeCallbacks(hideUnlockRunnable);
+        if (topBar != null) { topBar.animate().cancel(); topBar.setVisibility(View.GONE); }
+        if (videoQuickBar != null) { videoQuickBar.animate().cancel(); videoQuickBar.setVisibility(View.GONE); }
+        if (bottomBar != null) { bottomBar.animate().cancel(); bottomBar.setVisibility(View.GONE); }
+        if (centerControls != null) { centerControls.animate().cancel(); centerControls.setVisibility(View.GONE); }
+        if (gestureHudTv != null) gestureHudTv.setVisibility(View.GONE);
+        if (swipeOsdView != null) { swipeOsdView.animate().cancel(); swipeOsdView.setVisibility(View.GONE); }
+        hideSeekPreview();
+        if (unlockBtn != null) unlockBtn.setVisibility(View.GONE);
+        if (overlayContainer != null) overlayContainer.setVisibility(View.GONE);
+        if (iptvLoadingBox != null) iptvLoadingBox.setVisibility(View.GONE);
+        if (iptvSwipeHintTv != null) { iptvSwipeHintTv.animate().cancel(); iptvSwipeHintTv.setVisibility(View.GONE); }
+    }
+
     private void setControlsVisible(final boolean visible) {
+        if (visible && isInPipMode()) {
+            hideAllUiForPip();
+            return;
+        }
         controlsVisible = visible;
         final boolean audio = isCurrentAudio();
         if (visible) {
+            topBar.animate().cancel();
             topBar.setVisibility(View.VISIBLE);
             topBar.animate().alpha(1f).setDuration(150).withEndAction(null).start();
             if (!audio) {
                 if (videoQuickBar != null) {
+                    videoQuickBar.animate().cancel();
                     videoQuickBar.setVisibility(View.VISIBLE);
                     videoQuickBar.animate().alpha(1f).setDuration(150).withEndAction(null).start();
                 }
+                bottomBar.animate().cancel();
                 bottomBar.setVisibility(View.VISIBLE);
                 bottomBar.animate().alpha(1f).setDuration(150).withEndAction(null).start();
+                centerControls.animate().cancel();
                 centerControls.setVisibility(View.VISIBLE);
                 centerControls.animate().alpha(1f).setDuration(150).withEndAction(null).start();
             } else {
@@ -5276,15 +5389,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
         if (isInPictureInPictureMode) {
-            handler.removeCallbacks(hideControlsRunnable);
-            topBar.setVisibility(View.GONE);
-            bottomBar.setVisibility(View.GONE);
-            centerControls.setVisibility(View.GONE);
-            gestureHudTv.setVisibility(View.GONE);
-            if (swipeOsdView != null) swipeOsdView.setVisibility(View.GONE);
-            hideSeekPreview();
-            if (unlockBtn != null) unlockBtn.setVisibility(View.GONE);
-            overlayContainer.setVisibility(View.GONE);
+            hideAllUiForPip();
             rootLayout.post(new Runnable() {
                 @Override public void run() { updateSurfaceSize(); }
             });
@@ -5292,7 +5397,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             rootLayout.post(new Runnable() {
                 @Override public void run() {
                     updateSurfaceSize();
-                    if (!isCurrentAudio()) {
+                    if (!isCurrentAudio() && !isInPipMode()) {
                         setControlsVisible(true);
                         scheduleHideControls();
                     }
@@ -5309,6 +5414,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             return;
         }
         try {
+            hideAllUiForPip();
             boolean playing = isPrepared && mediaPlayer != null && mediaPlayer.isPlaying();
             enterPictureInPictureMode(buildPipParams(playing));
         } catch (Throwable t) {

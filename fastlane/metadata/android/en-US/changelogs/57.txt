@@ -1,0 +1,4 @@
+• Audio fixed across Playlist, Music, IPTV & Video Player (Android 15/16 targetSdk 34 compatibility, full HAL AudioEffect/LoudnessEnhancer bypass, OpenSL ES track auto-select, audio-only LibVLC fallback & MediaSession local routing)
+• Added built-in system mute / AppOps diagnostic helper if phone volume or Sound Assistant mutes playback
+• Clean Picture-in-Picture (PiP) mode with all overlay controls hidden when minimized
+• YouTube-style swipe-up Similar Channels & 5-9s smart offline IPTV recovery

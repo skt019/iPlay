@@ -13,7 +13,7 @@
 
 - **App Name:** `iPlay` (`com.buddyapps.iplay`)
 - **Privacy Guarantee:** **No Track • No Ads • Offline-First • Open Source (MIT)**
-- **Min SDK:** Android 8.0 (API 26) | **Target SDK:** API 36 (ARM64 Universal Codec Engine)
+- **Min SDK:** Android 8.0 (API 26) | **Target SDK:** API 34 (ARM64 Universal Codec Engine)
 - **Developer:** Santosh Thakur (`skt019@gmail.com`)
 
 ---
@@ -22,7 +22,7 @@
 
 - **Official Website:** [https://skt019.github.io/iPlay/](https://skt019.github.io/iPlay/)
 - **Latest Release:** [Releases Page](https://github.com/skt019/iPlay/releases/latest)
-- **Direct APK Download:** [iPlay-v9.9.2.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.9.2.apk)
+- **Direct APK Download:** [iPlay-v9.9.5.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.9.5.apk)
 - **Obtainium Config:** [`obtainium.json`](obtainium.json) · **Source URL for Obtainium:** `https://github.com/skt019/iPlay`
 - **License:** [MIT License](LICENSE)
 

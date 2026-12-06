@@ -26,7 +26,7 @@ fi
 ASSETS=()
 [ -d "$P/assets" ] && ASSETS=(-A "$P/assets")
 aapt2 link -I "$SDK_JAR" --manifest "$P/AndroidManifest.xml" \
-  --min-sdk-version "$MINSDK" --target-sdk-version 36 \
+  --min-sdk-version "$MINSDK" --target-sdk-version 34 \
   --version-code "$VCODE" --version-name "$VNAME" \
   "${ASSETS[@]}" --java "$OUT/gen" -o "$OUT/base.apk" "${RES[@]}"
 

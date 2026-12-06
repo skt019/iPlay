@@ -447,6 +447,9 @@ public class MusicPlaybackService extends Service {
 
     private void initMediaSession() {
         mediaSession = new MediaSession(this, "iPlayMusic");
+        try {
+            mediaSession.setPlaybackToLocal(DolbyAudioEngine.buildMediaAudioAttributes(true));
+        } catch (Throwable ignored) {}
         mediaSession.setCallback(new MediaSession.Callback() {
             @Override
             public void onPlay() {
