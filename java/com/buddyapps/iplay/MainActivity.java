@@ -101,6 +101,7 @@ public class MainActivity extends Activity {
     private String iptvCategoryFilter = "All";
     private boolean iptvFavOnly = false;
     private boolean iptvAutoSyncedOnce = false;
+    private int iptvViewMode = 0; // 0=Guide, 1=Live
     private final List<Integer> tabHistory = new ArrayList<>();
     private long lastBackExitTapMs = 0L;
     private MediaRepository.LibraryData library = new MediaRepository.LibraryData();
@@ -222,9 +223,9 @@ public class MainActivity extends Activity {
         box.addView(hdrRow);
 
         String[] notes = {
-                "• Official Package Name Upgraded: Now running cleanly as com.buddyapps.iplay (v" + verName + ").",
-                "• Full-Screen Music Share Studio: Dedicated screen (zero popup keyboard bugs!) with giant 6-Digit Room Code entry RIGHT AT THE TOP so you can type & join immediately.",
-                "• Zero-Limit Real-Time Sync Engine: Persistent MQTT v3.1.1 + Catbox/Temp.sh direct audio relay, Offline Wi-Fi + Browser Link, Vibrant Colourful Icons & 1,278 Fast IPTV Channels."
+                "• Advanced Pro UI: refreshed home/player styling, richer cards, smoother navigation and cleaner premium look across the app.",
+                "• IPTV Guide + Live: JioTV-style Guide view comes first with category browsing, plus a quick Live option to jump straight into channels.",
+                "• Faster & cleaner playback: quicker IPTV open/start, bug fixes across tabs/player, and Music Share option removed for a simpler experience."
         };
         for (String line : notes) {
             TextView tv = new TextView(this);
@@ -813,12 +814,6 @@ public class MainActivity extends Activity {
                 openStreamUrlDialog();
             }
         });
-        addMenuRow(card, "📡 Music Sharing (Multi-Phone)", new Runnable() {
-            @Override public void run() {
-                popup.dismiss();
-                PartyShareDialogHelper.showDialog(MainActivity.this, library.allMusic);
-            }
-        });
         addMenuRow(card, "⚙  Settings", new Runnable() {
             @Override public void run() {
                 popup.dismiss();
@@ -1204,15 +1199,10 @@ public class MainActivity extends Activity {
             } else {
                 addProHeroCard("🎧",
                         "Audio Studio • 7.1 Atmos",
-                        library.allMusic.size() + " tracks • Multi-Device Wi-Fi / BT Sync",
+                        library.allMusic.size() + " tracks • Rich HD playback",
                         UiHelper.withAlpha(UiHelper.PURPLE, UiHelper.isLightTheme(this) ? 36 : 52),
                         UiHelper.withAlpha(UiHelper.ACCENT, UiHelper.isLightTheme(this) ? 30 : 42),
                         UiHelper.PURPLE,
-                        "📡 Sync", new Runnable() {
-                            @Override public void run() {
-                                PartyShareDialogHelper.showDialog(MainActivity.this, library.allMusic);
-                            }
-                        },
                         "🔀 Shuffle", new Runnable() {
                             @Override public void run() {
                                 List<VideoItem> list = getFilteredMusicItems();
@@ -1223,6 +1213,16 @@ public class MainActivity extends Activity {
                                 List<VideoItem> shuf = new ArrayList<>(list);
                                 Collections.shuffle(shuf);
                                 openPlayer(shuf, 0);
+                            }
+                        },
+                        "▶ Play All", new Runnable() {
+                            @Override public void run() {
+                                List<VideoItem> list = getFilteredMusicItems();
+                                if (list.isEmpty()) {
+                                    Toast.makeText(MainActivity.this, "No music tracks in view", Toast.LENGTH_SHORT).show();
+                                    return;
+                                }
+                                openPlayer(list, 0);
                             }
                         });
                 HorizontalScrollView chipScroll = new HorizontalScrollView(this);
@@ -1397,43 +1397,77 @@ public class MainActivity extends Activity {
             }
 
         } else if (activeTab == TAB_IPTV) {
-            if (!"All".equalsIgnoreCase(iptvCategoryFilter) && !iptvFavOnly) {
-                LinearLayout navRow = new LinearLayout(this);
-                navRow.setOrientation(LinearLayout.HORIZONTAL);
-                navRow.setGravity(Gravity.CENTER_VERTICAL);
-                TextView backCat = UiHelper.makePill(this, "← All Categories", false);
-                backCat.setOnClickListener(new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        iptvCategoryFilter = "All";
-                        rebuildSubHeader();
-                        rebuildVisibleRows();
-                    }
-                });
-                navRow.addView(backCat);
+            addProHeroCard("📡",
+                    "Live TV • IPTV Guide",
+                    iptvStore.getTotalChannelCount() + " channels • JioTV-style Guide • Live in one tap",
+                    UiHelper.withAlpha(Color.parseColor("#DC2626"), UiHelper.isLightTheme(this) ? 30 : 52),
+                    UiHelper.withAlpha(UiHelper.ACCENT, UiHelper.isLightTheme(this) ? 30 : 44),
+                    Color.parseColor("#EF4444"),
+                    "▶ Live", new Runnable() {
+                        @Override public void run() {
+                            iptvFavOnly = false;
+                            iptvViewMode = 1;
+                            iptvCategoryFilter = "All";
+                            rebuildSubHeader();
+                            rebuildVisibleRows();
+                        }
+                    },
+                    "🔄 Sync", new Runnable() {
+                        @Override public void run() { syncIptvChannelsAsync(false); }
+                    });
 
-                TextView catTitle = new TextView(this);
-                catTitle.setText("ALL_CHANNELS".equals(iptvCategoryFilter)
-                        ? ("📺 All Channels (" + iptvStore.getTotalChannelCount() + ")")
-                        : (categoryEmoji(iptvCategoryFilter) + " " + iptvCategoryFilter));
-                catTitle.setTextColor(UiHelper.TEXT_PRIMARY);
-                catTitle.setTextSize(15);
-                catTitle.setTypeface(null, Typeface.BOLD);
-                LinearLayout.LayoutParams ctLp = new LinearLayout.LayoutParams(
-                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                ctLp.leftMargin = UiHelper.dp(this, 10);
-                catTitle.setLayoutParams(ctLp);
-                navRow.addView(catTitle);
-                subHeaderBox.addView(navRow);
-            } else {
+            // Guide / Live toggle (Guide first, like JioTV)
+            LinearLayout modeRow = new LinearLayout(this);
+            modeRow.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams mrLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            mrLp.topMargin = UiHelper.dp(this, 8);
+            modeRow.setLayoutParams(mrLp);
+            TextView guideMode = UiHelper.makePill(this, "🗂 Guide", iptvViewMode == 0 && "All".equalsIgnoreCase(iptvCategoryFilter) && !iptvFavOnly);
+            LinearLayout.LayoutParams gmLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            gmLp.rightMargin = UiHelper.dp(this, 6);
+            guideMode.setLayoutParams(gmLp);
+            guideMode.setGravity(Gravity.CENTER);
+            guideMode.setPadding(0, UiHelper.dp(this, 9), 0, UiHelper.dp(this, 9));
+            guideMode.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    iptvViewMode = 0;
+                    iptvFavOnly = false;
+                    iptvCategoryFilter = "All";
+                    rebuildSubHeader();
+                    rebuildVisibleRows();
+                }
+            });
+            modeRow.addView(guideMode);
+            TextView liveMode = UiHelper.makePill(this, "📺 Live", iptvViewMode == 1 || !"All".equalsIgnoreCase(iptvCategoryFilter) || iptvFavOnly);
+            LinearLayout.LayoutParams lmLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            liveMode.setLayoutParams(lmLp);
+            liveMode.setGravity(Gravity.CENTER);
+            liveMode.setPadding(0, UiHelper.dp(this, 9), 0, UiHelper.dp(this, 9));
+            liveMode.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    iptvViewMode = 1;
+                    rebuildSubHeader();
+                    rebuildVisibleRows();
+                }
+            });
+            modeRow.addView(liveMode);
+            subHeaderBox.addView(modeRow);
+
+            if (iptvViewMode == 1 || !"All".equalsIgnoreCase(iptvCategoryFilter) || iptvFavOnly) {
                 HorizontalScrollView catScroll = new HorizontalScrollView(this);
                 catScroll.setHorizontalScrollBarEnabled(false);
+                LinearLayout.LayoutParams csLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                csLp.topMargin = UiHelper.dp(this, 6);
+                catScroll.setLayoutParams(csLp);
                 LinearLayout chips = new LinearLayout(this);
                 chips.setOrientation(LinearLayout.HORIZONTAL);
+                chips.setPadding(0, UiHelper.dp(this, 4), 0, UiHelper.dp(this, 4));
 
                 int favCount = iptvStore.getFavouriteUrls().size();
                 List<String> cats = new ArrayList<>();
                 cats.add("All");
-                cats.add("ALL_CHANNELS");
                 cats.add("★ Favourites");
                 for (IptvStore.CategorySummary cs : iptvStore.getCategorySummaries()) {
                     if (!cats.contains(cs.name)) cats.add(cs.name);
@@ -1441,25 +1475,20 @@ public class MainActivity extends Activity {
                 for (int i = 0; i < cats.size(); i++) {
                     final String cName = cats.get(i);
                     final boolean isFavChip = "★ Favourites".equals(cName);
-                    final boolean isAllChChip = "ALL_CHANNELS".equals(cName);
                     boolean selected = isFavChip ? iptvFavOnly : (!iptvFavOnly && cName.equalsIgnoreCase(iptvCategoryFilter));
-                    String lbl = isFavChip
-                            ? ("★ Favourites (" + favCount + ")")
-                            : (isAllChChip ? ("📺 All Channels (" + iptvStore.getTotalChannelCount() + ")")
-                            : ("All".equals(cName) ? "📂 Categories" : categoryEmoji(cName) + " " + cName));
+                    String lbl = isFavChip ? ("★ Favourites (" + favCount + ")")
+                            : ("All".equals(cName) ? "📺 All Channels" : (categoryEmoji(cName) + " " + cName));
                     TextView p = UiHelper.makePill(this, lbl, selected);
+                    p.setTextSize(11);
                     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                     if (i > 0) lp.leftMargin = UiHelper.dp(this, 6);
                     p.setLayoutParams(lp);
                     p.setOnClickListener(new View.OnClickListener() {
                         @Override public void onClick(View v) {
-                            if (isFavChip) {
-                                iptvFavOnly = true;
-                            } else {
-                                iptvFavOnly = false;
-                                iptvCategoryFilter = cName;
-                            }
+                            iptvViewMode = 1;
+                            if (isFavChip) { iptvFavOnly = true; iptvCategoryFilter = "All"; }
+                            else { iptvFavOnly = false; iptvCategoryFilter = cName; }
                             rebuildSubHeader();
                             rebuildVisibleRows();
                         }
@@ -1468,6 +1497,16 @@ public class MainActivity extends Activity {
                 }
                 catScroll.addView(chips);
                 subHeaderBox.addView(catScroll);
+            } else {
+                TextView hint = new TextView(this);
+                hint.setText("  Choose a category below, or tap Live for all channels");
+                hint.setTextColor(UiHelper.TEXT_SECONDARY);
+                hint.setTextSize(11);
+                LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                hLp.topMargin = UiHelper.dp(this, 6);
+                hint.setLayoutParams(hLp);
+                subHeaderBox.addView(hint);
             }
 
             LinearLayout bar = new LinearLayout(this);
@@ -1502,9 +1541,7 @@ public class MainActivity extends Activity {
             TextView infoTv = new TextView(this);
             int total = iptvStore.getTotalChannelCount();
             boolean hasSrc = !iptvStore.getSourceUrls().isEmpty();
-            infoTv.setText(hasSrc
-                    ? "  ● " + total + " Live"
-                    : "  No URL");
+            infoTv.setText(hasSrc ? "  ● " + total + " Live" : "  No URL");
             infoTv.setTextColor(UiHelper.TEXT_PRIMARY);
             infoTv.setTextSize(11);
             infoTv.setTypeface(null, Typeface.BOLD);
@@ -2023,20 +2060,23 @@ public class MainActivity extends Activity {
             }
 
         } else if (activeTab == TAB_IPTV) {
-            if ("All".equalsIgnoreCase(iptvCategoryFilter) && !iptvFavOnly && searchQuery.isEmpty()) {
-                // Always pin ALL ★ Favourite channels right at the TOP above Categories!
+            boolean guideHome = (iptvViewMode == 0) && "All".equalsIgnoreCase(iptvCategoryFilter) && !iptvFavOnly && searchQuery.isEmpty();
+            if (guideHome) {
+                // JioTV-style Guide first: favourites on top, then category cards
                 displayRows.addAll(iptvStore.getChannelsOrdered("All", "", true));
-                // Category-wise folders right underneath Favourites
                 displayRows.addAll(iptvStore.getCategorySummaries());
             } else {
+                // Live view / category drilldown / search / favourites
                 displayRows.addAll(iptvStore.getChannelsOrdered(iptvCategoryFilter, searchQuery, iptvFavOnly));
             }
             if (iptvStore.getSourceUrls().isEmpty() && iptvStore.getTotalChannelCount() == 0) {
-                emptyTv.setText("IPTV URL cleared. Add your Indian/Custom M3U URL in Settings or tap ⚙ above.");
+                emptyTv.setText("No IPTV source. Tap ⚙ to add an M3U URL, or Sync to load channels.");
+            } else if (guideHome) {
+                emptyTv.setText("No categories yet. Tap 🔄 Sync to load live TV guide.");
             } else {
                 emptyTv.setText(iptvFavOnly
-                        ? "No favourite IPTV channels yet. Tap ☆ on any channel to pin it at the top."
-                        : "No matching IPTV channels found. Tap 🔄 Sync to load channels.");
+                        ? "No favourite channels yet. Tap ☆ on a channel to pin it."
+                        : "No channels found. Tap 🔄 Sync or try another category.");
             }
 
         } else if (activeTab == TAB_ALL) {
@@ -3109,6 +3149,7 @@ public class MainActivity extends Activity {
                         if (h.boundCat == null) return;
                         iptvFavOnly = false;
                         iptvCategoryFilter = h.boundCat.name;
+                        iptvViewMode = 1;
                         rebuildSubHeader();
                         rebuildVisibleRows();
                     }
@@ -3972,9 +4013,10 @@ public class MainActivity extends Activity {
             privateUnlocked = false;
             rebuildSubHeader();
             rebuildVisibleRows();
-        } else if (activeTab == TAB_IPTV && (!"All".equalsIgnoreCase(iptvCategoryFilter) || iptvFavOnly)) {
+        } else if (activeTab == TAB_IPTV && (!"All".equalsIgnoreCase(iptvCategoryFilter) || iptvFavOnly || iptvViewMode == 1)) {
             iptvCategoryFilter = "All";
             iptvFavOnly = false;
+            iptvViewMode = 0;
             rebuildSubHeader();
             rebuildVisibleRows();
         } else if (!tabHistory.isEmpty()) {

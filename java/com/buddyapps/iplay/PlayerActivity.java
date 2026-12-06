@@ -1110,9 +1110,6 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicProRow.addView(makeKmpChip("☰ Queue", new View.OnClickListener() {
             @Override public void onClick(View v) { showQueueOverlay(); }
         }));
-        musicProRow.addView(makeKmpChip("📡 Sync Share", new View.OnClickListener() {
-            @Override public void onClick(View v) { openMusicShareFromPlayer(); }
-        }));
         musicProScroll.addView(musicProRow);
         musicInfoDeck.addView(musicProScroll);
 
@@ -1906,11 +1903,9 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             menu.getMenu().add(0, 14, 3, "🎤  Lyrics & Codec Info");
             menu.getMenu().add(0, 15, 4, "🌊  Switch Visualizer Style");
             menu.getMenu().add(0, 21, 5, settings.isSpatial8dEnabled() ? "🌌  8D Spatial Orbit (ON)" : "🌌  8D Spatial Orbit");
-            menu.getMenu().add(0, 23, 6, "📡  Music Share (Wi-Fi / Bluetooth)");
         }
         String favLabel = isCurrentFav() ? "★  Remove from Favourite" : "☆  Add to Favourite";
         menu.getMenu().add(0, 16, 7, favLabel);
-        menu.getMenu().add(0, 20, 7, "📤  Share Media");
         String abLabel = abLoopStartMs < 0
                 ? "🔁  A-B Loop (Set Point A)"
                 : (abLoopEndMs < 0 ? "🔁  A-B Loop (Set Point B)" : "🔁  Clear A-B Loop");
@@ -1950,14 +1945,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     showSyncDelayDialog();
                 } else if (id == 19) {
                     showChaptersDialog();
-                } else if (id == 20) {
-                    shareCurrentMedia();
                 } else if (id == 21) {
                     toggle8dOrbit();
                 } else if (id == 22) {
                     showVideoQualityDialog();
-                } else if (id == 23) {
-                    openMusicShareFromPlayer();
                 }
                 return true;
             }
@@ -1965,54 +1956,9 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         menu.show();
     }
 
-    private void openMusicShareFromPlayer() {
-        List<VideoItem> list = buildShareTrackList();
-        PartySyncManager.setHostPlaybackDelegate(playerShareDelegate);
-        PartyShareDialogHelper.showDialog(this, list, currentIndex);
-    }
-
-    private List<VideoItem> buildShareTrackList() {
-        List<VideoItem> list = new ArrayList<>();
-        for (int i = 0; i < queueUris.size(); i++) {
-            boolean isAud = i < queueIsAudio.size() ? queueIsAudio.get(i) : true;
-            if (!isAud) continue;
-            VideoItem item = new VideoItem();
-            item.isAudio = true;
-            item.uriString = queueUris.get(i);
-            item.title = i < queueTitles.size() ? queueTitles.get(i) : "Music";
-            item.artist = i < queueArtists.size() ? queueArtists.get(i) : "Unknown";
-            item.albumId = i < queueAlbumIds.size() ? queueAlbumIds.get(i) : 0L;
-            list.add(item);
-        }
-        return list;
-    }
-
     private void notifyPartySyncFromPlayer(boolean playing, long posMs) {
-        if (!isCurrentAudio()) return;
-        PartySyncManager.setHostPlaybackDelegate(playerShareDelegate);
-        List<VideoItem> tracks = buildShareTrackList();
-        if (!tracks.isEmpty()) {
-            int mappedIdx = Math.max(0, Math.min(tracks.size() - 1, currentIndex));
-            PartySyncManager.onLivePlayerEvent(tracks, mappedIdx, playing, posMs);
-        }
+        // Music-share feature removed.
     }
-
-    private final PartySyncManager.HostPlaybackDelegate playerShareDelegate =
-            new PartySyncManager.HostPlaybackDelegate() {
-                @Override public void onTogglePlayPause() { runOnUiThread(new Runnable() { @Override public void run() { togglePlayPause(); } }); }
-                @Override public void onNext() { runOnUiThread(new Runnable() { @Override public void run() { playNext(true); } }); }
-                @Override public void onPrev() { runOnUiThread(new Runnable() { @Override public void run() { playPrev(); } }); }
-                @Override public void onSeekTo(final long posMs) {
-                    runOnUiThread(new Runnable() {
-                        @Override public void run() {
-                            if (isPrepared && mediaPlayer != null) {
-                                mediaPlayer.seekTo((int) posMs);
-                                notifyPartySyncFromPlayer(mediaPlayer.isPlaying(), posMs);
-                            }
-                        }
-                    });
-                }
-            };
 
     private void showStudioCoverGalleryDialog() {
         final String[] labels = {
@@ -2432,21 +2378,6 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 .show();
     }
 
-    private void shareCurrentMedia() {
-        if (currentIndex < 0 || currentIndex >= queueUris.size()) return;
-        try {
-            String uriStr = queueUris.get(currentIndex);
-            String title = queueTitles.get(currentIndex);
-            Intent share = new Intent(Intent.ACTION_SEND);
-            share.setType(isCurrentAudio() ? "audio/*" : "video/*");
-            share.putExtra(Intent.EXTRA_STREAM, Uri.parse(uriStr));
-            share.putExtra(Intent.EXTRA_SUBJECT, title);
-            share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(Intent.createChooser(share, "Share " + title));
-        } catch (Throwable t) {
-            Toast.makeText(this, "Could not share media", Toast.LENGTH_SHORT).show();
-        }
-    }
 
     private void cycleStudioCover() {
         int next = (settings.getStudioCoverIndex() + 1) % SettingsStore.STUDIO_COVERS.length;

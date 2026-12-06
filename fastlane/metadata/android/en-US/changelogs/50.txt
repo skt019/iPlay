@@ -1,0 +1,4 @@
+v9.7
+- Advanced pro UI refresh across home, player and tabs for a cleaner premium look.
+- IPTV upgraded with JioTV-style Guide view first plus a quick Live option.
+- Faster IPTV open/start, general bug fixes, and Music Share option removed.

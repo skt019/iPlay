@@ -133,16 +133,6 @@ public class SettingsActivity extends Activity {
     private void populateSettings() {
         contentList.removeAllViews();
 
-        // 0. Friendly Music Sharing (Wi-Fi / Hotspot / Online Room)
-        addSectionHeader("Music Sharing (Wi-Fi + Online Room)");
-        addActionRow("🎧 Music Sharing Studio",
-                "Offline Wi-Fi / Browser Link + 🌐 Online 6-Digit Room Sync (No Bluetooth Needed)",
-                new Runnable() {
-                    @Override public void run() {
-                        PartyShareDialogHelper.showDialog(SettingsActivity.this, null);
-                    }
-                });
-
         // 1. Appearance & Theme
         addSectionHeader("Appearance & Theme Studio");
         addActionRow("🎨 App Theme Studio",

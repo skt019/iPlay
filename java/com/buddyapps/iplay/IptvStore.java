@@ -653,20 +653,8 @@ public class IptvStore {
     private List<Channel> loadAllRawChannels() {
         synchronized (CACHE_LOCK) {
             if (memoryCache != null) {
-                List<Channel> copy = new ArrayList<>(memoryCache.size());
-                for (Channel src : memoryCache) {
-                    Channel c = new Channel();
-                    c.name = src.name;
-                    c.url = src.url;
-                    c.group = src.group;
-                    c.logo = src.logo;
-                    c.userAgent = src.userAgent;
-                    c.referrer = src.referrer;
-                    c.verifiedLive = src.verifiedLive;
-                    c.isFavourite = src.isFavourite;
-                    copy.add(c);
-                }
-                return copy;
+                // shallow copy is enough for read/filter; much faster for large playlists
+                return new ArrayList<>(memoryCache);
             }
         }
         List<Channel> out = new ArrayList<>();
