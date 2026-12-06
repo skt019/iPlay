@@ -1,0 +1,4 @@
+v9.9.2
+- Fixed IPTV playback with HTTP redirect pre-resolution (fixes 90+ jmp2.uk / fta.ektv.in streams) and live connecting indicator.
+- Added 5-9s channel failure popup ("Channel Abhi Kaam Nahi Kar Raha") with clickable Similar Channels and Next Channel buttons.
+- Added YouTube-style swipe-up from bottom during IPTV playback to browse Similar, Favourite, and All Live channels.

@@ -71,6 +71,10 @@ public class UniversalPlayer {
         void onVariantsLoaded(List<StreamVariant> variants);
     }
 
+    public interface BufferingListener {
+        void onBuffering(boolean buffering);
+    }
+
     public static final class TrackOption {
         public final int id;
         public final String label;
@@ -101,8 +105,9 @@ public class UniversalPlayer {
 
     private static volatile LibVLC sharedLibVlc;
     private static volatile boolean vlcInitTried = false;
-    /** Sequential off-UI executor so native LibVLC stop/release never ANRs or races the UI thread. */
-    private static final ExecutorService CLEANUP_EXEC = Executors.newSingleThreadExecutor();
+    /** Bounded off-UI executor so a hung network socket never blocks cleanup of the next channel. */
+    private static final ExecutorService CLEANUP_EXEC = Executors.newFixedThreadPool(3);
+    private static final ExecutorService PREFLIGHT_EXEC = Executors.newFixedThreadPool(4);
 
     public static synchronized boolean isVlcAvailable(Context ctx) {
         return getSharedLibVlc(ctx) != null;
@@ -133,6 +138,7 @@ public class UniversalPlayer {
     private final boolean audioOnly;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private Callbacks callbacks;
+    private BufferingListener bufferingListener;
 
     private MediaPlayer sysMp;
     private org.videolan.libvlc.MediaPlayer vlcMp;
@@ -152,6 +158,7 @@ public class UniversalPlayer {
     private boolean vlcSwTried = false;
     private boolean sysHttpTried = false;
     private int preferredQualityHeight = 0; // 0 = Auto
+    private volatile int openGeneration = 0;
     private boolean prepared = false;
     private boolean released = false;
     private boolean keepWakeLock = false;
@@ -200,6 +207,10 @@ public class UniversalPlayer {
 
     public void setCallbacks(Callbacks cb) {
         this.callbacks = cb;
+    }
+
+    public void setBufferingListener(BufferingListener bl) {
+        this.bufferingListener = bl;
     }
 
     public void setWakeLockEnabled(boolean enabled) {
@@ -302,6 +313,8 @@ public class UniversalPlayer {
     }
 
     public void openAndPrepareAsync(String uriStr) {
+        releaseInternalPlayers();
+        final int gen = ++openGeneration;
         released = false;
         prepared = false;
         fallbackTried = false;
@@ -322,6 +335,38 @@ public class UniversalPlayer {
         cachedVideoH = 0;
         cachedDuration = 0;
 
+        if (isHttpStream(currentUriStr) && (currentUriStr.startsWith("http://") || currentUriStr.startsWith("https://"))) {
+            final String rawUrl = currentUriStr;
+            PREFLIGHT_EXEC.execute(new Runnable() {
+                @Override public void run() {
+                    final String[] result = resolveAndCheckStream(rawUrl, streamUserAgent, streamReferrer);
+                    mainHandler.post(new Runnable() {
+                        @Override public void run() {
+                            if (released || gen != openGeneration) return;
+                            if (result[0] == null) {
+                                if (callbacks != null) {
+                                    callbacks.onError(UniversalPlayer.this, result[1] != null ? result[1] : "Stream unreachable");
+                                }
+                                return;
+                            }
+                            currentUriStr = result[0];
+                            if (masterUriStr.equals(rawUrl)) {
+                                masterUriStr = currentUriStr;
+                            }
+                            boolean useVlc = shouldUseVlcFirstForHttpStream(currentUriStr) && isVlcAvailable(appCtx);
+                            if (useVlc) {
+                                startVlc(currentUriStr);
+                            } else {
+                                sysHttpTried = true;
+                                startSystem(currentUriStr);
+                            }
+                        }
+                    });
+                }
+            });
+            return;
+        }
+
         boolean useVlc = !isHttpStream(currentUriStr)
                 ? (isVlcAvailable(appCtx) && (decoderMode == DECODER_SW || shouldStartWithVlc(currentUriStr)))
                 : (shouldUseVlcFirstForHttpStream(currentUriStr) && isVlcAvailable(appCtx));
@@ -331,6 +376,42 @@ public class UniversalPlayer {
             if (isHttpStream(currentUriStr)) sysHttpTried = true;
             startSystem(currentUriStr);
         }
+    }
+
+    /** Follows HTTP 301/302/307/308 redirects quickly and catches dead 4xx/5xx/offline streams early. */
+    private static String[] resolveAndCheckStream(String rawUrl, String ua, String ref) {
+        String current = rawUrl;
+        for (int hop = 0; hop < 4; hop++) {
+            HttpURLConnection conn = null;
+            try {
+                conn = (HttpURLConnection) new URL(current).openConnection();
+                conn.setInstanceFollowRedirects(false);
+                conn.setConnectTimeout(3000);
+                conn.setReadTimeout(3000);
+                conn.setRequestProperty("User-Agent", (ua != null && !ua.isEmpty()) ? ua : IptvStore.DEFAULT_STREAM_UA);
+                if (ref != null && !ref.isEmpty()) conn.setRequestProperty("Referer", ref);
+                int code = conn.getResponseCode();
+                if (code == 301 || code == 302 || code == 307 || code == 308) {
+                    String loc = conn.getHeaderField("Location");
+                    conn.disconnect();
+                    if (loc == null || loc.isEmpty()) break;
+                    current = new URL(new URL(current), loc).toString();
+                    continue;
+                }
+                if (code >= 400) {
+                    return new String[]{null, "Channel returned HTTP " + code};
+                }
+                return new String[]{current, null};
+            } catch (Throwable t) {
+                String msg = t.getMessage();
+                return new String[]{null, (msg != null && !msg.isEmpty()) ? msg : "Network or stream timeout"};
+            } finally {
+                if (conn != null) {
+                    try { conn.disconnect(); } catch (Throwable ignored) {}
+                }
+            }
+        }
+        return new String[]{current, null};
     }
 
     private boolean shouldUseVlcFirstForHttpStream(String uriStr) {
@@ -666,7 +747,19 @@ public class UniversalPlayer {
                 }
             });
             if (isHttpStream(uriStr)) {
-                mainHandler.postDelayed(sysStallWatchdog, 4200L);
+                sysMp.setOnInfoListener(new MediaPlayer.OnInfoListener() {
+                    @Override public boolean onInfo(MediaPlayer mp, int what, int extra) {
+                        if (released || sysMp != mp || bufferingListener == null) return false;
+                        if (what == MediaPlayer.MEDIA_INFO_BUFFERING_START) {
+                            bufferingListener.onBuffering(true);
+                        } else if (what == MediaPlayer.MEDIA_INFO_BUFFERING_END
+                                || what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
+                            bufferingListener.onBuffering(false);
+                        }
+                        return false;
+                    }
+                });
+                mainHandler.postDelayed(sysStallWatchdog, 3800L);
             }
             sysMp.prepareAsync();
         } catch (Throwable e) {
@@ -806,7 +899,7 @@ public class UniversalPlayer {
 
             if (keepWakeLock) acquireWakeLock();
             if (isHttpStream(uriStr)) {
-                mainHandler.postDelayed(vlcStallWatchdog, 4500L);
+                mainHandler.postDelayed(vlcStallWatchdog, 4200L);
             }
             vlcMp.play();
         } catch (Throwable t) {
@@ -818,18 +911,11 @@ public class UniversalPlayer {
 
     private void handleStreamStageFailure(String msg) {
         if (released) return;
-        // For IPTV HTTP/HTTPS streams, jump cleanly to Android MediaPlayer HTTP stack first
-        // (supports custom Referer/UA & redirects natively without a duplicate 7.5s wait)
+        // If VLC ran first, try Android MediaPlayer HTTP stack once; otherwise fail cleanly in ~5-8s.
         if (isHttpStream(currentUriStr) && !prepared && usingVlc && !sysHttpTried) {
             sysHttpTried = true;
             fallbackTried = true;
             startSystem(currentUriStr);
-            return;
-        }
-        // Retry with FFmpeg SW decoder if HW+ / system stack failed
-        if (isHttpStream(currentUriStr) && !prepared && !vlcSwTried && decoderMode != DECODER_SW) {
-            vlcSwTried = true;
-            startVlc(currentUriStr);
             return;
         }
         if (callbacks != null) {

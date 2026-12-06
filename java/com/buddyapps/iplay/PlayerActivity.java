@@ -51,8 +51,10 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
+import android.text.Editable;
 import android.text.InputType;
 import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.util.Rational;
 import android.view.GestureDetector;
 import android.view.Gravity;
@@ -67,8 +69,10 @@ import android.view.ViewOutlineProvider;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
+import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -77,6 +81,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.PopupMenu;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -239,6 +244,22 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private TextView seekPreviewTimeTv;
     private TextView unlockBtn;
     private SeekBar seekBar;
+    private LinearLayout iptvLoadingBox;
+    private TextView iptvLoadingTv;
+    private TextView quickSimilarChipTv;
+    private TextView iptvSwipeHintTv;
+    private long iptvPlayStartMs = 0L;
+    private boolean iptvErrorPopupShown = false;
+    private List<IptvStore.Channel> cachedIptvCatalog = null;
+    private final Runnable iptvTimeoutRunnable = new Runnable() {
+        @Override public void run() {
+            if (isFinishing() || isDestroyed() || isPrepared || isCurrentAudio()) return;
+            if (!isCurrentIptvStream()) return;
+            String uri = queueUris.get(currentIndex);
+            String title = (currentIndex >= 0 && currentIndex < queueTitles.size()) ? queueTitles.get(currentIndex) : "Channel";
+            showIptvErrorSimilarPopup(uri, title, "Stream took too long to respond");
+        }
+    };
 
     private final ExecutorService previewExecutor = Executors.newSingleThreadExecutor();
     private final Object previewLock = new Object();
@@ -465,6 +486,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private float swipeStartY;
     private float swipeStartX;
     private boolean swipingVertical = false;
+    private boolean swipingSimilarTriggered = false;
     private int startVolume;
     private float startBrightness;
 
@@ -1485,6 +1507,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             @Override public void onClick(View v) { showVideoQualityDialog(); }
         });
         vqRow.addView(quickQualityChipTv);
+        quickSimilarChipTv = makeKmpChip("⌃ Similar Channels", new View.OnClickListener() {
+            @Override public void onClick(View v) { showSimilarChannelsSheet(); }
+        });
+        vqRow.addView(quickSimilarChipTv);
         vqRow.addView(makeKmpChip("🔍 Zoom", new View.OnClickListener() {
             @Override public void onClick(View v) { showZoomMirrorDialog(); }
         }));
@@ -1814,6 +1840,52 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             @Override public void onClick(View v) { setScreenLocked(false); }
         });
         rootLayout.addView(unlockBtn);
+
+        // Live IPTV Connecting / Buffering Pill
+        iptvLoadingBox = new LinearLayout(this);
+        iptvLoadingBox.setOrientation(LinearLayout.HORIZONTAL);
+        iptvLoadingBox.setGravity(Gravity.CENTER_VERTICAL);
+        iptvLoadingBox.setBackground(UiHelper.borderedRectPx(
+                this, Color.argb(230, 8, 12, 22), UiHelper.ACCENT, 1, 20));
+        iptvLoadingBox.setPadding(UiHelper.dp(this, 16), UiHelper.dp(this, 10),
+                UiHelper.dp(this, 18), UiHelper.dp(this, 10));
+        iptvLoadingBox.setElevation(UiHelper.dp(this, 8));
+        ProgressBar pb = new ProgressBar(this);
+        pb.setIndeterminate(true);
+        LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(
+                UiHelper.dp(this, 22), UiHelper.dp(this, 22));
+        pbLp.rightMargin = UiHelper.dp(this, 10);
+        pb.setLayoutParams(pbLp);
+        iptvLoadingBox.addView(pb);
+        iptvLoadingTv = new TextView(this);
+        iptvLoadingTv.setText("📡 Connecting channel…");
+        iptvLoadingTv.setTextColor(Color.WHITE);
+        iptvLoadingTv.setTextSize(13);
+        iptvLoadingTv.setTypeface(null, Typeface.BOLD);
+        iptvLoadingBox.addView(iptvLoadingTv);
+        iptvLoadingBox.setVisibility(View.GONE);
+        rootLayout.addView(iptvLoadingBox, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+
+        // Subtle YouTube-style bottom swipe-up hint pill for IPTV
+        iptvSwipeHintTv = new TextView(this);
+        iptvSwipeHintTv.setText("⌃ Swipe up for Similar Channels");
+        iptvSwipeHintTv.setTextColor(Color.WHITE);
+        iptvSwipeHintTv.setTextSize(11);
+        iptvSwipeHintTv.setTypeface(null, Typeface.BOLD);
+        iptvSwipeHintTv.setPadding(UiHelper.dp(this, 12), UiHelper.dp(this, 5),
+                UiHelper.dp(this, 12), UiHelper.dp(this, 5));
+        iptvSwipeHintTv.setBackground(UiHelper.borderedRectPx(
+                this, Color.argb(175, 10, 14, 24), UiHelper.withAlpha(UiHelper.ACCENT, 130), 1, 16));
+        iptvSwipeHintTv.setVisibility(View.GONE);
+        iptvSwipeHintTv.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showSimilarChannelsSheet(); }
+        });
+        FrameLayout.LayoutParams shLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        shLp.bottomMargin = UiHelper.dp(this, 14);
+        rootLayout.addView(iptvSwipeHintTv, shLp);
 
         // Overlay container
         overlayContainer = new FrameLayout(this);
@@ -2912,6 +2984,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     swipeStartY = event.getY();
                     swipingVertical = false;
                     swipingHorizontal = false;
+                    swipingSimilarTriggered = false;
                     startVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
                     UniversalPlayer mp = activePlayer();
                     swipingVolBoostPct = (mp != null) ? mp.getSoftwareVolumePercent() : 100;
@@ -2946,6 +3019,15 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                         }
                     } else if (swipingVertical) {
                         int h = Math.max(1, rootLayout.getHeight());
+                        if (isCurrentIptvStream() && dy > UiHelper.dp(PlayerActivity.this, 32)
+                                && swipeStartY >= h * 0.58f) {
+                            if (!swipingSimilarTriggered) {
+                                swipingSimilarTriggered = true;
+                                showSimilarChannelsSheet();
+                            }
+                            return true;
+                        }
+                        if (swipingSimilarTriggered) return true;
                         float delta = dy / (h * 0.65f);
                         if (swipeStartX < rootLayout.getWidth() * 0.5f) {
                             float nb = Math.max(0.05f, Math.min(1.0f, startBrightness + delta));
@@ -3199,6 +3281,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         if (decoderChipTv != null) decoderChipTv.setVisibility(audio ? View.GONE : View.VISIBLE);
         if (qualityChipTv != null) qualityChipTv.setVisibility(iptv ? View.VISIBLE : View.GONE);
         if (quickQualityChipTv != null) quickQualityChipTv.setVisibility(iptv ? View.VISIBLE : View.GONE);
+        if (quickSimilarChipTv != null) quickSimilarChipTv.setVisibility(iptv ? View.VISIBLE : View.GONE);
+        if (iptvSwipeHintTv != null && !iptv) iptvSwipeHintTv.setVisibility(View.GONE);
         if (videoQuickBar != null) videoQuickBar.setVisibility((!audio && controlsVisible) ? View.VISIBLE : View.GONE);
         refreshFavIcon();
         if (bottomActionRow != null) bottomActionRow.setVisibility(audio ? View.GONE : View.VISIBLE);
@@ -3326,7 +3410,36 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         if (!surfaceReady) return;
 
         final String uriStr = queueUris.get(currentIndex);
+        final String curTitle = (currentIndex >= 0 && currentIndex < queueTitles.size())
+                ? queueTitles.get(currentIndex) : "Live Channel";
+        final boolean isHttpLive = UniversalPlayer.isHttpStream(uriStr);
+        handler.removeCallbacks(iptvTimeoutRunnable);
+        iptvErrorPopupShown = false;
+        iptvPlayStartMs = System.currentTimeMillis();
+        if (iptvLoadingBox != null) {
+            if (isHttpLive) {
+                if (iptvLoadingTv != null) iptvLoadingTv.setText("📡 Connecting " + curTitle + "…");
+                iptvLoadingBox.setVisibility(View.VISIBLE);
+            } else {
+                iptvLoadingBox.setVisibility(View.GONE);
+            }
+        }
         mediaPlayer = new UniversalPlayer(this, audio);
+        mediaPlayer.setBufferingListener(new UniversalPlayer.BufferingListener() {
+            @Override public void onBuffering(final boolean buffering) {
+                handler.post(new Runnable() {
+                    @Override public void run() {
+                        if (iptvLoadingBox == null || isCurrentAudio() || !isCurrentIptvStream()) return;
+                        if (buffering) {
+                            if (iptvLoadingTv != null) iptvLoadingTv.setText("📡 Buffering…");
+                            iptvLoadingBox.setVisibility(View.VISIBLE);
+                        } else if (isPrepared) {
+                            iptvLoadingBox.setVisibility(View.GONE);
+                        }
+                    }
+                });
+            }
+        });
         if (!audio && surfaceReady && videoSurface != null) {
             mediaPlayer.setSurfaceContainerSize(rootLayout.getWidth(), rootLayout.getHeight());
             mediaPlayer.setSurface(videoSurface);
@@ -3336,7 +3449,24 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             public void onPrepared(UniversalPlayer p) {
                 if (mediaPlayer != p) return;
                 isPrepared = true;
+                handler.removeCallbacks(iptvTimeoutRunnable);
+                if (iptvLoadingBox != null) iptvLoadingBox.setVisibility(View.GONE);
                 final boolean httpLive = UniversalPlayer.isHttpStream(uriStr);
+                if (httpLive && iptvSwipeHintTv != null) {
+                    iptvSwipeHintTv.setVisibility(View.VISIBLE);
+                    iptvSwipeHintTv.setAlpha(1f);
+                    handler.postDelayed(new Runnable() {
+                        @Override public void run() {
+                            if (iptvSwipeHintTv != null && iptvSwipeHintTv.getVisibility() == View.VISIBLE) {
+                                iptvSwipeHintTv.animate().alpha(0f).setDuration(350).withEndAction(new Runnable() {
+                                    @Override public void run() {
+                                        if (iptvSwipeHintTv != null) iptvSwipeHintTv.setVisibility(View.GONE);
+                                    }
+                                }).start();
+                            }
+                        }
+                    }, 3600L);
+                }
                 // IPTV / HLS live streams: start the first frame immediately so no UI or DSP
                 // setup below can delay playback (this was the "IPTV takes long to start" bug).
                 // Local files keep the seek-then-play order further down.
@@ -3446,34 +3576,31 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             }
 
             @Override
-            public void onError(UniversalPlayer p, String message) {
+            public void onError(UniversalPlayer p, final String message) {
                 if (isFinishing() || isDestroyed() || mediaPlayer != p) return;
+                handler.removeCallbacks(iptvTimeoutRunnable);
                 if (UniversalPlayer.isHttpStream(uriStr)) {
                     new Thread(new Runnable() {
                         @Override public void run() {
                             new IptvStore(PlayerActivity.this).markChannelResult(uriStr, false);
                         }
                     }).start();
-                    try {
-                        new AlertDialog.Builder(PlayerActivity.this)
-                                .setTitle("Channel Stream Offline")
-                                .setMessage("This channel did not respond (" + message + "). Try Software Decoder retry or skip to the next channel.")
-                                .setPositiveButton("Next Channel", new DialogInterface.OnClickListener() {
-                                    @Override public void onClick(DialogInterface dialog, int which) {
-                                        if (!isFinishing() && !isDestroyed()) playNext(true);
-                                    }
-                                })
-                                .setNeutralButton("Retry (SW)", new DialogInterface.OnClickListener() {
-                                    @Override public void onClick(DialogInterface dialog, int which) {
-                                        if (!isFinishing() && !isDestroyed() && mediaPlayer != null) {
-                                            mediaPlayer.switchDecoderMode(UniversalPlayer.DECODER_SW);
-                                        }
-                                    }
-                                })
-                                .setNegativeButton("Close", null)
-                                .show();
-                    } catch (Throwable ignored) {}
+                    long elapsed = Math.max(0L, System.currentTimeMillis() - iptvPlayStartMs);
+                    long delayMs = Math.max(0L, 5000L - elapsed);
+                    if (iptvLoadingBox != null && delayMs > 0L) {
+                        if (iptvLoadingTv != null) iptvLoadingTv.setText("📡 Checking stream…");
+                        iptvLoadingBox.setVisibility(View.VISIBLE);
+                    }
+                    final UniversalPlayer failedPlayer = p;
+                    handler.postDelayed(new Runnable() {
+                        @Override public void run() {
+                            if (isFinishing() || isDestroyed() || mediaPlayer != failedPlayer || isPrepared) return;
+                            if (iptvLoadingBox != null) iptvLoadingBox.setVisibility(View.GONE);
+                            showIptvErrorSimilarPopup(uriStr, curTitle, message);
+                        }
+                    }, delayMs);
                 } else {
+                    if (iptvLoadingBox != null) iptvLoadingBox.setVisibility(View.GONE);
                     Toast.makeText(PlayerActivity.this, message, Toast.LENGTH_SHORT).show();
                 }
             }
@@ -3484,7 +3611,525 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         pendingVariantAction = null;
         updateModeVisibility();
         updateQualityChipLabel();
+        if (isHttpLive) {
+            handler.postDelayed(iptvTimeoutRunnable, 8800L);
+        }
         mediaPlayer.openAndPrepareAsync(uriStr);
+    }
+
+    private List<IptvStore.Channel> getIptvCatalogCached() {
+        if (cachedIptvCatalog == null || cachedIptvCatalog.isEmpty()) {
+            cachedIptvCatalog = new IptvStore(this).getChannelsOrdered("All", "", false);
+        }
+        return cachedIptvCatalog;
+    }
+
+    private String resolveCurrentIptvCategory(String curUri, String curArtist) {
+        for (IptvStore.Channel ch : getIptvCatalogCached()) {
+            if (curUri != null && curUri.equals(ch.url)) {
+                return ch.group != null ? ch.group : "General";
+            }
+        }
+        if (curArtist != null && curArtist.contains("• IPTV")) {
+            return curArtist.replace("• IPTV", "").trim();
+        }
+        return "";
+    }
+
+    private List<IptvStore.Channel> findSimilarIptvChannels(String curUri, String curTitle, String curArtist, int limit, boolean padWithOthers) {
+        List<IptvStore.Channel> all = getIptvCatalogCached();
+        String curCat = resolveCurrentIptvCategory(curUri, curArtist);
+        String[] words = (curTitle != null ? curTitle : "").toLowerCase(Locale.US)
+                .replaceAll("[^a-z0-9\\s]", " ").trim().split("\\s+");
+        List<IptvStore.Channel> sameWord = new ArrayList<>();
+        List<IptvStore.Channel> sameCat = new ArrayList<>();
+        List<IptvStore.Channel> others = new ArrayList<>();
+        for (IptvStore.Channel ch : all) {
+            if (ch.url == null || ch.url.equals(curUri) || ch.verifiedLive == 0) continue;
+            boolean catMatch = !curCat.isEmpty() && ch.group != null && ch.group.equalsIgnoreCase(curCat);
+            boolean wordMatch = false;
+            String nLo = ch.name != null ? ch.name.toLowerCase(Locale.US) : "";
+            for (String w : words) {
+                if (w.length() >= 3 && !w.equals("1080p") && !w.equals("720p") && !w.equals("576p")
+                        && !w.equals("live") && !w.equals("india") && nLo.contains(w)) {
+                    wordMatch = true;
+                    break;
+                }
+            }
+            if (wordMatch) sameWord.add(ch);
+            else if (catMatch) sameCat.add(ch);
+            else if (padWithOthers) others.add(ch);
+        }
+        List<IptvStore.Channel> out = new ArrayList<>();
+        out.addAll(sameWord);
+        out.addAll(sameCat);
+        if (padWithOthers && out.size() < limit) {
+            out.addAll(others);
+        }
+        if (limit > 0 && out.size() > limit) {
+            return new ArrayList<>(out.subList(0, limit));
+        }
+        return out;
+    }
+
+    private void switchToIptvChannel(IptvStore.Channel ch) {
+        if (ch == null || ch.url == null || ch.url.isEmpty()) return;
+        QueueTransfer.putStreamHeaders(ch.url, ch.userAgent, ch.referrer);
+        hideOverlay();
+        for (int i = 0; i < queueUris.size(); i++) {
+            if (ch.url.equals(queueUris.get(i))) {
+                playAtIndex(i);
+                return;
+            }
+        }
+        queueUris.add(ch.url);
+        queueTitles.add(ch.name != null ? ch.name : "Live Channel");
+        queueArtists.add((ch.group != null && !ch.group.isEmpty() ? ch.group : "Live TV") + " • IPTV");
+        queueIsAudio.add(false);
+        queueAlbumIds.add(0L);
+        playAtIndex(queueUris.size() - 1);
+    }
+
+    private void showIptvErrorSimilarPopup(final String failedUri, final String failedTitle, String reason) {
+        if (isFinishing() || isDestroyed() || iptvErrorPopupShown) return;
+        iptvErrorPopupShown = true;
+        if (iptvLoadingBox != null) iptvLoadingBox.setVisibility(View.GONE);
+
+        overlayContainer.removeAllViews();
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(UiHelper.borderedRectPx(
+                this, UiHelper.BG_MODAL, UiHelper.blendColor(UiHelper.BORDER_SUBTLE, Color.parseColor("#EF4444"), 0.5f), 1, 18));
+        int pad = UiHelper.dp(this, 16);
+        card.setPadding(pad, pad, pad, pad);
+        card.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {} });
+
+        TextView titleTv = new TextView(this);
+        titleTv.setText("📡 Channel Abhi Kaam Nahi Kar Raha");
+        titleTv.setTextColor(UiHelper.TEXT_PRIMARY);
+        titleTv.setTextSize(16);
+        titleTv.setTypeface(null, Typeface.BOLD);
+        card.addView(titleTv);
+
+        TextView msgTv = new TextView(this);
+        msgTv.setText("“" + failedTitle + "” abhi nahi chal raha hai (internet problem ya stream offline ho sakta hai). Aap koi dusra next ya similar channel dekhein:");
+        msgTv.setTextColor(UiHelper.TEXT_SECONDARY);
+        msgTv.setTextSize(12.5f);
+        LinearLayout.LayoutParams mLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mLp.topMargin = UiHelper.dp(this, 6);
+        msgTv.setLayoutParams(mLp);
+        card.addView(msgTv);
+
+        String curArtist = (currentIndex >= 0 && currentIndex < queueArtists.size()) ? queueArtists.get(currentIndex) : "";
+        List<IptvStore.Channel> sims = findSimilarIptvChannels(failedUri, failedTitle, curArtist, 6, true);
+        if (!sims.isEmpty()) {
+            TextView simLbl = new TextView(this);
+            simLbl.setText("📺 Similar Channels");
+            simLbl.setTextColor(UiHelper.ACCENT);
+            simLbl.setTextSize(12);
+            simLbl.setTypeface(null, Typeface.BOLD);
+            LinearLayout.LayoutParams slLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            slLp.topMargin = UiHelper.dp(this, 10);
+            slLp.bottomMargin = UiHelper.dp(this, 6);
+            simLbl.setLayoutParams(slLp);
+            card.addView(simLbl);
+
+            ScrollView sv = new ScrollView(this);
+            sv.setLayoutParams(new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 196)));
+            LinearLayout simList = new LinearLayout(this);
+            simList.setOrientation(LinearLayout.VERTICAL);
+            for (final IptvStore.Channel ch : sims) {
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setBackground(UiHelper.borderedRectPx(
+                        this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 12));
+                row.setPadding(UiHelper.dp(this, 8), UiHelper.dp(this, 7),
+                        UiHelper.dp(this, 10), UiHelper.dp(this, 7));
+                LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                rLp.bottomMargin = UiHelper.dp(this, 6);
+                row.setLayoutParams(rLp);
+
+                FrameLayout logoTile = new FrameLayout(this);
+                logoTile.setBackground(UiHelper.roundRectPx(this,
+                        UiHelper.isPureBlackAmoled(this) ? Color.parseColor("#14141C") : Color.parseColor("#F3F3F7"), 8));
+                logoTile.setClipToOutline(true);
+                logoTile.setLayoutParams(new LinearLayout.LayoutParams(UiHelper.dp(this, 40), UiHelper.dp(this, 28)));
+                TextView mono = new TextView(this);
+                mono.setTextSize(11);
+                mono.setTypeface(null, Typeface.BOLD);
+                mono.setGravity(Gravity.CENTER);
+                logoTile.addView(mono, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                ImageView iv = new ImageView(this);
+                iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                logoTile.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                IptvLogoLoader.loadLogo(this, ch.name, ch.logo, iv, mono);
+                row.addView(logoTile);
+
+                LinearLayout tCol = new LinearLayout(this);
+                tCol.setOrientation(LinearLayout.VERTICAL);
+                LinearLayout.LayoutParams tcLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                tcLp.leftMargin = UiHelper.dp(this, 10);
+                tCol.setLayoutParams(tcLp);
+                TextView cName = new TextView(this);
+                cName.setText(ch.name);
+                cName.setTextColor(UiHelper.TEXT_PRIMARY);
+                cName.setTextSize(13);
+                cName.setTypeface(null, Typeface.BOLD);
+                cName.setSingleLine(true);
+                cName.setEllipsize(TextUtils.TruncateAt.END);
+                tCol.addView(cName);
+                TextView cGrp = new TextView(this);
+                cGrp.setText(ch.group != null ? ch.group : "Live TV");
+                cGrp.setTextColor(UiHelper.TEXT_SECONDARY);
+                cGrp.setTextSize(10.5f);
+                tCol.addView(cGrp);
+                row.addView(tCol);
+
+                TextView playPill = UiHelper.makePill(this, "▶ Play", true);
+                playPill.setTextSize(11);
+                playPill.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 4), UiHelper.dp(this, 10), UiHelper.dp(this, 4));
+                row.addView(playPill);
+
+                row.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { switchToIptvChannel(ch); }
+                });
+                simList.addView(row);
+            }
+            sv.addView(simList);
+            card.addView(sv);
+        }
+
+        LinearLayout btnRow = new LinearLayout(this);
+        btnRow.setOrientation(LinearLayout.HORIZONTAL);
+        btnRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams brLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        brLp.topMargin = UiHelper.dp(this, 10);
+        btnRow.setLayoutParams(brLp);
+
+        TextView nextBtn = UiHelper.makePill(this, "⏭ Next Channel", true);
+        LinearLayout.LayoutParams nLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.3f);
+        nLp.rightMargin = UiHelper.dp(this, 6);
+        nextBtn.setLayoutParams(nLp);
+        nextBtn.setPadding(0, UiHelper.dp(this, 9), 0, UiHelper.dp(this, 9));
+        nextBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                hideOverlay();
+                playNext(true);
+            }
+        });
+        btnRow.addView(nextBtn);
+
+        TextView retryBtn = UiHelper.makePill(this, "🔄 Retry", false);
+        LinearLayout.LayoutParams rtLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        rtLp.rightMargin = UiHelper.dp(this, 6);
+        retryBtn.setLayoutParams(rtLp);
+        retryBtn.setPadding(0, UiHelper.dp(this, 9), 0, UiHelper.dp(this, 9));
+        retryBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                hideOverlay();
+                playAtIndex(currentIndex);
+            }
+        });
+        btnRow.addView(retryBtn);
+
+        TextView closeBtn = UiHelper.makePill(this, "✕", false);
+        closeBtn.setPadding(UiHelper.dp(this, 14), UiHelper.dp(this, 9), UiHelper.dp(this, 14), UiHelper.dp(this, 9));
+        closeBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { hideOverlay(); }
+        });
+        btnRow.addView(closeBtn);
+        card.addView(btnRow);
+
+        int maxW = Math.min(UiHelper.dp(this, 390), Math.max(UiHelper.dp(this, 300), rootLayout.getWidth() - UiHelper.dp(this, 24)));
+        overlayContainer.addView(card, new FrameLayout.LayoutParams(
+                maxW, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        overlayContainer.setVisibility(View.VISIBLE);
+        handler.removeCallbacks(hideControlsRunnable);
+    }
+
+    /** YouTube-style swipe-up bottom sheet showing Similar / Favourite / All Live channels. */
+    private void showSimilarChannelsSheet() {
+        if (!isCurrentIptvStream() || isCurrentAudio()) return;
+        overlayContainer.removeAllViews();
+        final String curUri = (currentIndex >= 0 && currentIndex < queueUris.size()) ? queueUris.get(currentIndex) : "";
+        final String curTitle = (currentIndex >= 0 && currentIndex < queueTitles.size()) ? queueTitles.get(currentIndex) : "";
+        final String curArtist = (currentIndex >= 0 && currentIndex < queueArtists.size()) ? queueArtists.get(currentIndex) : "";
+        final String curCat = resolveCurrentIptvCategory(curUri, curArtist);
+
+        final LinearLayout sheet = new LinearLayout(this);
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        float r = UiHelper.dp(this, 22);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(UiHelper.BG_MODAL);
+        bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+        bg.setStroke(UiHelper.dp(this, 1), UiHelper.blendColor(UiHelper.BORDER_SUBTLE, UiHelper.ACCENT, 0.35f));
+        sheet.setBackground(bg);
+        sheet.setElevation(UiHelper.dp(this, 16));
+        sheet.setPadding(UiHelper.dp(this, 14), UiHelper.dp(this, 8),
+                UiHelper.dp(this, 14), UiHelper.dp(this, 10));
+        sheet.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {} });
+
+        // Drag handle bar (swipe down to close)
+        LinearLayout handleWrap = new LinearLayout(this);
+        handleWrap.setOrientation(LinearLayout.VERTICAL);
+        handleWrap.setGravity(Gravity.CENTER_HORIZONTAL);
+        handleWrap.setPadding(0, UiHelper.dp(this, 2), 0, UiHelper.dp(this, 6));
+        View handle = new View(this);
+        handle.setBackground(UiHelper.roundRectPx(this, UiHelper.TEXT_SECONDARY, 3));
+        handle.setAlpha(0.55f);
+        handle.setLayoutParams(new LinearLayout.LayoutParams(UiHelper.dp(this, 44), UiHelper.dp(this, 4)));
+        handleWrap.addView(handle);
+
+        LinearLayout hdrRow = new LinearLayout(this);
+        hdrRow.setOrientation(LinearLayout.HORIZONTAL);
+        hdrRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams hrLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hrLp.topMargin = UiHelper.dp(this, 6);
+        hdrRow.setLayoutParams(hrLp);
+
+        TextView hdr = new TextView(this);
+        hdr.setText("📺 Similar Channels" + (curCat.isEmpty() ? "" : (" • " + curCat)));
+        hdr.setTextColor(UiHelper.TEXT_PRIMARY);
+        hdr.setTextSize(15.5f);
+        hdr.setTypeface(null, Typeface.BOLD);
+        hdr.setSingleLine(true);
+        hdr.setEllipsize(TextUtils.TruncateAt.END);
+        hdr.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        hdrRow.addView(hdr);
+
+        TextView closeTv = UiHelper.makePill(this, "✕", false);
+        closeTv.setTextSize(12);
+        closeTv.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 4), UiHelper.dp(this, 10), UiHelper.dp(this, 4));
+        closeTv.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { hideOverlay(); }
+        });
+        hdrRow.addView(closeTv);
+        handleWrap.addView(hdrRow);
+
+        // Swipe down on header/handle to dismiss sheet
+        final float[] dragDownY = {0f};
+        handleWrap.setOnTouchListener(new View.OnTouchListener() {
+            @Override public boolean onTouch(View v, MotionEvent ev) {
+                if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    dragDownY[0] = ev.getRawY();
+                } else if (ev.getActionMasked() == MotionEvent.ACTION_MOVE) {
+                    float d = ev.getRawY() - dragDownY[0];
+                    if (d > 0) sheet.setTranslationY(d);
+                } else if (ev.getActionMasked() == MotionEvent.ACTION_UP || ev.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                    float d = ev.getRawY() - dragDownY[0];
+                    if (d > UiHelper.dp(PlayerActivity.this, 72)) {
+                        hideOverlay();
+                    } else {
+                        sheet.animate().translationY(0f).setDuration(150).start();
+                    }
+                }
+                return false;
+            }
+        });
+        sheet.addView(handleWrap);
+
+        // Mode tabs (Similar | Favourite | All Live) + Search
+        final int[] sheetMode = {0};
+        final String[] searchQ = {""};
+        final List<IptvStore.Channel> shownChannels = new ArrayList<>();
+
+        final LinearLayout tabRow = new LinearLayout(this);
+        tabRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams trLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        trLp.bottomMargin = UiHelper.dp(this, 6);
+        tabRow.setLayoutParams(trLp);
+
+        EditText searchBox = new EditText(this);
+        searchBox.setHint("🔍 Search channels…");
+        searchBox.setHintTextColor(UiHelper.TEXT_SECONDARY);
+        searchBox.setTextColor(UiHelper.TEXT_PRIMARY);
+        searchBox.setTextSize(13);
+        searchBox.setSingleLine(true);
+        searchBox.setBackground(UiHelper.borderedRectPx(this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 12));
+        searchBox.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 7), UiHelper.dp(this, 10), UiHelper.dp(this, 7));
+        LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sbLp.bottomMargin = UiHelper.dp(this, 6);
+        searchBox.setLayoutParams(sbLp);
+
+        final ListView lv = new ListView(this);
+        lv.setDivider(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        lv.setDividerHeight(UiHelper.dp(this, 6));
+        final boolean isAmoled = UiHelper.isPureBlackAmoled(this);
+        final BaseAdapter adapter = new BaseAdapter() {
+            @Override public int getCount() { return shownChannels.size(); }
+            @Override public Object getItem(int position) { return shownChannels.get(position); }
+            @Override public long getItemId(int position) { return position; }
+            @Override public View getView(int position, View convertView, ViewGroup parent) {
+                LinearLayout row;
+                FrameLayout logoTile;
+                TextView mono, nameTv, metaTv, playBadge;
+                if (convertView == null) {
+                    row = new LinearLayout(PlayerActivity.this);
+                    row.setOrientation(LinearLayout.HORIZONTAL);
+                    row.setGravity(Gravity.CENTER_VERTICAL);
+                    row.setPadding(UiHelper.dp(PlayerActivity.this, 8), UiHelper.dp(PlayerActivity.this, 7),
+                            UiHelper.dp(PlayerActivity.this, 8), UiHelper.dp(PlayerActivity.this, 7));
+
+                    logoTile = new FrameLayout(PlayerActivity.this);
+                    logoTile.setBackground(UiHelper.roundRectPx(PlayerActivity.this,
+                            isAmoled ? Color.parseColor("#14141C") : Color.parseColor("#F3F3F7"), 8));
+                    logoTile.setClipToOutline(true);
+                    logoTile.setLayoutParams(new LinearLayout.LayoutParams(
+                            UiHelper.dp(PlayerActivity.this, 44), UiHelper.dp(PlayerActivity.this, 30)));
+                    mono = new TextView(PlayerActivity.this);
+                    mono.setTextSize(11);
+                    mono.setTypeface(null, Typeface.BOLD);
+                    mono.setGravity(Gravity.CENTER);
+                    logoTile.addView(mono, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                    ImageView iv = new ImageView(PlayerActivity.this);
+                    iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    logoTile.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                    row.addView(logoTile);
+
+                    LinearLayout col = new LinearLayout(PlayerActivity.this);
+                    col.setOrientation(LinearLayout.VERTICAL);
+                    LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                    cLp.leftMargin = UiHelper.dp(PlayerActivity.this, 10);
+                    col.setLayoutParams(cLp);
+                    nameTv = new TextView(PlayerActivity.this);
+                    nameTv.setTextColor(UiHelper.TEXT_PRIMARY);
+                    nameTv.setTextSize(13.5f);
+                    nameTv.setTypeface(null, Typeface.BOLD);
+                    nameTv.setSingleLine(true);
+                    nameTv.setEllipsize(TextUtils.TruncateAt.END);
+                    col.addView(nameTv);
+                    metaTv = new TextView(PlayerActivity.this);
+                    metaTv.setTextColor(UiHelper.TEXT_SECONDARY);
+                    metaTv.setTextSize(10.5f);
+                    col.addView(metaTv);
+                    row.addView(col);
+
+                    playBadge = UiHelper.makeBadge(PlayerActivity.this, "▶ Watch", UiHelper.ACCENT_DIM, UiHelper.ACCENT);
+                    row.addView(playBadge);
+                    row.setTag(new Object[]{logoTile, mono, iv, nameTv, metaTv, playBadge});
+                } else {
+                    row = (LinearLayout) convertView;
+                    Object[] tag = (Object[]) row.getTag();
+                    mono = (TextView) tag[1];
+                    nameTv = (TextView) tag[3];
+                    metaTv = (TextView) tag[4];
+                    playBadge = (TextView) tag[5];
+                    IptvStore.Channel ch = shownChannels.get(position);
+                    IptvLogoLoader.loadLogo(PlayerActivity.this, ch.name, ch.logo, (ImageView) tag[2], mono);
+                }
+                IptvStore.Channel ch = shownChannels.get(position);
+                if (convertView == null) {
+                    Object[] tag = (Object[]) row.getTag();
+                    IptvLogoLoader.loadLogo(PlayerActivity.this, ch.name, ch.logo, (ImageView) tag[2], mono);
+                }
+                boolean isCur = curUri.equals(ch.url);
+                row.setBackground(UiHelper.borderedRectPx(PlayerActivity.this,
+                        isCur ? UiHelper.blendColor(UiHelper.BG_ELEVATED, UiHelper.ACCENT, 0.16f) : UiHelper.BG_ELEVATED,
+                        isCur ? UiHelper.ACCENT : UiHelper.BORDER_SUBTLE, 1, 11));
+                nameTv.setText(ch.name);
+                metaTv.setText((ch.group != null ? ch.group : "Live TV") + (ch.isFavourite ? " • ★ Fav" : ""));
+                playBadge.setText(isCur ? "● Playing" : "▶ Watch");
+                return row;
+            }
+        };
+
+        final Runnable refreshSheetList = new Runnable() {
+            @Override public void run() {
+                shownChannels.clear();
+                String q = searchQ[0].trim().toLowerCase(Locale.US);
+                List<IptvStore.Channel> src;
+                if (sheetMode[0] == 1) {
+                    src = new IptvStore(PlayerActivity.this).getChannelsOrdered("All", q, true);
+                } else if (sheetMode[0] == 2) {
+                    src = new IptvStore(PlayerActivity.this).getChannelsOrdered("All", q, false);
+                } else {
+                    List<IptvStore.Channel> sims = findSimilarIptvChannels(curUri, curTitle, curArtist, 80, true);
+                    if (q.isEmpty()) {
+                        src = sims;
+                    } else {
+                        src = new ArrayList<>();
+                        for (IptvStore.Channel c : sims) {
+                            if ((c.name != null && c.name.toLowerCase(Locale.US).contains(q))
+                                    || (c.group != null && c.group.toLowerCase(Locale.US).contains(q))) {
+                                src.add(c);
+                            }
+                        }
+                    }
+                }
+                shownChannels.addAll(src);
+                adapter.notifyDataSetChanged();
+            }
+        };
+
+        final Runnable[] rebuildTabs = new Runnable[1];
+        rebuildTabs[0] = new Runnable() {
+            @Override public void run() {
+                tabRow.removeAllViews();
+                String[] tNames = {"📺 Similar", "★ Favourite", "🌐 All Live"};
+                for (int i = 0; i < 3; i++) {
+                    final int idx = i;
+                    TextView p = UiHelper.makePill(PlayerActivity.this, tNames[i], sheetMode[0] == idx);
+                    p.setTextSize(11);
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                    if (i > 0) lp.leftMargin = UiHelper.dp(PlayerActivity.this, 6);
+                    p.setLayoutParams(lp);
+                    p.setOnClickListener(new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            sheetMode[0] = idx;
+                            rebuildTabs[0].run();
+                            refreshSheetList.run();
+                        }
+                    });
+                    tabRow.addView(p);
+                }
+            }
+        };
+        rebuildTabs[0].run();
+        sheet.addView(tabRow);
+
+        searchBox.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                searchQ[0] = s != null ? s.toString() : "";
+                refreshSheetList.run();
+            }
+            @Override public void afterTextChanged(Editable s) {}
+        });
+        sheet.addView(searchBox);
+
+        lv.setAdapter(adapter);
+        lv.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            @Override public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
+                if (position >= 0 && position < shownChannels.size()) {
+                    switchToIptvChannel(shownChannels.get(position));
+                }
+            }
+        });
+        lv.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        sheet.addView(lv);
+
+        refreshSheetList.run();
+
+        int screenW = rootLayout.getWidth() > 0 ? rootLayout.getWidth() : getResources().getDisplayMetrics().widthPixels;
+        int screenH = rootLayout.getHeight() > 0 ? rootLayout.getHeight() : getResources().getDisplayMetrics().heightPixels;
+        int sheetW = Math.min(screenW, UiHelper.dp(this, 560));
+        int sheetH = Math.round(screenH * 0.62f);
+        overlayContainer.addView(sheet, new FrameLayout.LayoutParams(
+                sheetW, sheetH, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        overlayContainer.setVisibility(View.VISIBLE);
+        handler.removeCallbacks(hideControlsRunnable);
+
+        sheet.setTranslationY(sheetH);
+        sheet.animate().translationY(0f).setDuration(240).setInterpolator(new DecelerateInterpolator()).start();
     }
 
     private void updateQualityChipLabel() {
@@ -4553,7 +5198,18 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     @Override
     public void onSurfaceTextureUpdated(SurfaceTexture st) {}
 
+    @Override
+    public void onBackPressed() {
+        if (overlayContainer != null && overlayContainer.getVisibility() == View.VISIBLE) {
+            hideOverlay();
+            return;
+        }
+        super.onBackPressed();
+    }
+
     private void releasePlayer() {
+        handler.removeCallbacks(iptvTimeoutRunnable);
+        if (iptvLoadingBox != null) iptvLoadingBox.setVisibility(View.GONE);
         spatial8dEnabled = false;
         activeAtmosEngine().setSpatialPan(1.0f, 1.0f);
         abandonAudioFocus();
