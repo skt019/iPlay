@@ -183,6 +183,16 @@ public class SettingsStore {
     public int getLastSeenVersionCode() { return prefs.getInt("last_seen_version_code", 0); }
     public void setLastSeenVersionCode(int code) { prefs.edit().putInt("last_seen_version_code", code).apply(); }
 
+    public int getTabViewColumns(int tabIndex, int defaultCols) {
+        int val = prefs.getInt("tab_view_cols_" + tabIndex, defaultCols);
+        return Math.max(1, Math.min(4, val));
+    }
+
+    public void setTabViewColumns(int tabIndex, int cols) {
+        int clamped = Math.max(1, Math.min(4, cols));
+        prefs.edit().putInt("tab_view_cols_" + tabIndex, clamped).apply();
+    }
+
     public int getStudioCoverIndex() { return prefs.getInt("studio_cover_idx", 0); }
     public void setStudioCoverIndex(int idx) {
         int safe = ((idx % STUDIO_COVERS.length) + STUDIO_COVERS.length) % STUDIO_COVERS.length;

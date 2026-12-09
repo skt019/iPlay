@@ -1,0 +1,3 @@
+- Side-by-side grid layouts across the whole app: Video, Music, Recent, Folders, and Playlists default to 2 columns; IPTV categories (News, Movies, Sports, etc.) and channels default to 3 columns.
+- Top View Mode selector button available across every tab (Recent, Folders, Music, Playlists & Favourites, IPTV, Videos) supporting 1, 2, 3, or 4 columns per row.
+- Two-finger pinch-to-zoom right on any list or grid to dynamically resize cards and show more or fewer columns/rows with saved per-tab preferences.

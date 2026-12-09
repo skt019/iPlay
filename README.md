@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://skt019.github.io/iPlay/"><strong>🌐 Official Website</strong></a> •
-  <a href="https://github.com/skt019/iPlay/releases/latest"><strong>⬇ Download v9.9.6 APK</strong></a> •
+  <a href="https://github.com/skt019/iPlay/releases/latest"><strong>⬇ Download v9.9.7 APK</strong></a> •
   <a href="https://github.com/skt019/iPlay/releases"><strong>All Releases</strong></a>
 </p>
 
@@ -29,7 +29,7 @@
 ## Download & Automatic Updates
 
 - **Official Website:** [https://skt019.github.io/iPlay/](https://skt019.github.io/iPlay/)
-- **Direct Latest APK:** [iPlay-v9.9.6.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.9.6.apk)
+- **Direct Latest APK:** [iPlay-v9.9.7.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.9.7.apk)
 - **Releases Archive:** [GitHub Releases](https://github.com/skt019/iPlay/releases)
 - **Obtainium Config:** [`obtainium.json`](obtainium.json) · Source URL: `https://github.com/skt019/iPlay`
 - **License:** [MIT License](LICENSE)
@@ -42,7 +42,7 @@
 
 | Channel | Status |
 | :--- | :--- |
-| **GitHub Releases** | ✅ Live (`v9.9.6` APK + Fastlane metadata) |
+| **GitHub Releases** | ✅ Live (`v9.9.7` APK + Fastlane metadata) |
 | **Official Website** | ✅ Live at [skt019.github.io/iPlay](https://skt019.github.io/iPlay/) |
 | **Obtainium** | ✅ Live via [`obtainium.json`](obtainium.json) |
 | **Orion Store** | ✅ Listed (`id: iplay`); package/v9.9.5 update queued in [Orion-Data#4156](https://github.com/RookieEnough/Orion-Data/issues/4156) |
@@ -53,12 +53,11 @@
 
 ---
 
-## What’s New in v9.9.6
+## What’s New in v9.9.7
 
-- **Butter-Smooth UI & Scrolling:** Added in-memory resume position cache, cached playlist counts, zero redundant row layout passes, fling-paused IPTV logo decoding, and failed-logo negative caching for lag-free scrolling across 1,600+ channels.
-- **Audio & Codec Reliability:** Clean HAL `AudioEffect` & `LoudnessEnhancer` bypass on Android 12–16 / HyperOS, audio-only LibVLC fallback, auto audio-track selection in VLC, `MediaSession` local audio routing, `targetSdk 34` compatibility, and an optional runtime mute diagnostic guard.
-- **Clean Picture-in-Picture (PiP):** Hides all playback buttons, top bar, swipe hints, and HUDs whenever minimized to floating PiP.
-- **Dark Black AMOLED Theme:** True `#000000` pure black panels available inside the Theme Picker (`Dark Black AMOLED`) alongside 12 other themes including `Glass Look`.
+- **Side-by-Side Multi-Column Grids:** Video, Music, Recent, Folders, and Playlists/Favourites cards render cleanly in **2 columns** by default, while Live IPTV category cards (*News, Movies, Sports, etc.*) and channel tiles render in **3 columns** by default for fast browsing with minimal scrolling.
+- **Top View Mode Button & 2-Finger Pinch-to-Zoom Across All Tabs:** Choose **1×, 2×, 3×, or 4× columns** from the top bar in every tab (**IPTV, Music, Playlists & Favourites, Videos, Recent, Folders**) or pinch directly on any list with two fingers to resize cards dynamically with per-tab persistence.
+- **v9.9.6 Performance & Audio Reliability:** In-memory resume position cache, cached playlist counts, fling-paused thumbnail/IPTV logo decoding, Android 12–16 / HyperOS HAL audio stability, clean PiP, and swipe-up Similar Channels.
 
 ---
 
