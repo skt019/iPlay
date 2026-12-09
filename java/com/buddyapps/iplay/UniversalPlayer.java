@@ -386,8 +386,8 @@ public class UniversalPlayer {
             try {
                 conn = (HttpURLConnection) new URL(current).openConnection();
                 conn.setInstanceFollowRedirects(false);
-                conn.setConnectTimeout(3000);
-                conn.setReadTimeout(3000);
+                conn.setConnectTimeout(2200);
+                conn.setReadTimeout(2500);
                 conn.setRequestProperty("User-Agent", (ua != null && !ua.isEmpty()) ? ua : IptvStore.DEFAULT_STREAM_UA);
                 if (ref != null && !ref.isEmpty()) conn.setRequestProperty("Referer", ref);
                 int code = conn.getResponseCode();
@@ -428,7 +428,8 @@ public class UniversalPlayer {
     public static boolean isHttpStream(String uri) {
         if (uri == null) return false;
         return uri.startsWith("http://") || uri.startsWith("https://")
-                || uri.startsWith("rtsp://") || uri.startsWith("rtmp://");
+                || uri.startsWith("rtsp://") || uri.startsWith("rtmp://")
+                || uri.startsWith("udp://");
     }
 
     public String getMasterUriStr() { return masterUriStr; }
@@ -1494,6 +1495,7 @@ public class UniversalPlayer {
 
     public void release() {
         released = true;
+        mainHandler.removeCallbacksAndMessages(null);
         releaseWakeLock();
         releaseInternalPlayers();
     }

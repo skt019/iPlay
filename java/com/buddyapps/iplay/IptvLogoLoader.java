@@ -17,20 +17,29 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
  * Lightweight asynchronous channel logo loader with memory LruCache, disk cache,
- * safe downsampling, and clean 2-letter monogram fallback matching prism-tv styling.
+ * safe downsampling, fling pause, and clean 2-letter monogram fallback matching prism-tv styling.
  */
 public final class IptvLogoLoader {
 
     private static final int MAX_DIM_PX = 180;
-    private static final LruCache<String, Bitmap> MEM_CACHE = new LruCache<String, Bitmap>(160);
+    private static final LruCache<String, Bitmap> MEM_CACHE = new LruCache<String, Bitmap>(180);
+    private static final Set<String> FAILED_URLS = Collections.synchronizedSet(new HashSet<String>());
     private static final ExecutorService POOL = Executors.newFixedThreadPool(4);
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static volatile boolean flinging = false;
+
+    public static void setFlinging(boolean f) {
+        flinging = f;
+    }
 
     private static final int[] MONO_COLORS = {
             Color.parseColor("#38BDF8"), Color.parseColor("#A78BFA"),
@@ -66,14 +75,19 @@ public final class IptvLogoLoader {
         iv.setImageDrawable(null);
         iv.setVisibility(View.GONE);
         monoTv.setVisibility(View.VISIBLE);
+        if (flinging || FAILED_URLS.contains(cleanUrl)) return;
 
         final Context appCtx = ctx.getApplicationContext();
         POOL.execute(new Runnable() {
             @Override
             public void run() {
+                if (flinging || !cleanUrl.equals(iv.getTag()) || FAILED_URLS.contains(cleanUrl)) return;
                 final Bitmap bmp = fetchOrLoadCachedBitmap(appCtx, cleanUrl);
                 if (bmp != null) {
                     MEM_CACHE.put(cleanUrl, bmp);
+                } else {
+                    if (FAILED_URLS.size() > 500) FAILED_URLS.clear();
+                    FAILED_URLS.add(cleanUrl);
                 }
                 MAIN.post(new Runnable() {
                     @Override
@@ -125,15 +139,20 @@ public final class IptvLogoLoader {
             conn.setRequestProperty("User-Agent", IptvStore.DEFAULT_STREAM_UA);
             if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) return null;
 
-            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            ByteArrayOutputStream bos = new ByteArrayOutputStream(8192);
             byte[] buf = new byte[8192];
             int n;
             int total = 0;
-            InputStream in = conn.getInputStream();
-            while ((n = in.read(buf)) > 0) {
-                bos.write(buf, 0, n);
-                total += n;
-                if (total > 2 * 1024 * 1024) return null; // safety cap 2MB per logo
+            InputStream in = null;
+            try {
+                in = conn.getInputStream();
+                while ((n = in.read(buf)) > 0) {
+                    bos.write(buf, 0, n);
+                    total += n;
+                    if (total > 2 * 1024 * 1024) return null; // safety cap 2MB per logo
+                }
+            } finally {
+                if (in != null) try { in.close(); } catch (Throwable ignored) {}
             }
             byte[] bytes = bos.toByteArray();
             Bitmap bmp = decodeBoundedBytes(bytes);

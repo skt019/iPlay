@@ -179,14 +179,19 @@ public class ThumbnailLoader {
                     if (b != null) return b;
                 } catch (Exception ignored) {}
             }
+            java.io.InputStream is = null;
             try {
-                java.io.InputStream is = cr.openInputStream(albumArtUri);
+                is = cr.openInputStream(albumArtUri);
                 if (is != null) {
                     Bitmap b = BitmapFactory.decodeStream(is);
-                    is.close();
                     if (b != null) return b;
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            } finally {
+                if (is != null) {
+                    try { is.close(); } catch (Exception ignored) {}
+                }
+            }
         }
         return null;
     }

@@ -92,6 +92,8 @@ public class SettingsStore {
 
     private final SharedPreferences prefs;
     private final SharedPreferences posPrefs;
+    private final java.util.concurrent.ConcurrentHashMap<String, Integer> posCache =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     public SettingsStore(Context ctx) {
         Context app = ctx.getApplicationContext();
@@ -266,8 +268,10 @@ public class SettingsStore {
     public void savePosition(String uri, int posMs, int durMs) {
         if (uri == null || durMs <= 0) return;
         if (posMs >= durMs - 3000) {
+            posCache.put(uri, 0);
             posPrefs.edit().remove(uri).apply();
         } else if (posMs > 2000) {
+            posCache.put(uri, posMs);
             try {
                 JSONObject o = new JSONObject();
                 o.put("pos", posMs);
@@ -279,16 +283,21 @@ public class SettingsStore {
 
     public int getSavedPosition(String uri) {
         if (uri == null || !isResumeEnabled()) return 0;
+        Integer cached = posCache.get(uri);
+        if (cached != null) return cached;
+        int parsed = 0;
         String raw = posPrefs.getString(uri, null);
-        if (raw == null) return 0;
-        try {
-            return new JSONObject(raw).optInt("pos", 0);
-        } catch (JSONException e) {
-            return 0;
+        if (raw != null) {
+            try {
+                parsed = new JSONObject(raw).optInt("pos", 0);
+            } catch (JSONException ignored) {}
         }
+        posCache.put(uri, parsed);
+        return parsed;
     }
 
     public void clearSavedPositions() {
+        posCache.clear();
         posPrefs.edit().clear().apply();
     }
 }

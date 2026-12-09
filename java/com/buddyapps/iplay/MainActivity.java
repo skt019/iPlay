@@ -157,6 +157,7 @@ public class MainActivity extends Activity {
 
     private final List<Object> displayRows = new ArrayList<>();
     private final List<VideoItem> cachedMediaList = new ArrayList<>();
+    private final java.util.HashMap<String, Integer> playlistCountCache = new java.util.HashMap<>();
     private LibraryAdapter listAdapter;
     private final Runnable searchDebounceRunnable = new Runnable() {
         @Override public void run() { rebuildVisibleRows(); }
@@ -598,6 +599,7 @@ public class MainActivity extends Activity {
             public void onScrollStateChanged(AbsListView view, int scrollState) {
                 boolean isFling = (scrollState == SCROLL_STATE_FLING);
                 ThumbnailLoader.setFlinging(isFling);
+                IptvLogoLoader.setFlinging(isFling);
                 if (wasFlinging && scrollState == SCROLL_STATE_IDLE) {
                     listAdapter.notifyDataSetChanged();
                 }
@@ -2306,8 +2308,18 @@ public class MainActivity extends Activity {
                 || f.contains(searchQuery) || a.contains(searchQuery);
     }
 
+    private int getCachedPlaylistCount(PlaylistStore.Playlist p) {
+        if (p == null || p.id == null) return 0;
+        Integer cached = playlistCountCache.get(p.id);
+        if (cached != null) return cached;
+        int count = getPlaylistMedia(p).size();
+        playlistCountCache.put(p.id, count);
+        return count;
+    }
+
     private void rebuildVisibleRows() {
         displayRows.clear();
+        playlistCountCache.clear();
 
         if (activeTab == TAB_RECENT) {
             displayRows.addAll(getFilteredRecentVideos());
@@ -2980,7 +2992,8 @@ public class MainActivity extends Activity {
 
             int thumbW = v.isAudio ? UiHelper.dp(MainActivity.this, 68) : UiHelper.dp(MainActivity.this, 114);
             int thumbH = v.isAudio ? UiHelper.dp(MainActivity.this, 68) : UiHelper.dp(MainActivity.this, 70);
-            if (h.thumbBox.getLayoutParams() == null || h.wasAudio != v.isAudio) {
+            ViewGroup.LayoutParams tLp = h.thumbBox.getLayoutParams();
+            if (tLp == null || tLp.width != thumbW || tLp.height != thumbH || h.wasAudio != v.isAudio) {
                 h.thumbBox.setLayoutParams(new LinearLayout.LayoutParams(thumbW, thumbH));
                 h.wasAudio = v.isAudio;
             }
@@ -3003,9 +3016,12 @@ public class MainActivity extends Activity {
             if (savedMs > 2000 && savedMs < v.durationMs - 3000) {
                 h.resumeTrack.setVisibility(View.VISIBLE);
                 float ratio = Math.max(0.05f, Math.min(1f, savedMs / (float) v.durationMs));
-                h.resumeFill.setLayoutParams(new FrameLayout.LayoutParams(
-                        Math.max(1, Math.round(thumbW * ratio)),
-                        ViewGroup.LayoutParams.MATCH_PARENT));
+                int fillW = Math.max(1, Math.round(thumbW * ratio));
+                ViewGroup.LayoutParams rLp = h.resumeFill.getLayoutParams();
+                if (rLp == null || rLp.width != fillW) {
+                    h.resumeFill.setLayoutParams(new FrameLayout.LayoutParams(
+                            fillW, ViewGroup.LayoutParams.MATCH_PARENT));
+                }
                 h.resumeBadge.setVisibility(View.VISIBLE);
                 h.resumeBadge.setText("Resume " + VideoItem.formatDuration(savedMs));
             } else {
@@ -3131,6 +3147,7 @@ public class MainActivity extends Activity {
             TextView nameTv;
             TextView countTv;
             PlaylistStore.Playlist boundPlaylist;
+            String lastPlaylistStyleKey = "";
         }
 
         private View bindPlaylistRow(PlaylistStore.Playlist p, View convertView) {
@@ -3221,15 +3238,19 @@ public class MainActivity extends Activity {
             }
             h.icon.setText(sym);
             h.icon.setTextColor(Color.WHITE);
-            h.icon.setBackground(UiHelper.makeGradientPill(
-                    MainActivity.this,
-                    UiHelper.withAlpha(iconTint, 185),
-                    UiHelper.withAlpha(UiHelper.blendColor(iconTint, UiHelper.BG_DARK, 0.35f), 210),
-                    UiHelper.withAlpha(Color.WHITE, 90), 12));
+            String styleKey = p.id + ":" + sym;
+            if (!styleKey.equals(h.lastPlaylistStyleKey)) {
+                h.lastPlaylistStyleKey = styleKey;
+                h.icon.setBackground(UiHelper.makeGradientPill(
+                        MainActivity.this,
+                        UiHelper.withAlpha(iconTint, 185),
+                        UiHelper.withAlpha(UiHelper.blendColor(iconTint, UiHelper.BG_DARK, 0.35f), 210),
+                        UiHelper.withAlpha(Color.WHITE, 90), 12));
+            }
             h.nameTv.setText(p.name);
             if (PlaylistStore.ID_PRIVATE.equals(p.id)) {
                 if (privateUnlocked) {
-                    h.countTv.setText(getPlaylistMedia(p).size() + " private videos • Unlocked");
+                    h.countTv.setText(getCachedPlaylistCount(p) + " private videos • Unlocked");
                 } else {
                     h.countTv.setText(privateVault.hasPin()
                             ? "4-Digit PIN Protected • Tap to Unlock"
@@ -3237,7 +3258,7 @@ public class MainActivity extends Activity {
                 }
             } else {
                 String sub = (p.subtitle != null && !p.subtitle.isEmpty()) ? " • " + p.subtitle : "";
-                h.countTv.setText(getPlaylistMedia(p).size() + " items" + sub);
+                h.countTv.setText(getCachedPlaylistCount(p) + " items" + sub);
             }
             return h.wrapper;
         }
@@ -3253,6 +3274,7 @@ public class MainActivity extends Activity {
             TextView groupBadge;
             TextView starBtn;
             IptvStore.Channel boundChannel;
+            int lastLiveState = -99;
         }
 
         private View bindIptvRow(IptvStore.Channel ch, int pos, View convertView) {
@@ -3387,18 +3409,21 @@ public class MainActivity extends Activity {
             IptvLogoLoader.loadLogo(MainActivity.this, ch.name, ch.logo, h.logoIv, h.logoMono);
             h.nameTv.setText(ch.name);
             h.favBadge.setVisibility(ch.isFavourite ? View.VISIBLE : View.GONE);
-            if (ch.verifiedLive == 1) {
-                h.liveBadge.setText("✓ LIVE");
-                h.liveBadge.setBackground(UiHelper.roundRectPx(MainActivity.this, Color.parseColor("#064E3B"), 7));
-                h.liveBadge.setTextColor(Color.parseColor("#34D399"));
-            } else if (ch.verifiedLive == 0) {
-                h.liveBadge.setText("OFFLINE");
-                h.liveBadge.setBackground(UiHelper.roundRectPx(MainActivity.this, Color.parseColor("#334155"), 7));
-                h.liveBadge.setTextColor(Color.parseColor("#94A3B8"));
-            } else {
-                h.liveBadge.setText("● LIVE");
-                h.liveBadge.setBackground(UiHelper.roundRectPx(MainActivity.this, Color.parseColor("#450A0A"), 7));
-                h.liveBadge.setTextColor(Color.parseColor("#F87171"));
+            if (ch.verifiedLive != h.lastLiveState) {
+                h.lastLiveState = ch.verifiedLive;
+                if (ch.verifiedLive == 1) {
+                    h.liveBadge.setText("✓ LIVE");
+                    h.liveBadge.setBackground(UiHelper.roundRectPx(MainActivity.this, Color.parseColor("#064E3B"), 7));
+                    h.liveBadge.setTextColor(Color.parseColor("#34D399"));
+                } else if (ch.verifiedLive == 0) {
+                    h.liveBadge.setText("OFFLINE");
+                    h.liveBadge.setBackground(UiHelper.roundRectPx(MainActivity.this, Color.parseColor("#334155"), 7));
+                    h.liveBadge.setTextColor(Color.parseColor("#94A3B8"));
+                } else {
+                    h.liveBadge.setText("● LIVE");
+                    h.liveBadge.setBackground(UiHelper.roundRectPx(MainActivity.this, Color.parseColor("#450A0A"), 7));
+                    h.liveBadge.setTextColor(Color.parseColor("#F87171"));
+                }
             }
             h.groupBadge.setText(ch.group != null && !ch.group.isEmpty() ? ch.group : "Live TV");
             h.starBtn.setText(ch.isFavourite ? "★" : "☆");

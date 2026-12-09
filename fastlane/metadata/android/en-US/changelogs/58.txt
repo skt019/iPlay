@@ -1,0 +1,4 @@
+• Smoother Library & IPTV Scrolling: Added in-memory resume position cache, cached playlist counts, eliminated redundant row layout passes, and paused IPTV logo fetches during fast flings
+• Universal Audio & Stream Stability: Clean Android 12–16 / HyperOS HAL audio bypass, audio-only LibVLC fallback, automatic VLC audio track selection, and cleaner player teardown
+• Clean Picture-in-Picture (PiP) & Swipe-Up Similar Channels: Zero clutter when minimized + instant channel recommendations during live IPTV
+• Updated Pure Black AMOLED Website (`index.html`) & GitHub documentation
