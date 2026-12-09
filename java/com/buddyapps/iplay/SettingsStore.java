@@ -201,7 +201,27 @@ public class SettingsStore {
 
     public int getMusicVisStyle() { return prefs.getInt("music_vis_style", 0); }
     public void setMusicVisStyle(int style) {
-        prefs.edit().putInt("music_vis_style", ((style % 4) + 4) % 4).apply();
+        prefs.edit().putInt("music_vis_style", ((style % 8) + 8) % 8).apply();
+    }
+
+    public int getMusicVisColorTheme() { return prefs.getInt("music_vis_color", 0); }
+    public void setMusicVisColorTheme(int idx) {
+        prefs.edit().putInt("music_vis_color", ((idx % 6) + 6) % 6).apply();
+    }
+
+    public int getMusicVisIntensity() { return prefs.getInt("music_vis_intensity", 100); }
+    public void setMusicVisIntensity(int pct) {
+        prefs.edit().putInt("music_vis_intensity", Math.max(50, Math.min(160, pct))).apply();
+    }
+
+    public boolean isSmoothFadeEnabled() { return prefs.getBoolean("music_smooth_fade", true); }
+    public void setSmoothFadeEnabled(boolean on) {
+        prefs.edit().putBoolean("music_smooth_fade", on).apply();
+    }
+
+    public boolean isMusicSwipeTrackEnabled() { return prefs.getBoolean("music_swipe_track", true); }
+    public void setMusicSwipeTrackEnabled(boolean on) {
+        prefs.edit().putBoolean("music_swipe_track", on).apply();
     }
 
     public boolean isSpatial8dEnabled() { return prefs.getBoolean("spatial_8d_orbit", false); }

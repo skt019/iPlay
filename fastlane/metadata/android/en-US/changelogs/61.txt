@@ -1,0 +1,5 @@
+- Added Music Swipe Left/Right gesture with toggle option in Player Menu & Settings to smoothly switch Next / Previous songs by swiping on the Now Playing screen.
+- Upgraded Music Visualizer from 4 to 8 Studio Modes (7.1 Orbit Stage, Neon Spectrum Halo, Pulse Rings, Vinyl Turntable with stylus arm, Aurora Mirror Bars, Atmos Galaxy Burst, Cyber Laser Crown, Waveform Tunnel) plus 6 Color Palettes & Beat Reactivity slider.
+- Upgraded Dolby Atmos 7.1.2 Studio with Concert Hall & Gaming 3D profiles, 3D Height Elevation & Acoustic Stage Width sliders, overhead TF/TR height dome arcs, and Sweep All 8 Channels calibration test.
+- Upgraded Speed, Pitch & Mood Studio with custom Tempo (0.50x–2.00x) & Pitch (0.60x–1.50x) sliders plus Lo-Fi Chill, Vaporwave, Slowed+Reverb, Nightcore, Deep Vocal, and Gym Boost presets.
+- Updated Live IPTV playlist with 1,708 end-to-end verified playable Indian, Hindi, and Bhojpuri channels (removed 198 broken/timeout/geo-blocked streams).

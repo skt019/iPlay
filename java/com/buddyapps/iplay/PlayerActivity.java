@@ -31,6 +31,7 @@ import android.graphics.Shader;
 import android.graphics.SurfaceTexture;
 import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.Icon;
@@ -64,6 +65,7 @@ import android.view.ScaleGestureDetector;
 import android.view.Surface;
 import android.view.TextureView;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.view.WindowInsets;
@@ -140,6 +142,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
     private FrameLayout musicCardView;
     private FrameLayout musicStageFrame;
+    private HorizontalScrollView musicProScroll;
     private FrameLayout musicCenterArtCard;
     private ImageView musicCenterFallbackIv;
     private ImageView musicCenterArtIv;
@@ -911,9 +914,95 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         setupTouchGestures(touchLayer);
         rootLayout.addView(touchLayer);
 
-        // Full-Screen Atmospheric Now Playing Music Interface
+        // Full-Screen Atmospheric Now Playing Music Interface (with Swipe Left/Right to change tracks)
         final boolean amoledMode = UiHelper.isPureBlackAmoled(this);
-        musicCardView = new FrameLayout(this);
+        final int musicTouchSlop = ViewConfiguration.get(this).getScaledTouchSlop();
+        musicCardView = new FrameLayout(this) {
+            private float downX = 0f;
+            private float downY = 0f;
+            private boolean swipingTrack = false;
+            private boolean skipSwipeCheck = false;
+
+            private boolean isInsideView(View child, float rawX, float rawY) {
+                if (child == null || child.getVisibility() != View.VISIBLE) return false;
+                int[] loc = new int[2];
+                child.getLocationOnScreen(loc);
+                return rawX >= loc[0] && rawX <= loc[0] + child.getWidth()
+                        && rawY >= loc[1] && rawY <= loc[1] + child.getHeight();
+            }
+
+            @Override
+            public boolean onInterceptTouchEvent(MotionEvent ev) {
+                if (!settings.isMusicSwipeTrackEnabled() || !isCurrentAudio()) {
+                    return super.onInterceptTouchEvent(ev);
+                }
+                int act = ev.getActionMasked();
+                if (act == MotionEvent.ACTION_DOWN) {
+                    downX = ev.getX();
+                    downY = ev.getY();
+                    swipingTrack = false;
+                    float rx = ev.getRawX();
+                    float ry = ev.getRawY();
+                    skipSwipeCheck = isInsideView(musicWaveSeekBar, rx, ry)
+                            || isInsideView(musicProScroll, rx, ry);
+                } else if (act == MotionEvent.ACTION_MOVE && !skipSwipeCheck && ev.getPointerCount() == 1) {
+                    float dx = ev.getX() - downX;
+                    float dy = ev.getY() - downY;
+                    if (!swipingTrack && Math.abs(dx) > musicTouchSlop && Math.abs(dx) > Math.abs(dy) * 1.25f) {
+                        swipingTrack = true;
+                        return true;
+                    }
+                } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
+                    swipingTrack = false;
+                    skipSwipeCheck = false;
+                }
+                return super.onInterceptTouchEvent(ev);
+            }
+
+            @Override
+            public boolean onTouchEvent(MotionEvent ev) {
+                if (!settings.isMusicSwipeTrackEnabled() || !isCurrentAudio() || skipSwipeCheck) {
+                    return super.onTouchEvent(ev);
+                }
+                int act = ev.getActionMasked();
+                if (act == MotionEvent.ACTION_MOVE) {
+                    float dx = ev.getX() - downX;
+                    float dy = ev.getY() - downY;
+                    if (!swipingTrack && Math.abs(dx) > musicTouchSlop && Math.abs(dx) > Math.abs(dy) * 1.25f) {
+                        swipingTrack = true;
+                    }
+                    if (swipingTrack && musicCenterArtCard != null) {
+                        musicCenterArtCard.setTranslationX(dx * 0.42f);
+                        float frac = Math.min(1f, Math.abs(dx) / Math.max(1f, getWidth() * 0.65f));
+                        musicCenterArtCard.setAlpha(Math.max(0.42f, 1f - frac * 0.55f));
+                        float sc = 1f - frac * 0.08f;
+                        musicCenterArtCard.setScaleX(sc);
+                        musicCenterArtCard.setScaleY(sc);
+                    }
+                    return true;
+                } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
+                    if (swipingTrack) {
+                        float totalDx = ev.getX() - downX;
+                        float threshold = Math.max(UiHelper.dp(PlayerActivity.this, 56), getWidth() * 0.16f);
+                        if (act == MotionEvent.ACTION_UP && Math.abs(totalDx) >= threshold) {
+                            final boolean goNext = totalDx < 0;
+                            if (queueUris.size() <= 1) {
+                                resetArtCardPosition();
+                                showHud("Single track in queue");
+                            } else {
+                                animateSwipeTrackSwitch(goNext);
+                            }
+                        } else {
+                            resetArtCardPosition();
+                        }
+                        swipingTrack = false;
+                        return true;
+                    }
+                    skipSwipeCheck = false;
+                }
+                return super.onTouchEvent(ev);
+            }
+        };
         musicCardView.setBackgroundColor(amoledMode ? Color.BLACK : Color.parseColor("#060912"));
         musicCardView.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -1009,14 +1098,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         musicCenterArtCard.addView(musicCenterArtIv);
         musicCenterArtCard.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                int nextVis = (settings.getMusicVisStyle() + 1) % 4;
-                settings.setMusicVisStyle(nextVis);
-                if (musicVirtualView != null) musicVirtualView.setVisStyle(nextVis);
-                if (nextVis != 3 && musicCenterArtCard != null) musicCenterArtCard.setRotation(0f);
-                String[] vNames = {"7.1 Orbit Stage", "Neon Spectrum Halo", "Pulse Rings", "Vinyl Turntable"};
-                showHud("🌊 Visual: " + vNames[nextVis]);
-            }
+            @Override public void onClick(View v) { cycleMusicVisualizer(); }
         });
         musicStageFrame.addView(musicCenterArtCard);
 
@@ -1167,7 +1249,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicInfoDeck.addView(metaRow);
 
         // Quick Pro Music Studio Strip (Mood/Speed+Pitch, Lyrics+Codec, Visual Style, Queue)
-        HorizontalScrollView musicProScroll = new HorizontalScrollView(this);
+        musicProScroll = new HorizontalScrollView(this);
         musicProScroll.setHorizontalScrollBarEnabled(false);
         LinearLayout.LayoutParams mpsLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1183,15 +1265,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicProRow.addView(makeKmpChip("🎤 Lyrics & Info", new View.OnClickListener() {
             @Override public void onClick(View v) { showLyricsAndCodecDialog(); }
         }));
-        musicProRow.addView(makeKmpChip("🌊 Visual Mode", new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                int nextVis = (settings.getMusicVisStyle() + 1) % 4;
-                settings.setMusicVisStyle(nextVis);
-                if (musicVirtualView != null) musicVirtualView.setVisStyle(nextVis);
-                if (nextVis != 3 && musicCenterArtCard != null) musicCenterArtCard.setRotation(0f);
-                String[] vNames = {"7.1 Orbit Stage", "Neon Spectrum Halo", "Pulse Rings", "Vinyl Turntable"};
-                showHud("🌊 Visual: " + vNames[nextVis]);
-            }
+        musicProRow.addView(makeKmpChip("🌊 Visual Studio", new View.OnClickListener() {
+            @Override public void onClick(View v) { showVisualizerStudioDialog(); }
         }));
         spatial8dBtn = makeKmpChip("🌌 8D Orbit", new View.OnClickListener() {
             @Override public void onClick(View v) { toggle8dOrbit(); }
@@ -2044,8 +2119,9 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             menu.getMenu().add(0, 7, 1, "🎨  Studio Covers (25)");
             menu.getMenu().add(0, 13, 2, "🎛  Mood, Speed & Pitch");
             menu.getMenu().add(0, 14, 3, "🎤  Lyrics & Codec Info");
-            menu.getMenu().add(0, 15, 4, "🌊  Switch Visualizer Style");
+            menu.getMenu().add(0, 15, 4, "🌊  Visualizer Studio (8 Modes)");
             menu.getMenu().add(0, 21, 5, settings.isSpatial8dEnabled() ? "🌌  8D Spatial Orbit (ON)" : "🌌  8D Spatial Orbit");
+            menu.getMenu().add(0, 23, 6, settings.isMusicSwipeTrackEnabled() ? "↔  Swipe Left/Right Track (ON)" : "↔  Swipe Left/Right Track (OFF)");
         }
         String favLabel = isCurrentFav() ? "★  Remove from Favourite" : "☆  Add to Favourite";
         menu.getMenu().add(0, 16, 7, favLabel);
@@ -2074,12 +2150,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 else if (id == 13) showMoodSpeedPitchDialog();
                 else if (id == 14) showLyricsAndCodecDialog();
                 else if (id == 15) {
-                    int nextVis = (settings.getMusicVisStyle() + 1) % 4;
-                    settings.setMusicVisStyle(nextVis);
-                    if (musicVirtualView != null) musicVirtualView.setVisStyle(nextVis);
-                    if (nextVis != 3 && musicCenterArtCard != null) musicCenterArtCard.setRotation(0f);
-                    String[] vNames = {"7.1 Orbit Stage", "Neon Spectrum Halo", "Pulse Rings", "Vinyl Turntable"};
-                    showHud("🌊 Visual: " + vNames[nextVis]);
+                    showVisualizerStudioDialog();
                 } else if (id == 16) {
                     toggleCurrentFavourite();
                 } else if (id == 17) {
@@ -2092,6 +2163,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     toggle8dOrbit();
                 } else if (id == 22) {
                     showVideoQualityDialog();
+                } else if (id == 23) {
+                    boolean nextSwipe = !settings.isMusicSwipeTrackEnabled();
+                    settings.setMusicSwipeTrackEnabled(nextSwipe);
+                    showHud(nextSwipe ? "↔ Music Swipe Left/Right ON" : "↔ Music Swipe Left/Right OFF");
                 }
                 return true;
             }
@@ -2329,60 +2404,359 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 .show();
     }
 
-    private void showMoodSpeedPitchDialog() {
-        String[] presets = {
-                "Normal (1.0x Speed • 1.0x Pitch)",
-                "🌙 Slowed + Reverb (0.85x • Warm Pitch • Hall)",
-                "⚡ Nightcore (1.18x Speed • High Pitch)",
-                "🎙 Deep Vocal (0.94x Speed • Deep Pitch)",
-                "⏩ Fast 1.25x (Clean Pitch)",
-                "⏩ Turbo 1.5x (Clean Pitch)"
-        };
-        new AlertDialog.Builder(this)
-                .setTitle("🎛 Speed, Pitch & Mood Studio")
-                .setItems(presets, new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface dialog, int which) {
-                        DolbyAudioEngine eng = activeAtmosEngine();
-                        float spd = 1.0f;
-                        float pch = 1.0f;
-                        if (which == 1) {
-                            spd = 0.85f;
-                            pch = 0.90f;
-                            eng.setAtmosEnabled(true);
-                            eng.setReverbIndex(2); // Hall Reverb
-                        } else if (which == 2) {
-                            spd = 1.18f;
-                            pch = 1.16f;
-                            eng.setReverbIndex(0);
-                        } else if (which == 3) {
-                            spd = 0.94f;
-                            pch = 0.86f;
-                            eng.setReverbIndex(1);
-                        } else if (which == 4) {
-                            spd = 1.25f;
-                            pch = 1.0f;
-                            eng.setReverbIndex(0);
-                        } else if (which == 5) {
-                            spd = 1.50f;
-                            pch = 1.0f;
-                            eng.setReverbIndex(0);
-                        } else {
-                            eng.setReverbIndex(0);
+    private static final String[] VIS_MODE_NAMES = {
+            "7.1 Orbit Stage", "Neon Spectrum Halo", "Pulse Rings", "Vinyl Turntable",
+            "Aurora Mirror Bars", "Atmos Galaxy Burst", "Cyber Laser Crown", "Waveform Tunnel"
+    };
+    private static final String[] VIS_COLOR_NAMES = {
+            "Atmos Cyan", "Rainbow Prism", "Sunset Gold", "Emerald Matrix", "Crimson Beat", "Pure Platinum"
+    };
+
+    private void cycleMusicVisualizer() {
+        int nextVis = (settings.getMusicVisStyle() + 1) % VIS_MODE_NAMES.length;
+        settings.setMusicVisStyle(nextVis);
+        syncMusicVirtualView();
+        if (nextVis != 3 && musicCenterArtCard != null) musicCenterArtCard.setRotation(0f);
+        showHud("🌊 Visual (" + (nextVis + 1) + "/8): " + VIS_MODE_NAMES[nextVis]);
+    }
+
+    private void showVisualizerStudioDialog() {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackground(UiHelper.borderedRectPx(
+                this, UiHelper.BG_MODAL, UiHelper.ACCENT_DIM, 1, 18));
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = UiHelper.dp(this, 16);
+        box.setPadding(pad, pad, pad, pad);
+        scroll.addView(box);
+
+        TextView head = new TextView(this);
+        head.setText("🌊 8-Mode Music Visualizer Studio");
+        head.setTextColor(UiHelper.TEXT_PRIMARY);
+        head.setTextSize(17);
+        head.setTypeface(null, Typeface.BOLD);
+        box.addView(head);
+
+        TextView sub = new TextView(this);
+        sub.setText("Pick visualizer style, color palette & beat reactivity (tap album art anytime to cycle).");
+        sub.setTextColor(UiHelper.TEXT_SECONDARY);
+        sub.setTextSize(11.5f);
+        LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sLp.topMargin = UiHelper.dp(this, 3);
+        sLp.bottomMargin = UiHelper.dp(this, 10);
+        sub.setLayoutParams(sLp);
+        box.addView(sub);
+
+        TextView lblModes = new TextView(this);
+        lblModes.setText("Visualizer Style (8 Modes)");
+        lblModes.setTextColor(UiHelper.TEXT_SECONDARY);
+        lblModes.setTextSize(12);
+        lblModes.setTypeface(null, Typeface.BOLD);
+        box.addView(lblModes);
+
+        final TextView[] modeBtns = new TextView[VIS_MODE_NAMES.length];
+        for (int r = 0; r < 4; r++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rLp.topMargin = UiHelper.dp(this, 6);
+            row.setLayoutParams(rLp);
+            for (int c = 0; c < 2; c++) {
+                final int idx = r * 2 + c;
+                TextView p = UiHelper.makePill(this, (idx + 1) + ". " + VIS_MODE_NAMES[idx],
+                        settings.getMusicVisStyle() == idx);
+                p.setTextSize(11);
+                p.setSingleLine(true);
+                p.setPadding(UiHelper.dp(this, 6), UiHelper.dp(this, 8),
+                        UiHelper.dp(this, 6), UiHelper.dp(this, 8));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                if (c == 1) lp.leftMargin = UiHelper.dp(this, 6);
+                p.setLayoutParams(lp);
+                modeBtns[idx] = p;
+                p.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        settings.setMusicVisStyle(idx);
+                        if (idx != 3 && musicCenterArtCard != null) musicCenterArtCard.setRotation(0f);
+                        syncMusicVirtualView();
+                        for (int k = 0; k < modeBtns.length; k++) {
+                            boolean sel = (k == idx);
+                            modeBtns[k].setTextColor(sel
+                                    ? (UiHelper.isLightTheme(PlayerActivity.this) ? 0xFFFFFFFF : UiHelper.BG_DARK)
+                                    : UiHelper.TEXT_SECONDARY);
+                            modeBtns[k].setBackground(sel
+                                    ? UiHelper.roundRectPx(PlayerActivity.this, UiHelper.ACCENT, 18)
+                                    : UiHelper.borderedRectPx(PlayerActivity.this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 18));
                         }
-                        currentPitch = pch;
-                        settings.setAudioPitch(pch);
-                        if (isServiceAudioActive()) {
-                            MusicPlaybackService.getInstance().setPlaybackSpeed(spd);
-                            MusicPlaybackService.getInstance().setPlaybackPitch(pch);
-                        } else {
-                            applyDirectSpeedPitch(spd, pch);
-                        }
-                        refreshHeaderState();
-                        showHud("🎛 Speed " + spd + "x • Pitch " + pch + "x");
                     }
-                })
-                .setNegativeButton("Close", null)
-                .show();
+                });
+                row.addView(p);
+            }
+            box.addView(row);
+        }
+
+        TextView lblCol = new TextView(this);
+        lblCol.setText("Visualizer Color Palette");
+        lblCol.setTextColor(UiHelper.TEXT_SECONDARY);
+        lblCol.setTextSize(12);
+        lblCol.setTypeface(null, Typeface.BOLD);
+        LinearLayout.LayoutParams lcLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lcLp.topMargin = UiHelper.dp(this, 12);
+        lblCol.setLayoutParams(lcLp);
+        box.addView(lblCol);
+
+        final TextView[] colBtns = new TextView[VIS_COLOR_NAMES.length];
+        for (int r = 0; r < 2; r++) {
+            LinearLayout crow = new LinearLayout(this);
+            crow.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rLp.topMargin = UiHelper.dp(this, 6);
+            crow.setLayoutParams(rLp);
+            for (int c = 0; c < 3; c++) {
+                final int cIdx = r * 3 + c;
+                TextView p = UiHelper.makePill(this, VIS_COLOR_NAMES[cIdx],
+                        settings.getMusicVisColorTheme() == cIdx);
+                p.setTextSize(10.5f);
+                p.setSingleLine(true);
+                p.setPadding(UiHelper.dp(this, 4), UiHelper.dp(this, 7),
+                        UiHelper.dp(this, 4), UiHelper.dp(this, 7));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                if (c > 0) lp.leftMargin = UiHelper.dp(this, 5);
+                p.setLayoutParams(lp);
+                colBtns[cIdx] = p;
+                p.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        settings.setMusicVisColorTheme(cIdx);
+                        syncMusicVirtualView();
+                        for (int k = 0; k < colBtns.length; k++) {
+                            boolean sel = (k == cIdx);
+                            colBtns[k].setTextColor(sel
+                                    ? (UiHelper.isLightTheme(PlayerActivity.this) ? 0xFFFFFFFF : UiHelper.BG_DARK)
+                                    : UiHelper.TEXT_SECONDARY);
+                            colBtns[k].setBackground(sel
+                                    ? UiHelper.roundRectPx(PlayerActivity.this, UiHelper.ACCENT, 18)
+                                    : UiHelper.borderedRectPx(PlayerActivity.this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 18));
+                        }
+                    }
+                });
+                crow.addView(p);
+            }
+            box.addView(crow);
+        }
+
+        final TextView intTv = new TextView(this);
+        intTv.setText("Beat Reactivity & Glow: " + settings.getMusicVisIntensity() + "%");
+        intTv.setTextColor(UiHelper.TEXT_SECONDARY);
+        intTv.setTextSize(12);
+        intTv.setTypeface(null, Typeface.BOLD);
+        LinearLayout.LayoutParams itLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        itLp.topMargin = UiHelper.dp(this, 12);
+        intTv.setLayoutParams(itLp);
+        box.addView(intTv);
+
+        SeekBar intBar = new SeekBar(this);
+        intBar.setMax(110); // 50..160
+        intBar.setProgress(Math.max(0, Math.min(110, settings.getMusicVisIntensity() - 50)));
+        intBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
+                int val = 50 + progress;
+                intTv.setText("Beat Reactivity & Glow: " + val + "%");
+                if (fromUser) {
+                    settings.setMusicVisIntensity(val);
+                    syncMusicVirtualView();
+                }
+            }
+            @Override public void onStartTrackingTouch(SeekBar sb) {}
+            @Override public void onStopTrackingTouch(SeekBar sb) {}
+        });
+        box.addView(intBar);
+
+        final AlertDialog dlg = new AlertDialog.Builder(this).setView(scroll).create();
+        if (dlg.getWindow() != null) {
+            dlg.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        }
+        Button doneBtn = new Button(this);
+        doneBtn.setText("Done");
+        doneBtn.setAllCaps(false);
+        doneBtn.setTextColor(UiHelper.isLightTheme(this) ? 0xFFFFFFFF : UiHelper.BG_DARK);
+        doneBtn.setBackground(UiHelper.roundRectPx(this, UiHelper.ACCENT, 12));
+        LinearLayout.LayoutParams dbLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 40));
+        dbLp.topMargin = UiHelper.dp(this, 12);
+        doneBtn.setLayoutParams(dbLp);
+        doneBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { dlg.dismiss(); }
+        });
+        box.addView(doneBtn);
+        dlg.show();
+    }
+
+    private void showMoodSpeedPitchDialog() {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackground(UiHelper.borderedRectPx(
+                this, UiHelper.BG_MODAL, UiHelper.ACCENT_DIM, 1, 18));
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = UiHelper.dp(this, 16);
+        box.setPadding(pad, pad, pad, pad);
+        scroll.addView(box);
+
+        TextView head = new TextView(this);
+        head.setText("🎛 Speed, Pitch & Mood Studio");
+        head.setTextColor(UiHelper.TEXT_PRIMARY);
+        head.setTextSize(17);
+        head.setTypeface(null, Typeface.BOLD);
+        box.addView(head);
+
+        final TextView liveTv = new TextView(this);
+        float initSpd = SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, speedIndex))];
+        liveTv.setText(String.format(Locale.US, "Speed: %.2fx  •  Pitch: %.2fx  •  Reverb: %s",
+                initSpd, currentPitch, DolbyAudioEngine.REVERB_LABELS[activeAtmosEngine().getReverbIndex()]));
+        liveTv.setTextColor(UiHelper.ACCENT);
+        liveTv.setTextSize(12);
+        LinearLayout.LayoutParams lLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lLp.topMargin = UiHelper.dp(this, 4);
+        lLp.bottomMargin = UiHelper.dp(this, 10);
+        liveTv.setLayoutParams(lLp);
+        box.addView(liveTv);
+
+        final float[] liveSpd = {initSpd};
+        final float[] livePch = {currentPitch};
+
+        final SeekBar spdBar = new SeekBar(this);
+        spdBar.setMax(150); // 0.50 .. 2.00
+        spdBar.setProgress(Math.max(0, Math.min(150, Math.round((initSpd - 0.5f) * 100f))));
+
+        final SeekBar pchBar = new SeekBar(this);
+        pchBar.setMax(90); // 0.60 .. 1.50
+        pchBar.setProgress(Math.max(0, Math.min(90, Math.round((currentPitch - 0.6f) * 100f))));
+
+        final String[] moodLabels = {
+                "Normal 1.0x", "🌙 Slowed + Reverb", "☕ Lo-Fi 0.88x", "🌆 Vaporwave",
+                "⚡ Nightcore", "🎙 Deep Vocal", "🔥 Gym 1.12x"
+        };
+        final float[][] moodVals = {
+                {1.0f, 1.0f, 0f},
+                {0.85f, 0.90f, 2f},
+                {0.88f, 0.94f, 1f},
+                {0.80f, 0.82f, 3f},
+                {1.18f, 1.16f, 0f},
+                {0.94f, 0.86f, 1f},
+                {1.12f, 1.04f, 0f}
+        };
+
+        for (int r = 0; r < 2; r++) {
+            LinearLayout mrow = new LinearLayout(this);
+            mrow.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rLp.topMargin = UiHelper.dp(this, 5);
+            mrow.setLayoutParams(rLp);
+            int start = r == 0 ? 0 : 4;
+            int end = r == 0 ? 4 : moodLabels.length;
+            for (int m = start; m < end; m++) {
+                final int mIdx = m;
+                TextView mp = UiHelper.makePill(this, moodLabels[m], false);
+                mp.setTextSize(10f);
+                mp.setSingleLine(true);
+                mp.setPadding(UiHelper.dp(this, 4), UiHelper.dp(this, 7),
+                        UiHelper.dp(this, 4), UiHelper.dp(this, 7));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                if (m > start) lp.leftMargin = UiHelper.dp(this, 4);
+                mp.setLayoutParams(lp);
+                mp.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        DolbyAudioEngine eng = activeAtmosEngine();
+                        liveSpd[0] = moodVals[mIdx][0];
+                        livePch[0] = moodVals[mIdx][1];
+                        int revIdx = (int) moodVals[mIdx][2];
+                        if (revIdx > 0) eng.setAtmosEnabled(true);
+                        eng.setReverbIndex(revIdx);
+                        currentPitch = livePch[0];
+                        settings.setAudioPitch(currentPitch);
+                        spdBar.setProgress(Math.max(0, Math.min(150, Math.round((liveSpd[0] - 0.5f) * 100f))));
+                        pchBar.setProgress(Math.max(0, Math.min(90, Math.round((livePch[0] - 0.6f) * 100f))));
+                        applyDirectSpeedPitch(liveSpd[0], livePch[0]);
+                        liveTv.setText(String.format(Locale.US, "Speed: %.2fx  •  Pitch: %.2fx  •  Reverb: %s",
+                                liveSpd[0], livePch[0], DolbyAudioEngine.REVERB_LABELS[revIdx]));
+                        refreshHeaderState();
+                    }
+                });
+                mrow.addView(mp);
+            }
+            box.addView(mrow);
+        }
+
+        TextView spdLbl = new TextView(this);
+        spdLbl.setText("Fine-Tune Tempo Speed (0.50x – 2.00x)");
+        spdLbl.setTextColor(UiHelper.TEXT_SECONDARY);
+        spdLbl.setTextSize(11.5f);
+        LinearLayout.LayoutParams slLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        slLp.topMargin = UiHelper.dp(this, 12);
+        spdLbl.setLayoutParams(slLp);
+        box.addView(spdLbl);
+        spdBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar sb, int p, boolean fromUser) {
+                if (!fromUser) return;
+                liveSpd[0] = 0.50f + (p / 100f);
+                applyDirectSpeedPitch(liveSpd[0], livePch[0]);
+                liveTv.setText(String.format(Locale.US, "Speed: %.2fx  •  Pitch: %.2fx  •  Reverb: %s",
+                        liveSpd[0], livePch[0], DolbyAudioEngine.REVERB_LABELS[activeAtmosEngine().getReverbIndex()]));
+            }
+            @Override public void onStartTrackingTouch(SeekBar sb) {}
+            @Override public void onStopTrackingTouch(SeekBar sb) {}
+        });
+        box.addView(spdBar);
+
+        TextView pchLbl = new TextView(this);
+        pchLbl.setText("Fine-Tune Audio Pitch (0.60x – 1.50x)");
+        pchLbl.setTextColor(UiHelper.TEXT_SECONDARY);
+        pchLbl.setTextSize(11.5f);
+        LinearLayout.LayoutParams plLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        plLp.topMargin = UiHelper.dp(this, 8);
+        pchLbl.setLayoutParams(plLp);
+        box.addView(pchLbl);
+        pchBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar sb, int p, boolean fromUser) {
+                if (!fromUser) return;
+                livePch[0] = 0.60f + (p / 100f);
+                currentPitch = livePch[0];
+                settings.setAudioPitch(currentPitch);
+                applyDirectSpeedPitch(liveSpd[0], livePch[0]);
+                liveTv.setText(String.format(Locale.US, "Speed: %.2fx  •  Pitch: %.2fx  •  Reverb: %s",
+                        liveSpd[0], livePch[0], DolbyAudioEngine.REVERB_LABELS[activeAtmosEngine().getReverbIndex()]));
+                refreshHeaderState();
+            }
+            @Override public void onStartTrackingTouch(SeekBar sb) {}
+            @Override public void onStopTrackingTouch(SeekBar sb) {}
+        });
+        box.addView(pchBar);
+
+        final AlertDialog dlg = new AlertDialog.Builder(this).setView(scroll).create();
+        if (dlg.getWindow() != null) {
+            dlg.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        }
+        Button closeBtn = new Button(this);
+        closeBtn.setText("Done");
+        closeBtn.setAllCaps(false);
+        closeBtn.setTextColor(UiHelper.isLightTheme(this) ? 0xFFFFFFFF : UiHelper.BG_DARK);
+        closeBtn.setBackground(UiHelper.roundRectPx(this, UiHelper.ACCENT, 12));
+        LinearLayout.LayoutParams cbLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 40));
+        cbLp.topMargin = UiHelper.dp(this, 12);
+        closeBtn.setLayoutParams(cbLp);
+        closeBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { dlg.dismiss(); }
+        });
+        box.addView(closeBtn);
+        dlg.show();
     }
 
     private void showLyricsAndCodecDialog() {
@@ -3267,6 +3641,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         String mode = DolbyAudioEngine.VIRTUAL_MODES[eng.getVirtualModeIndex()];
         if (musicVirtualView != null) {
             musicVirtualView.setVisStyle(settings.getMusicVisStyle());
+            musicVirtualView.setColorTheme(settings.getMusicVisColorTheme());
+            musicVirtualView.setIntensityPct(settings.getMusicVisIntensity());
             musicVirtualView.setState(playing, eng.isAtmosEnabled(), eng.isAtmos71Enabled(),
                     mode, eng.getSurroundStrength() / 1000f);
         }
@@ -4564,6 +4940,51 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         scheduleHideControls();
     }
 
+    private void resetArtCardPosition() {
+        if (musicCenterArtCard == null) return;
+        musicCenterArtCard.animate()
+                .translationX(0f)
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(180)
+                .setInterpolator(new DecelerateInterpolator())
+                .start();
+    }
+
+    private void animateSwipeTrackSwitch(final boolean goNext) {
+        if (musicCenterArtCard == null) {
+            if (goNext) playNext(true);
+            else playPrev();
+            return;
+        }
+        final float slideOut = goNext ? -UiHelper.dp(this, 130) : UiHelper.dp(this, 130);
+        final float slideIn = -slideOut;
+        musicCenterArtCard.animate()
+                .translationX(slideOut)
+                .alpha(0f)
+                .setDuration(130)
+                .withEndAction(new Runnable() {
+                    @Override public void run() {
+                        if (goNext) {
+                            playNext(true);
+                            showHud("⏭ Next Track");
+                        } else {
+                            playPrev();
+                            showHud("⏮ Previous Track");
+                        }
+                        if (musicCenterArtCard != null) {
+                            musicCenterArtCard.setTranslationX(slideIn);
+                            musicCenterArtCard.setAlpha(0f);
+                            musicCenterArtCard.setScaleX(0.95f);
+                            musicCenterArtCard.setScaleY(0.95f);
+                            resetArtCardPosition();
+                        }
+                    }
+                })
+                .start();
+    }
+
     private void playNext(boolean userInitiated) {
         if (isServiceAudioActive()) {
             MusicPlaybackService.getInstance().playNext(userInitiated);
@@ -5803,6 +6224,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         private float strength = 0.85f;
         private float phase = 0f;
         private int visStyle = 0;
+        private int colorTheme = 0;
+        private float intensityScale = 1.0f;
 
         private final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -5810,7 +6233,9 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         private final Paint nodePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint beamPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint labelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path polyPath = new Path();
         private final RectF ovalRect = new RectF();
+        private final float[] hsvTmp = new float[3];
 
         MusicVirtualEffectView(Context ctx) {
             super(ctx);
@@ -5830,11 +6255,54 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         private float dp(float v) { return v * density; }
 
         void setVisStyle(int style) {
-            int clamped = ((style % 4) + 4) % 4;
+            int clamped = ((style % 8) + 8) % 8;
             if (this.visStyle != clamped) {
                 this.visStyle = clamped;
                 invalidate();
             }
+        }
+
+        void setColorTheme(int themeIdx) {
+            int clamped = ((themeIdx % 6) + 6) % 6;
+            if (this.colorTheme != clamped) {
+                this.colorTheme = clamped;
+                invalidate();
+            }
+        }
+
+        void setIntensityPct(int pct) {
+            float sc = Math.max(0.5f, Math.min(1.6f, pct / 100f));
+            if (Math.abs(this.intensityScale - sc) > 0.01f) {
+                this.intensityScale = sc;
+                invalidate();
+            }
+        }
+
+        private int pickColor(int slot, float stepPhase) {
+            if (colorTheme == 1) {
+                hsvTmp[0] = ((slot * 28f) + stepPhase * 45f) % 360f;
+                hsvTmp[1] = 0.85f;
+                hsvTmp[2] = 0.98f;
+                return Color.HSVToColor(hsvTmp);
+            }
+            if (colorTheme == 2) {
+                return (slot % 3 == 0) ? Color.parseColor("#FBBF24")
+                        : ((slot % 3 == 1) ? Color.parseColor("#F97316") : Color.parseColor("#FB7185"));
+            }
+            if (colorTheme == 3) {
+                return (slot % 3 == 0) ? Color.parseColor("#34D399")
+                        : ((slot % 3 == 1) ? Color.parseColor("#10B981") : Color.parseColor("#22D3EE"));
+            }
+            if (colorTheme == 4) {
+                return (slot % 3 == 0) ? Color.parseColor("#FB7185")
+                        : ((slot % 3 == 1) ? Color.parseColor("#EF4444") : Color.parseColor("#F59E0B"));
+            }
+            if (colorTheme == 5) {
+                return (slot % 3 == 0) ? Color.parseColor("#F8FAFC")
+                        : ((slot % 3 == 1) ? Color.parseColor("#CBD5E1") : Color.parseColor("#38BDF8"));
+            }
+            return (slot % 3 == 0) ? Color.parseColor("#22D3EE")
+                    : ((slot % 3 == 1) ? Color.parseColor("#818CF8") : Color.parseColor("#EC4899"));
         }
 
         void setState(boolean isPlaying, boolean atmosEnabled, boolean is71, String vMode, float str) {
@@ -5860,91 +6328,221 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
             float cx = w * 0.5f;
             float cy = h * 0.50f;
-            // Start harmonic bars right outside the 158dp centered album artwork card
             float artRadius = dp(79f);
-            float baseR = Math.max(artRadius, Math.min(w, h) * 0.25f);
 
             if (playing) {
-                phase = (phase + 0.045f) % 628.318f;
+                phase = (phase + 0.045f * Math.max(0.75f, intensityScale)) % 628.318f;
             }
 
             boolean spatial = atmosOn && atmos71;
-            int cyan = Color.parseColor("#22D3EE");
-            int violet = Color.parseColor("#818CF8");
-            int magenta = Color.parseColor("#EC4899");
-            float intensity = playing ? (spatial ? (0.68f + 0.32f * strength) : 0.48f) : 0.22f;
+            float intensity = (playing ? (spatial ? (0.68f + 0.32f * strength) : 0.48f) : 0.22f) * intensityScale;
 
-            // Soft radial glow aura behind centered album artwork
+            int glowCol = pickColor(0, phase);
             glowPaint.setStyle(Paint.Style.FILL);
-            glowPaint.setColor(Color.argb(Math.round(58 * intensity), 34, 211, 238));
-            canvas.drawCircle(cx, cy, artRadius * (1.42f + (playing ? 0.14f * (float) Math.sin(phase * 1.4f) : 0f)), glowPaint);
+            glowPaint.setColor(Color.argb(Math.min(115, Math.round(58 * intensity)),
+                    Color.red(glowCol), Color.green(glowCol), Color.blue(glowCol)));
+            canvas.drawCircle(cx, cy, artRadius * (1.40f + (playing ? 0.14f * (float) Math.sin(phase * 1.4f) : 0f)), glowPaint);
 
             if (visStyle == 3) {
-                // Vinyl Turntable Mode: warm vinyl platter grooves + ambient halo
+                // Vinyl Turntable Mode: platter grooves + strobe dots + chrome tonearm stylus
                 ringPaint.setStrokeWidth(dp(1.2f));
                 for (int g = 1; g <= 4; g++) {
-                    ringPaint.setColor(Color.argb(playing ? 55 : 25, 255, 255, 255));
+                    ringPaint.setColor(Color.argb(playing ? 68 : 26, 255, 255, 255));
                     canvas.drawCircle(cx, cy, artRadius + dp(g * 9f), ringPaint);
+                }
+                int dots = 24;
+                float rimR = artRadius + dp(40f);
+                for (int d = 0; d < dots; d++) {
+                    double a = (Math.PI * 2.0 * d) / dots + (playing ? phase * 0.45f : 0f);
+                    int dc = pickColor(d, phase);
+                    nodePaint.setColor(Color.argb(playing ? 185 : 60, Color.red(dc), Color.green(dc), Color.blue(dc)));
+                    canvas.drawCircle(cx + (float) Math.cos(a) * rimR, cy + (float) Math.sin(a) * rimR, dp(2f), nodePaint);
+                }
+                // Stylus arm from top-right resting near edge
+                float pivX = Math.min(w - dp(18f), cx + artRadius + dp(38f));
+                float pivY = Math.max(dp(18f), cy - artRadius - dp(24f));
+                float tipX = cx + artRadius * 0.72f;
+                float tipY = cy - artRadius * 0.12f;
+                beamPaint.setStrokeWidth(dp(2.6f));
+                beamPaint.setColor(Color.argb(210, 226, 232, 240));
+                canvas.drawLine(pivX, pivY, tipX, tipY, beamPaint);
+                nodePaint.setColor(glowCol);
+                canvas.drawCircle(pivX, pivY, dp(5.5f), nodePaint);
+                canvas.drawCircle(tipX, tipY, dp(3.5f), nodePaint);
+                if (playing && getVisibility() == View.VISIBLE) postInvalidateDelayed(33);
+                return;
+            }
+
+            if (visStyle == 4) {
+                // Aurora Mirror Bars: symmetric horizontal EQ wings + rising particles
+                int sideBars = 18;
+                float startXOffset = artRadius + dp(14f);
+                float maxWing = Math.max(dp(22f), (w * 0.5f) - startXOffset - dp(10f));
+                float stepX = maxWing / sideBars;
+                for (int i = 0; i < sideBars; i++) {
+                    float sym = (float) Math.abs(Math.sin(phase * 2.8f + i * 0.48f) * Math.cos(phase * 1.6f - i * 0.25f));
+                    float halfH = dp(8f) + sym * dp(54f) * Math.min(1.4f, intensityScale);
+                    float xOff = startXOffset + i * stepX;
+                    int c = pickColor(i, phase);
+                    barPaint.setStrokeWidth(Math.max(dp(2.4f), stepX * 0.55f));
+                    barPaint.setColor(Color.argb(Math.round((playing ? 230 : 85) * (0.45f + 0.55f * sym)),
+                            Color.red(c), Color.green(c), Color.blue(c)));
+                    canvas.drawLine(cx - xOff, cy - halfH, cx - xOff, cy + halfH, barPaint);
+                    canvas.drawLine(cx + xOff, cy - halfH, cx + xOff, cy + halfH, barPaint);
+                }
+                barPaint.setStrokeWidth(dp(2.5f));
+                if (playing && getVisibility() == View.VISIBLE) postInvalidateDelayed(33);
+                return;
+            }
+
+            if (visStyle == 5) {
+                // Atmos Galaxy Burst: radial streaming particle stars + dual elliptical orbit rings
+                for (int p = 0; p < 28; p++) {
+                    float t = ((phase * 0.24f) + (p * 0.137f)) % 1.0f;
+                    double ang = (Math.PI * 2.0 * p) / 28.0 + (p % 2 == 0 ? 0.2f : -0.15f);
+                    float dist = artRadius * (1.05f + t * 1.15f * Math.min(1.3f, intensityScale));
+                    float px = cx + (float) Math.cos(ang) * dist;
+                    float py = cy + (float) Math.sin(ang) * dist;
+                    int c = pickColor(p, phase);
+                    int alpha = Math.round((1f - t) * (playing ? 235 : 70));
+                    nodePaint.setColor(Color.argb(alpha, Color.red(c), Color.green(c), Color.blue(c)));
+                    canvas.drawCircle(px, py, dp(2.0f + (1f - t) * 2.5f), nodePaint);
+                }
+                ringPaint.setStrokeWidth(dp(1.6f));
+                for (int o = 0; o < 2; o++) {
+                    canvas.save();
+                    canvas.translate(cx, cy);
+                    canvas.rotate((o == 0 ? 28f : -28f) + (playing ? phase * (o == 0 ? 12f : -12f) : 0f));
+                    int oc = pickColor(o, phase);
+                    ringPaint.setColor(Color.argb(playing ? 150 : 50, Color.red(oc), Color.green(oc), Color.blue(oc)));
+                    ovalRect.set(-artRadius * 1.38f, -artRadius * 0.92f, artRadius * 1.38f, artRadius * 0.92f);
+                    canvas.drawOval(ovalRect, ringPaint);
+                    canvas.restore();
                 }
                 if (playing && getVisibility() == View.VISIBLE) postInvalidateDelayed(33);
                 return;
             }
 
-            // Expanding 3D sonic ripple rings radiating outward from artwork card
-            int ringCount = (visStyle == 2) ? 4 : 3;
-            for (int r = 0; r < ringCount; r++) {
-                float t = ((phase * 0.28f) + r * (1f / ringCount)) % 1.0f;
-                float radius = artRadius * (1.06f + t * (spatial ? 0.98f : 0.68f));
-                int alpha = Math.round((1f - t) * (playing ? (spatial ? 160 : 105) : 35));
-                ringPaint.setStrokeWidth(dp(r == 0 ? 1.8f : 1.3f));
-                ringPaint.setColor(Color.argb(alpha,
-                        (r % 3) == 1 ? 129 : ((r % 3) == 2 ? 236 : 34),
-                        (r % 3) == 1 ? 140 : ((r % 3) == 2 ? 72 : 211),
-                        (r % 3) == 1 ? 248 : ((r % 3) == 2 ? 153 : 238)));
-                canvas.drawCircle(cx, cy, radius, ringPaint);
-            }
-
-            if (visStyle == 2) {
-                // Pulse Rings Mode
+            if (visStyle == 6) {
+                // Cyber Laser Crown: counter-rotating neon polygons + crisp radial laser spokes
+                for (int layer = 0; layer < 2; layer++) {
+                    int sides = layer == 0 ? 8 : 6;
+                    float r = artRadius * (1.16f + layer * 0.24f)
+                            + (playing ? dp(6f) * (float) Math.sin(phase * 2.4f + layer) * intensityScale : 0f);
+                    double rot = (layer == 0 ? 1 : -1) * phase * 0.45f;
+                    polyPath.reset();
+                    for (int s = 0; s < sides; s++) {
+                        double a = rot + (Math.PI * 2.0 * s) / sides;
+                        float px = cx + (float) Math.cos(a) * r;
+                        float py = cy + (float) Math.sin(a) * r;
+                        if (s == 0) polyPath.moveTo(px, py);
+                        else polyPath.lineTo(px, py);
+                    }
+                    polyPath.close();
+                    int lc = pickColor(layer, phase);
+                    ringPaint.setStrokeWidth(dp(2.0f));
+                    ringPaint.setColor(Color.argb(playing ? 210 : 75, Color.red(lc), Color.green(lc), Color.blue(lc)));
+                    canvas.drawPath(polyPath, ringPaint);
+                }
+                int spokes = 16;
+                for (int s = 0; s < spokes; s++) {
+                    double a = (Math.PI * 2.0 * s) / spokes + phase * 0.35f;
+                    float pulse = (float) Math.abs(Math.sin(phase * 2.5f + s * 0.6f));
+                    float r0 = artRadius + dp(6f);
+                    float r1 = r0 + dp(12f + 22f * pulse * intensityScale);
+                    int sc = pickColor(s, phase);
+                    beamPaint.setStrokeWidth(dp(1.6f));
+                    beamPaint.setColor(Color.argb(playing ? 185 : 55, Color.red(sc), Color.green(sc), Color.blue(sc)));
+                    canvas.drawLine(cx + (float) Math.cos(a) * r0, cy + (float) Math.sin(a) * r0,
+                            cx + (float) Math.cos(a) * r1, cy + (float) Math.sin(a) * r1, beamPaint);
+                }
                 if (playing && getVisibility() == View.VISIBLE) postInvalidateDelayed(33);
                 return;
             }
 
-            // Circular harmonic spectrum bars (or Neon Spectrum Halo in visStyle == 1)
-            int barCount = (visStyle == 1) ? 60 : 44;
+            if (visStyle == 7) {
+                // Waveform Tunnel: concentric harmonic audio rings modulated by multi-wave oscillations
+                int rings = 5;
+                int segs = 36;
+                for (int r = 0; r < rings; r++) {
+                    float t = ((phase * 0.25f) + r * (1f / rings)) % 1.0f;
+                    float baseRad = artRadius * (1.06f + t * 0.92f);
+                    polyPath.reset();
+                    for (int s = 0; s <= segs; s++) {
+                        double a = (Math.PI * 2.0 * s) / segs;
+                        float wob = (float) Math.sin(a * 6.0 + phase * 3.0f + r) * dp(5.5f) * intensityScale;
+                        float rad = baseRad + wob;
+                        float px = cx + (float) Math.cos(a) * rad;
+                        float py = cy + (float) Math.sin(a) * rad;
+                        if (s == 0) polyPath.moveTo(px, py);
+                        else polyPath.lineTo(px, py);
+                    }
+                    int tc = pickColor(r, phase);
+                    ringPaint.setStrokeWidth(dp(1.7f));
+                    ringPaint.setColor(Color.argb(Math.round((1f - t) * (playing ? 210 : 60)),
+                            Color.red(tc), Color.green(tc), Color.blue(tc)));
+                    canvas.drawPath(polyPath, ringPaint);
+                }
+                if (playing && getVisibility() == View.VISIBLE) postInvalidateDelayed(33);
+                return;
+            }
+
+            // Classic Modes 0, 1, 2 (7.1 Orbit Stage, Neon Spectrum Halo, Pulse Rings) with dynamic Color Palette & Reactivity
+            int ringCount = (visStyle == 2) ? 5 : 3;
+            for (int r = 0; r < ringCount; r++) {
+                float t = ((phase * 0.28f) + r * (1f / ringCount)) % 1.0f;
+                float radius = artRadius * (1.06f + t * (spatial ? 0.98f : 0.68f));
+                int alpha = Math.round((1f - t) * (playing ? (spatial ? 175 : 115) : 35));
+                int rc = pickColor(r, phase);
+                ringPaint.setStrokeWidth(dp(r == 0 ? 1.9f : 1.4f));
+                ringPaint.setColor(Color.argb(alpha, Color.red(rc), Color.green(rc), Color.blue(rc)));
+                canvas.drawCircle(cx, cy, radius, ringPaint);
+            }
+
+            if (visStyle == 2) {
+                if (playing && getVisibility() == View.VISIBLE) postInvalidateDelayed(33);
+                return;
+            }
+
+            int barCount = (visStyle == 1) ? 64 : 44;
             for (int i = 0; i < barCount; i++) {
                 double ang = (Math.PI * 2.0 * i) / barCount - Math.PI * 0.5;
                 float sym = (visStyle == 1) ? (float) Math.abs(Math.sin(phase * 2.8f + Math.abs(i - barCount / 2f) * 0.42f))
                         : (float) Math.abs(Math.sin(phase * 2.2f + i * 0.55f) * Math.cos(phase * 1.3f - i * 0.32f));
-                float barLen = dp(4f) + sym * dp((visStyle == 1 || spatial) ? 24f : 14f) * (0.5f + 0.5f * strength);
+                float barLen = dp(4f) + sym * dp((visStyle == 1 || spatial) ? 24f : 14f) * (0.5f + 0.5f * strength) * intensityScale;
                 float r0 = artRadius + dp(6f);
                 float r1 = r0 + barLen;
                 float cos = (float) Math.cos(ang);
                 float sin = (float) Math.sin(ang);
-                int c = (i % 3 == 0) ? cyan : ((i % 3 == 1) ? violet : magenta);
-                barPaint.setColor(Color.argb(Math.round((playing ? 225 : 85) * (0.55f + 0.45f * sym)),
+                int c = pickColor(i, phase);
+                barPaint.setColor(Color.argb(Math.round((playing ? 228 : 85) * (0.55f + 0.45f * sym)),
                         Color.red(c), Color.green(c), Color.blue(c)));
                 canvas.drawLine(cx + cos * r0, cy + sin * r0, cx + cos * r1, cy + sin * r1, barPaint);
             }
 
-            // 7 orbiting virtual surround nodes in Stage mode
             if (visStyle == 0 && spatial) {
-                int nodes = 7;
-                float orbitRx = Math.min(w * 0.44f, artRadius * 1.82f);
+                String[] chLabels = {"FL", "FR", "SR", "RR", "RL", "SL", "LFE"};
+                int nodes = chLabels.length;
+                float orbitRx = Math.min(w * 0.44f, artRadius * 1.84f);
                 float orbitRy = Math.min(h * 0.44f, artRadius * 1.56f);
+                labelPaint.setTextSize(dp(8f));
                 for (int n = 0; n < nodes; n++) {
                     double a = (Math.PI * 2.0 * n) / nodes + (playing ? phase * 0.22f : 0f);
                     float nx = cx + (float) Math.cos(a) * orbitRx;
                     float ny = cy + (float) Math.sin(a) * orbitRy;
                     float pulse = playing ? (0.55f + 0.45f * (float) Math.sin(phase * 2.6f + n)) : 0.35f;
+                    int nc = pickColor(n, phase);
 
                     beamPaint.setStrokeWidth(dp(1.2f));
-                    beamPaint.setColor(Color.argb(Math.round(70 * pulse), 56, 189, 248));
+                    beamPaint.setColor(Color.argb(Math.round(75 * pulse), Color.red(nc), Color.green(nc), Color.blue(nc)));
                     canvas.drawLine(nx, ny, cx, cy, beamPaint);
 
-                    nodePaint.setColor(Color.argb(Math.round(220 * pulse), 34, 211, 238));
-                    canvas.drawCircle(nx, ny, dp(3.4f + 1.4f * pulse), nodePaint);
+                    nodePaint.setColor(Color.argb(Math.round(230 * pulse), Color.red(nc), Color.green(nc), Color.blue(nc)));
+                    canvas.drawCircle(nx, ny, dp(3.6f + 1.4f * pulse), nodePaint);
+                    labelPaint.setColor(Color.argb(Math.round(180 * pulse), 226, 232, 240));
+                    canvas.drawText(chLabels[n], nx, ny - dp(6.5f), labelPaint);
                 }
+                labelPaint.setTextSize(dp(10.5f));
             }
 
             if (playing && getVisibility() == View.VISIBLE) {

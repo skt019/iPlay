@@ -1165,10 +1165,12 @@ public class UniversalPlayer {
             float highDb = (eng.getCrystalClarity() / 1000f) * 5.0f * btScale;
             float lfeDeltaDb = (lfeScale - 0.75f) * 8.0f * btScale;
             float centerDeltaDb = (centerScale - 0.75f) * 7.2f * btScale;
-            float surroundAirDeltaDb = (surroundScale - 0.75f) * 5.4f * btScale;
+            float heightScale = eng.getHeightElevation() / 1000f;
+            float widthScale = eng.getStageWidth() / 1000f;
+            float surroundAirDeltaDb = ((surroundScale - 0.75f) * 5.4f + (heightScale - 0.5f) * 3.0f) * btScale;
             boolean night = eng.isNightMode();
             int volBoost = eng.getVolumeBoostPct();
-            float preampDb = Math.max(-4f, Math.min(8f, (volBoost - 100) * 0.14f + (night ? 3.5f : 0f)));
+            float preampDb = Math.max(-4f, Math.min(8f, (volBoost - 100) * 0.14f + (night ? 3.5f : 0f) + (widthScale - 0.7f) * 1.6f));
             eq.setPreAmp(preampDb);
 
             int bands = org.videolan.libvlc.MediaPlayer.Equalizer.getBandCount();
@@ -1179,13 +1181,18 @@ public class UniversalPlayer {
                     int idx = Math.min(4, (b * 5) / Math.max(1, bands));
                     db = eng.getCustomBandLevel(idx) / 100f;
                 } else if (hz <= 180f) {
-                    db = DolbyAudioEngine.PROFILE_VOICE.equals(prof) ? -3.0f : (3.2f * btScale + bassDb * 0.65f);
+                    db = DolbyAudioEngine.PROFILE_VOICE.equals(prof) ? -3.0f
+                            : (DolbyAudioEngine.PROFILE_GAMING.equals(prof) ? 2.6f : (3.2f * btScale + bassDb * 0.65f));
                 } else if (hz <= 650f) {
-                    db = DolbyAudioEngine.PROFILE_CINEMA71.equals(prof) ? 2.2f : 1.0f;
+                    db = DolbyAudioEngine.PROFILE_CINEMA71.equals(prof) ? 2.2f
+                            : (DolbyAudioEngine.PROFILE_CONCERT.equals(prof) ? 1.8f : 1.0f);
                 } else if (hz <= 3500f) {
-                    db = (DolbyAudioEngine.PROFILE_VOICE.equals(prof) ? 4.5f : 2.2f) + midDb * 0.6f;
+                    float baseMid = DolbyAudioEngine.PROFILE_VOICE.equals(prof) ? 4.5f
+                            : (DolbyAudioEngine.PROFILE_GAMING.equals(prof) ? 3.8f : 2.2f);
+                    db = baseMid + midDb * 0.6f;
                 } else {
-                    db = 3.2f * btScale + highDb * 0.65f;
+                    float baseHi = DolbyAudioEngine.PROFILE_CONCERT.equals(prof) ? 4.4f : 3.2f;
+                    db = baseHi * btScale + highDb * 0.65f;
                 }
                 if (hz <= 180f) db += lfeDeltaDb;
                 else if (hz >= 450f && hz <= 3500f) db += centerDeltaDb;

@@ -101,8 +101,8 @@ public class DolbyDialogHelper {
         routeBanner.setLayoutParams(rbLp);
         root.addView(routeBanner);
 
-        // Sound Profile chips (2 rows of 3 for crisp spacing)
-        addSectionLabel(activity, root, "Sound Profile");
+        // Sound Profile chips (2 rows of 4 for crisp spacing across 8 studio profiles)
+        addSectionLabel(activity, root, "Sound Profile (8 Studio Modes)");
         LinearLayout profileRow1 = new LinearLayout(activity);
         profileRow1.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout profileRow2 = new LinearLayout(activity);
@@ -120,12 +120,13 @@ public class DolbyDialogHelper {
             final String prof = DolbyAudioEngine.PROFILES[i];
             boolean selected = prof.equals(engine.getProfile());
             TextView pill = UiHelper.makePill(activity, prof, selected);
-            pill.setTextSize(11);
-            pill.setPadding(UiHelper.dp(activity, 4), UiHelper.dp(activity, 6),
-                    UiHelper.dp(activity, 4), UiHelper.dp(activity, 6));
+            pill.setTextSize(10.5f);
+            pill.setSingleLine(true);
+            pill.setPadding(UiHelper.dp(activity, 3), UiHelper.dp(activity, 6),
+                    UiHelper.dp(activity, 3), UiHelper.dp(activity, 6));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            if (i % 3 > 0) lp.leftMargin = UiHelper.dp(activity, 5);
+            if (i % 4 > 0) lp.leftMargin = UiHelper.dp(activity, 4);
             pill.setLayoutParams(lp);
             profileButtons[i] = pill;
             pill.setOnClickListener(new View.OnClickListener() {
@@ -138,7 +139,7 @@ public class DolbyDialogHelper {
                     if (onStateChanged != null) onStateChanged.run();
                 }
             });
-            if (i < 3) profileRow1.addView(pill);
+            if (i < 4) profileRow1.addView(pill);
             else profileRow2.addView(pill);
         }
         root.addView(profileRow1);
@@ -423,6 +424,24 @@ public class DolbyDialogHelper {
                         int pct = 100 + p;
                         if (fromUser) engine.setVolumeBoostPct(pct);
                         return pct + "%";
+                    }
+                });
+
+        // 3D Height Elevation (Atmos 7.1.2 Overhead Immersion)
+        addSliderRow(activity, root, "3D Height Channels (Atmos 7.1.2)", engine.getHeightElevation() / 10 + "%",
+                1000, engine.getHeightElevation(), new SliderCallback() {
+                    @Override public String onChanged(int p, boolean fromUser) {
+                        if (fromUser) engine.setHeightElevation(p);
+                        return (p / 10) + "%";
+                    }
+                });
+
+        // Acoustic Soundstage Width
+        addSliderRow(activity, root, "Acoustic Soundstage Width", engine.getStageWidth() / 10 + "%",
+                1000, engine.getStageWidth(), new SliderCallback() {
+                    @Override public String onChanged(int p, boolean fromUser) {
+                        if (fromUser) engine.setStageWidth(p);
+                        return (p / 10) + "%";
                     }
                 });
 
@@ -827,6 +846,34 @@ public class DolbyDialogHelper {
             }
         });
         focusHeader.addView(testBtn);
+
+        TextView sweepBtn = UiHelper.makePill(activity, "Sweep 8 Ch", false);
+        sweepBtn.setTextSize(10.5f);
+        sweepBtn.setPadding(UiHelper.dp(activity, 9), UiHelper.dp(activity, 5),
+                UiHelper.dp(activity, 9), UiHelper.dp(activity, 5));
+        LinearLayout.LayoutParams swLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        swLp.leftMargin = UiHelper.dp(activity, 5);
+        sweepBtn.setLayoutParams(swLp);
+        final int[] sweepOrder = {0, 2, 1, 5, 7, 6, 4, 3}; // Clockwise around room -> Subwoofer
+        sweepBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                for (int step = 0; step < sweepOrder.length; step++) {
+                    final int chStep = sweepOrder[step];
+                    stageView.postDelayed(new Runnable() {
+                        @Override public void run() {
+                            if (!stageView.isAttachedToWindow()) return;
+                            selectedCh[0] = chStep;
+                            stageView.setSelectedChannel(chStep);
+                            refreshAllUi.run();
+                            playSpeakerTestChime(activity, chStep, engine.getSpeakerLevel(chStep));
+                        }
+                    }, step * 480L);
+                }
+            }
+        });
+        focusHeader.addView(sweepBtn);
         focusCard.addView(focusHeader);
 
         focusBar.setMax(100);
@@ -1466,6 +1513,21 @@ public class DolbyDialogHelper {
 
             boolean surroundOn = engine.isAtmosEnabled() && engine.isAtmos71Enabled();
             float vStrength = 0.45f + 0.55f * (engine.getSurroundStrength() / 1000f);
+
+            // Overhead 3D Atmos Height Channels (Top Front / Top Rear dome arcs)
+            float heightFrac = engine.getHeightElevation() / 1000f;
+            if (surroundOn && heightFrac > 0.05f) {
+                wavePaint.setStrokeWidth(dp(1.5f));
+                float pulseH = 0.70f + 0.30f * (float) Math.sin(animPhase * 1.6f);
+                wavePaint.setColor(Color.argb(Math.round(135 * heightFrac * pulseH), 129, 140, 248));
+                arcRect.set(cx - dp(44f), cy - dp(44f), cx + dp(44f), cy + dp(26f));
+                canvas.drawArc(arcRect, 200f, 140f, false, wavePaint);
+                arcRect.set(cx - dp(32f), cy - dp(34f), cx + dp(32f), cy + dp(18f));
+                canvas.drawArc(arcRect, 208f, 124f, false, wavePaint);
+                textPaint.setTextSize(dp(7.5f));
+                textPaint.setColor(Color.argb(Math.round(190 * heightFrac), 165, 180, 252));
+                canvas.drawText("TF • ATMOS HEIGHT • TR", cx, cy - dp(47f), textPaint);
+            }
 
             // LFE Subwoofer low-frequency floor ripples
             int lfeLvl = engine.getSpeakerLevel(3);

@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://skt019.github.io/iPlay/"><strong>🌐 Official Website</strong></a> •
-  <a href="https://github.com/skt019/iPlay/releases/latest"><strong>⬇ Download v9.9.7 APK</strong></a> •
+  <a href="https://github.com/skt019/iPlay/releases/latest"><strong>⬇ Download v9.9.9 APK</strong></a> •
   <a href="https://github.com/skt019/iPlay/releases"><strong>All Releases</strong></a>
 </p>
 
@@ -29,7 +29,7 @@
 ## Download & Automatic Updates
 
 - **Official Website:** [https://skt019.github.io/iPlay/](https://skt019.github.io/iPlay/)
-- **Direct Latest APK:** [iPlay-v9.9.7.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.9.7.apk)
+- **Direct Latest APK:** [iPlay-v9.9.9.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.9.9.apk)
 - **Releases Archive:** [GitHub Releases](https://github.com/skt019/iPlay/releases)
 - **Obtainium Config:** [`obtainium.json`](obtainium.json) · Source URL: `https://github.com/skt019/iPlay`
 - **License:** [MIT License](LICENSE)
@@ -42,7 +42,7 @@
 
 | Channel | Status |
 | :--- | :--- |
-| **GitHub Releases** | ✅ Live (`v9.9.7` APK + Fastlane metadata) |
+| **GitHub Releases** | ✅ Live (`v9.9.9` APK + Fastlane metadata) |
 | **Official Website** | ✅ Live at [skt019.github.io/iPlay](https://skt019.github.io/iPlay/) |
 | **Obtainium** | ✅ Live via [`obtainium.json`](obtainium.json) |
 | **Orion Store** | ✅ Listed (`id: iplay`); package/v9.9.5 update queued in [Orion-Data#4156](https://github.com/RookieEnough/Orion-Data/issues/4156) |
@@ -53,11 +53,12 @@
 
 ---
 
-## What’s New in v9.9.7
+## What’s New in v9.9.9
 
-- **Side-by-Side Multi-Column Grids:** Video, Music, Recent, Folders, and Playlists/Favourites cards render cleanly in **2 columns** by default, while Live IPTV category cards (*News, Movies, Sports, etc.*) and channel tiles render in **3 columns** by default for fast browsing with minimal scrolling.
-- **Top View Mode Button & 2-Finger Pinch-to-Zoom Across All Tabs:** Choose **1×, 2×, 3×, or 4× columns** from the top bar in every tab (**IPTV, Music, Playlists & Favourites, Videos, Recent, Folders**) or pinch directly on any list with two fingers to resize cards dynamically with per-tab persistence.
-- **v9.9.6 Performance & Audio Reliability:** In-memory resume position cache, cached playlist counts, fling-paused thumbnail/IPTV logo decoding, Android 12–16 / HyperOS HAL audio stability, clean PiP, and swipe-up Similar Channels.
+- **Swipe Left / Right to Change Songs:** Swipe smoothly across the Music Player screen to skip Next or Previous tracks (toggleable anytime in Player Menu & Settings).
+- **8-Mode Music Visualizer Studio + 6 Color Palettes:** Classic 4 modes expanded to 8 (*Aurora Mirror Bars, Atmos Galaxy Burst, Cyber Laser Crown, Waveform Tunnel*, plus upgraded *7.1 Orbit* & *Vinyl Turntable* with tonearm stylus) + Color Palette & Beat Reactivity slider.
+- **Dolby Atmos 7.1.2 & Mood/Pitch Studio:** Added *Concert Hall* & *Gaming 3D* sound profiles, *3D Height Channels* & *Acoustic Soundstage Width* sliders, overhead *TF/TR* dome arcs, 1-tap *Sweep 8 Ch* room calibration, and live custom Speed (`0.50x–2.00x`) & Pitch (`0.60x–1.50x`) sliders.
+- **1,708 Verified Live IPTV + Pinch-to-Zoom Grids (v9.9.7–v9.9.9):** Removed 198 broken streams and added 250+ verified Indian/Hindi/Bhojpuri feeds inside 3-column IPTV grids and 2-column Video/Music grids with 2-finger pinch-to-zoom.
 
 ---
 

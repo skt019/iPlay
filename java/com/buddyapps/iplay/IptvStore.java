@@ -45,7 +45,7 @@ public class IptvStore {
 
     public static final String PRISM_API_MARKER = "prism-tv://iptv-org/hindi+bhojpuri";
     private static final String PREFS = "iplay_iptv_store";
-    private static final String KEY_SEEDED = "iptv_seeded_uploaded_v9";
+    private static final String KEY_SEEDED = "iptv_seeded_uploaded_v10";
     private static final String KEY_URLS = "iptv_source_urls";
     private static final String KEY_FAVS = "iptv_fav_urls";
     private static final String KEY_LAST_UPDATED_MS = "iptv_last_updated_ms";
@@ -166,6 +166,8 @@ public class IptvStore {
     public void restoreDefaultIndiaSource() {
         List<String> defUrls = new ArrayList<>();
         defUrls.add(UPLOADED_PLAYLIST_MARKER);
+        defUrls.add(DEFAULT_HINDI_M3U_URL);
+        defUrls.add(DEFAULT_BHOJPURI_M3U_URL);
         saveSourceUrls(defUrls);
         String text = loadUploadedAssetPlaylistText();
         List<Channel> parsed = parseM3uText(text, false);
@@ -383,12 +385,13 @@ public class IptvStore {
                     List<Channel> parsed = parseM3uText(body, false);
                     for (Channel ch : parsed) {
                         if (ch.url != null && !seenUrls.contains(ch.url)) {
+                            String lowName = ch.name != null ? ch.name.toLowerCase(Locale.US) : "";
+                            if (lowName.contains("geo-blocked") || lowName.contains("not 24/7")) {
+                                continue;
+                            }
                             seenUrls.add(ch.url);
                             Integer prev = oldVerified.get(ch.url);
                             if (prev != null) ch.verifiedLive = prev;
-                            else if (ch.name != null && ch.name.toLowerCase(Locale.US).contains("geo-blocked")) {
-                                ch.verifiedLive = 0;
-                            }
                             if ((ch.logo == null || ch.logo.isEmpty()) && ch.name != null) {
                                 String fallbackLogo = prismLogos.get(PrismCatalogSync.normName(ch.name));
                                 if (fallbackLogo != null) ch.logo = fallbackLogo;
@@ -416,7 +419,11 @@ public class IptvStore {
                 return new SyncResult(true, merged.size(),
                         "Loaded all " + merged.size() + " channels from your playlist");
             }
-            // Fast 24-thread probe for remote feeds so dead streams are flagged
+            // Fast 24-thread probe for remote feeds (local asset list stays curated; dead remote streams are skipped)
+            final Set<String> bundledUrls = new HashSet<>();
+            for (Channel bch : parseM3uText(loadUploadedAssetPlaylistText(), false)) {
+                if (bch.url != null) bundledUrls.add(bch.url);
+            }
             ExecutorService pool = Executors.newFixedThreadPool(24);
             List<Callable<Boolean>> tasks = new ArrayList<>();
             int aliveCount = 0;
@@ -441,10 +448,16 @@ public class IptvStore {
             } finally {
                 pool.shutdownNow();
             }
-            saveChannelCache(merged);
+            List<Channel> cleanedMerged = new ArrayList<>();
+            for (Channel ch : merged) {
+                if (ch.verifiedLive == 1 || bundledUrls.contains(ch.url)) {
+                    cleanedMerged.add(ch);
+                }
+            }
+            saveChannelCache(cleanedMerged);
             prefs.edit().putLong(KEY_LAST_UPDATED_MS, System.currentTimeMillis()).apply();
-            return new SyncResult(true, aliveCount > 0 ? aliveCount : merged.size(),
-                    "Updated: " + aliveCount + " working live Hindi/Bhojpuri channels");
+            return new SyncResult(true, aliveCount > 0 ? aliveCount : cleanedMerged.size(),
+                    "Updated: " + aliveCount + " verified live channels (" + cleanedMerged.size() + " total)");
         }
         return new SyncResult(false, getTotalChannelCount(),
                 lastErr.isEmpty() ? "Could not fetch channels from URL" : lastErr);

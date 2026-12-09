@@ -29,11 +29,14 @@ public class DolbyAudioEngine {
     public static final String PROFILE_MOVIE = "Movie";
     public static final String PROFILE_MUSIC = "Music";
     public static final String PROFILE_CINEMA71 = "Cinema 7.1";
+    public static final String PROFILE_CONCERT = "Concert Hall";
+    public static final String PROFILE_GAMING = "Gaming 3D";
     public static final String PROFILE_VOICE = "Voice";
     public static final String PROFILE_CUSTOM = "Custom";
 
     public static final String[] PROFILES = {
-            PROFILE_DYNAMIC, PROFILE_MOVIE, PROFILE_MUSIC, PROFILE_CINEMA71, PROFILE_VOICE, PROFILE_CUSTOM
+            PROFILE_DYNAMIC, PROFILE_MOVIE, PROFILE_MUSIC, PROFILE_CINEMA71,
+            PROFILE_CONCERT, PROFILE_GAMING, PROFILE_VOICE, PROFILE_CUSTOM
     };
 
     public static final String[] VIRTUAL_MODES = {
@@ -66,6 +69,8 @@ public class DolbyAudioEngine {
     private static final String KEY_CLARITY = "atmos_crystal_clarity";
     private static final String KEY_STUDIO_MBC = "atmos_studio_mbc";
     private static final String KEY_BT_ATMOS = "atmos_bt_optimize";
+    private static final String KEY_HEIGHT = "atmos_height_elev";
+    private static final String KEY_STAGE_WIDTH = "atmos_stage_width";
     private static final int EFFECT_PRIORITY = 10;
     public static final String ASSET_PREFIX = "asset:///android_asset/";
 
@@ -365,6 +370,18 @@ public class DolbyAudioEngine {
         applyCurrentSettings();
     }
 
+    public int getHeightElevation() { return prefs.getInt(KEY_HEIGHT, 650); }
+    public void setHeightElevation(int val) {
+        prefs.edit().putInt(KEY_HEIGHT, Math.max(0, Math.min(1000, val))).apply();
+        applyCurrentSettings();
+    }
+
+    public int getStageWidth() { return prefs.getInt(KEY_STAGE_WIDTH, 700); }
+    public void setStageWidth(int val) {
+        prefs.edit().putInt(KEY_STAGE_WIDTH, Math.max(0, Math.min(1000, val))).apply();
+        applyCurrentSettings();
+    }
+
     @SuppressWarnings("deprecation")
     public OutputRouteInfo getActiveOutputRoute() {
         OutputRouteInfo info = new OutputRouteInfo();
@@ -443,6 +460,8 @@ public class DolbyAudioEngine {
         if (PROFILE_MOVIE.equals(prof)) defaults = new int[]{360, 140, 260, 340, 420};
         else if (PROFILE_MUSIC.equals(prof)) defaults = new int[]{420, 120, 180, 260, 440};
         else if (PROFILE_CINEMA71.equals(prof)) defaults = new int[]{460, 200, 300, 380, 460};
+        else if (PROFILE_CONCERT.equals(prof)) defaults = new int[]{380, 220, 260, 420, 520};
+        else if (PROFILE_GAMING.equals(prof)) defaults = new int[]{320, 80, 390, 500, 420};
         else if (PROFILE_VOICE.equals(prof)) defaults = new int[]{-220, 180, 480, 420, 180};
         else if (PROFILE_DYNAMIC.equals(prof)) defaults = new int[]{300, 180, 240, 300, 360};
         return defaults[Math.min(bandIndex, defaults.length - 1)];

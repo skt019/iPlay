@@ -1,0 +1,3 @@
+- Updated Live IPTV playlist with 1,708 end-to-end verified playable channels (removed 198 broken, timed-out, empty, and geo-blocked streams).
+- Added 250+ freshly verified live Hindi, Bhojpuri, and Indian IPTV channels with updated PNG/JPG logos and cleaned categories.
+- Upgraded IPTV playlist seeding and Sync logic so dead remote feeds are automatically filtered while favourite channels are preserved.

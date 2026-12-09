@@ -271,6 +271,11 @@ public class SettingsActivity extends Activity {
                 settings.isSwipeGestures(), new SwitchCb() {
                     @Override public void onToggle(boolean on) { settings.setSwipeGestures(on); }
                 });
+        addSwitchRow("Swipe Left/Right in Music",
+                "Swipe horizontally on Music Player screen to switch Next / Previous song",
+                settings.isMusicSwipeTrackEnabled(), new SwitchCb() {
+                    @Override public void onToggle(boolean on) { settings.setMusicSwipeTrackEnabled(on); }
+                });
         addSwitchRow("Double-Tap to Seek",
                 "Double-tap left/right to skip backward or forward",
                 settings.isDoubleTapSeek(), new SwitchCb() {
