@@ -3,19 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>iPlay Pro v9.10.0 — Pure Black AMOLED Video, Music &amp; Live IPTV</title>
-  <meta name="description" content="Download iPlay Pro v9.10.0 APK for Android — No Track, No Ads, MIT Open Source. Obsidian Gold &amp; Dark Black AMOLED 2-column wireframe themes, 6 Timeline Sliders, 8-Mode Music Visualizer, Swipe Track Switch, Dolby Atmos 7.1.2 &amp; 1,708+ Live Indian IPTV." />
+  <title>iPlay Pro v9.10.1 — Pure Black AMOLED Video, Music &amp; Live IPTV</title>
+  <meta name="description" content="Download iPlay Pro v9.10.1 APK for Android — No Track, No Ads, MIT Open Source. Obsidian Gold &amp; Dark Black AMOLED 2-column wireframe themes, 6 Timeline Sliders, 8-Mode Music Visualizer, Swipe Track Switch, Dolby Atmos 7.1.2 &amp; 1,708+ Live Indian IPTV." />
   <meta name="theme-color" content="#000000" />
   <link rel="icon" type="image/png" href="icon.png" />
 
   <!-- Open Graph / Social Share Preview -->
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="iPlay Pro v9.10.0 — Pure Black AMOLED Video, Music &amp; Live IPTV" />
+  <meta property="og:title" content="iPlay Pro v9.10.1 — Pure Black AMOLED Video, Music &amp; Live IPTV" />
   <meta property="og:description" content="No Track • No Ads • 14 Wireframe Themes (Dark Black AMOLED + Obsidian Gold), 6 Timeline Sliders, 8-Mode Visualizer Studio, Swipe Track Switch, Dolby Atmos 7.1.2 &amp; 1,708+ Live IPTV." />
   <meta property="og:image" content="https://skt019.github.io/iPlay/screenshots/01-themes-showcase.png" />
   <meta property="og:url" content="https://skt019.github.io/iPlay/" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="iPlay Pro v9.10.0 for Android — Video, Music &amp; Live IPTV" />
+  <meta name="twitter:title" content="iPlay Pro v9.10.1 for Android — Video, Music &amp; Live IPTV" />
   <meta name="twitter:description" content="All-format 4K playback, 14 wireframe themes, 6 timeline sliders, 8-mode Music Visualizer &amp; 1,708+ Live Indian IPTV channels — 100% Free, No Ads, No Tracking." />
   <meta name="twitter:image" content="https://skt019.github.io/iPlay/screenshots/01-themes-showcase.png" />
 
@@ -235,6 +235,63 @@
       border: 1px solid rgba(255, 255, 255, 0.10);
     }
 
+    /* Open-Source Store Badges Section */
+    .stores-panel {
+      margin-top: 24px;
+      padding: 26px 26px 24px;
+      border-radius: 26px;
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.015));
+      backdrop-filter: blur(22px);
+      border: 1px solid var(--glass-border);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+    .stores-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .stores-head h2 { font-size: 1.18rem; font-weight: 800; color: #ffffff; }
+    .stores-head p { font-size: 0.86rem; color: var(--muted); }
+    .stores-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+    }
+    .store-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 10px;
+      border-radius: 18px;
+      text-decoration: none;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+    }
+    .store-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--glass-border-hi);
+      background: rgba(255, 255, 255, 0.075);
+    }
+    .store-card img {
+      width: 100%;
+      max-width: 170px;
+      height: 66px;
+      object-fit: contain;
+      display: block;
+    }
+    .store-status {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .store-status.live { color: var(--emerald); }
+    .store-status.pending { color: var(--amber); }
+
     .hero-preview { display: flex; justify-content: center; }
     .phone-frame {
       width: min(292px, 84vw);
@@ -431,9 +488,10 @@
       <a class="brand" href="#">
         <img src="icon.png" alt="iPlay Logo" />
         <span class="brand-title">iPlay</span>
-        <span class="brand-ver">v9.10.0</span>
+        <span class="brand-ver">v9.10.1</span>
       </a>
       <div class="nav-links">
+        <a href="#stores">Stores</a>
         <a href="#iptv">Live IPTV</a>
         <a href="#features">Features</a>
         <a href="#screenshots">Showcase</a>
@@ -443,14 +501,14 @@
     </nav>
 
     <div class="release-banner">
-      <div><strong>v9.10.0 Visual Themes, Sliders &amp; Showcase Update:</strong> 2-column Visual Wireframe Theme Picker (14 themes incl. <em>Obsidian Gold</em> &amp; <em>Dark Black AMOLED</em>), 6 Player Timeline Sliders, Music Swipe &amp; 1,708 Verified IPTV.</div>
+      <div><strong>v9.10.1 Stability &amp; Crash-Fix Update:</strong> Hardened background audio service (Android 12–16), downsampled high-res album art/video thumbnails to eliminate memory crashes, and improved player lifecycle safety alongside <em>Obsidian Gold</em> themes &amp; 1,708 Verified IPTV.</div>
       <a href="#whatsnew">See Release Notes ↓</a>
     </div>
 
     <section class="hero-glass">
       <div>
         <div class="pill-row">
-          <span class="pill">✨ v9.10.0 PRO • Obsidian Gold &amp; Wireframe Themes</span>
+          <span class="pill">✨ v9.10.1 PRO • Crash-Free Stability Update</span>
           <span class="pill pill-amoled">🖤 Dark Black AMOLED</span>
           <span class="pill pill-privacy">🛡 No Track • No Ads</span>
         </div>
@@ -459,8 +517,8 @@
           Built for speed, deep OLED blacks, and flagship visual craft. Customize <strong>14 Visual Wireframe Themes</strong> &amp; <strong>6 Timeline Slider styles</strong>, swipe left/right to switch songs across an <strong>8-Mode Visualizer Studio</strong> with <strong>Dolby Atmos 7.1.2</strong>, browse <strong>2-col Video/Music</strong> &amp; <strong>3-col Verified IPTV</strong> with <strong>pinch-to-zoom</strong>, lock clips in a <strong>4-Digit PIN Vault</strong>, and enjoy <strong>0 ads, 0 analytics</strong> forever.
         </p>
         <div class="cta-row">
-          <a class="btn-primary" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.10.0.apk">
-            ⬇ Download iPlay v9.10.0 APK
+          <a class="btn-primary" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.10.1.apk">
+            ⬇ Download iPlay v9.10.1 APK
           </a>
           <a class="obt-link" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.buddyapps.iplay%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fskt019%2FiPlay%22%2C%22author%22%3A%22skt019%22%2C%22name%22%3A%22iPlay%22%7D">
             <img src="assets/badges/badge_obtainium.png" alt="Get it on Obtainium" />
@@ -471,7 +529,7 @@
         </div>
         <div class="meta-note">Package: <code>com.buddyapps.iplay</code> • Android 8.0+ (ARM64) • MIT License • By <span class="dev-rainbow">Santosh Thakur</span></div>
         <p class="meta-note" style="margin-top:10px;line-height:1.58;">
-          <strong>Quick Install Note:</strong> Because iPlay is distributed free outside Google Play, Android displays a one-time unknown-source confirmation — tap <em>Install anyway</em>. Use <strong>Obtainium</strong> above or iPlay’s built-in <strong>GitHub Update Checker</strong> for future updates.
+          <strong>Quick Install Note:</strong> Because iPlay is distributed free outside Google Play, Android displays a one-time unknown-source confirmation — tap <em>Install anyway</em>. Use <strong>Obtainium</strong>, <strong>Orion Store</strong>, or iPlay’s built-in <strong>GitHub Update Checker</strong> for seamless updates.
         </p>
       </div>
 
@@ -479,6 +537,39 @@
         <div class="phone-frame">
           <img src="screenshots/01-themes-showcase.png" alt="iPlay Theme Studio Showcase" />
         </div>
+      </div>
+    </section>
+
+    <section class="stores-panel" id="stores">
+      <div class="stores-head">
+        <h2>📦 Download from Open-Source App Stores</h2>
+        <p>Verified APKs fetched directly from public releases — zero tracking, zero ads</p>
+      </div>
+      <div class="stores-grid">
+        <a class="store-card" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.10.1.apk">
+          <img src="assets/badges/badge_apk.svg" alt="Download Direct APK v9.10.1" />
+          <span class="store-status live">● Live Direct APK</span>
+        </a>
+        <a class="store-card" href="https://github.com/skt019/iPlay/releases/latest" target="_blank" rel="noopener">
+          <img src="assets/badges/badge_github.svg" alt="Get it on GitHub Releases" />
+          <span class="store-status live">● GitHub Releases</span>
+        </a>
+        <a class="store-card" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.buddyapps.iplay%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fskt019%2FiPlay%22%2C%22author%22%3A%22skt019%22%2C%22name%22%3A%22iPlay%22%7D">
+          <img src="assets/badges/badge_obtainium.png" alt="Get it on Obtainium" />
+          <span class="store-status live">● Auto-Update Live</span>
+        </a>
+        <a class="store-card" href="https://orionstore.pages.dev/" target="_blank" rel="noopener">
+          <img src="assets/badges/badge_orion.svg" alt="Get it on Orion Store" />
+          <span class="store-status live">● Catalog Listed</span>
+        </a>
+        <a class="store-card" href="https://www.openapk.net/search/?q=com.buddyapps.iplay" target="_blank" rel="noopener">
+          <img src="assets/badges/badge_openapk.svg" alt="OpenAPK Directory" />
+          <span class="store-status pending">● Review Pending</span>
+        </a>
+        <a class="store-card" href="https://github.com/skt019/iPlay/blob/main/STORE_SUBMISSION.md#3-f-droid-official" target="_blank" rel="noopener">
+          <img src="assets/badges/badge_fdroid.svg" alt="Preparing for F-Droid" />
+          <span class="store-status pending">● Gradle Planned</span>
+        </a>
       </div>
     </section>
 
@@ -604,18 +695,18 @@
 
     <div class="split-grid" id="whatsnew">
       <div class="promo-box">
-        <h3>🚀 What’s New in v9.10.0</h3>
+        <h3>🚀 What’s New in v9.10.1</h3>
         <ul>
-          <li><strong>Visual UI &amp; Wireframe Theme Picker:</strong> 2-column live wireframe cards with <em>AMOLED | Dark | Light</em> filters, new <em>Obsidian Gold</em> warm-gold theme (14 themes total), and 6 customizable <em>Player Timeline Slider</em> styles (Wavy Bars, Squiggly, Slim, Precision Ring, Segmented, Laser Filament).</li>
-          <li><strong>Music Swipe Left/Right + 8-Mode Visualizer Studio + Atmos 7.1.2:</strong> Swipe left/right to skip songs cleanly (toggleable in Menu &amp; Settings), 8 Visualizers + 6 Palettes, Concert Hall &amp; Gaming 3D profiles, 3D Height channels &amp; 8-Ch Sweep test.</li>
-          <li><strong>1,708 Verified Live IPTV + Pinch-to-Zoom 1×–4× Grids:</strong> Clean verified playlists in 3-col IPTV / 2-col Video &amp; Music grids with 2-finger pinch zoom.</li>
+          <li><strong>Crash &amp; Stability Hardening (v9.10.1):</strong> Protected Android 12–16 background playback &amp; notification services, downsampled large embedded album art and 4K video thumbnails to eliminate memory crashes, and hardened player, visualizer, and grid adapters against lifecycle crashes.</li>
+          <li><strong>Visual UI &amp; Wireframe Theme Picker:</strong> 2-column live wireframe cards with <em>AMOLED | Dark | Light</em> filters, <em>Obsidian Gold</em> warm-gold theme (14 themes total), and 6 customizable <em>Player Timeline Slider</em> styles (Wavy Bars, Squiggly, Slim, Precision Ring, Segmented, Laser Filament).</li>
+          <li><strong>Music Swipe Left/Right + 8-Mode Visualizer Studio + 1,708 Verified IPTV:</strong> Swipe left/right to skip songs cleanly, 8 Visualizers + 6 Palettes, Dolby Atmos 7.1.2, and pinch-to-zoom 1×–4× grids.</li>
         </ul>
       </div>
 
       <div class="promo-box">
         <h3>📣 Share iPlay with Friends</h3>
         <p style="color: var(--muted); font-size: 0.92rem;">Copy this message to share iPlay Pro on WhatsApp, Telegram, or social media:</p>
-        <pre id="shareMsg">Try iPlay Pro v9.10.0 — Pure Black AMOLED &amp; Obsidian Gold Video, Music &amp; Live Indian IPTV Player (Zero Ads, Zero Tracking)!
+        <pre id="shareMsg">Try iPlay Pro v9.10.1 — Pure Black AMOLED &amp; Obsidian Gold Video, Music &amp; Live Indian IPTV Player (Zero Ads, Zero Tracking)!
 • All-format HD Video + Clean Floating PiP
 • 3D Wave Music Studio + Dolby Atmos 7.1
 • 1,600+ Live Indian IPTV + Swipe-Up Similar Channels

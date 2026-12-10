@@ -1,0 +1,4 @@
+- Fixed mid-playback & background music crashes on Android 12-16 (guarded Foreground Service & Notification lifecycle calls).
+- Eliminated OutOfMemoryError crashes while scrolling large music/video libraries or decoding high-res album art/thumbnails.
+- Added lifecycle & bounds guards to PlayerActivity, service listeners, video frame preview, visualizer animations, and library grid rows.
+- Hardened dialogs & overlays across MainActivity, PlayerActivity, and SettingsActivity against async window-token crashes.

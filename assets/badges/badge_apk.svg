@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 646 250" width="646" height="250" role="img" aria-label="Download Direct APK">
+  <defs>
+    <linearGradient id="apkGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+  </defs>
+  <rect x="22" y="22" width="602" height="206" rx="28" fill="#05070B" stroke="#788296" stroke-width="6"/>
+  <g transform="translate(64, 72)">
+    <rect x="6" y="6" width="94" height="94" rx="22" fill="url(#apkGrad)" opacity="0.16" stroke="url(#apkGrad)" stroke-width="4"/>
+    <path d="M53 26v40M36 51l17 17 17-17M30 82h46" fill="none" stroke="url(#apkGrad)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="196" y="96" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="27" font-weight="600" letter-spacing="1.6" fill="#94A3B8">DOWNLOAD v9.10.1</text>
+  <text x="196" y="166" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="58" font-weight="700" fill="#FFFFFF">Direct APK</text>
+</svg>

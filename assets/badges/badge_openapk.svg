@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 646 250" width="646" height="250" role="img" aria-label="OpenAPK">
+  <defs>
+    <linearGradient id="openapkGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+  </defs>
+  <rect x="22" y="22" width="602" height="206" rx="28" fill="#05070B" stroke="#788296" stroke-width="6"/>
+  <g transform="translate(64, 72)">
+    <rect x="6" y="6" width="94" height="94" rx="22" fill="url(#openapkGrad)"/>
+    <path d="M35 37l-8-10M71 37l8-10" stroke="#052E16" stroke-width="5.5" stroke-linecap="round"/>
+    <path d="M27 57c0-14 11.5-24 26-24s26 10 26 24H27z" fill="#FFFFFF"/>
+    <circle cx="42" cy="48" r="3.2" fill="#059669"/>
+    <circle cx="64" cy="48" r="3.2" fill="#059669"/>
+    <rect x="27" y="62" width="52" height="22" rx="7" fill="#ECFDF5"/>
+    <text x="53" y="77" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="800" fill="#047857">APK</text>
+  </g>
+  <text x="196" y="96" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="25" font-weight="600" letter-spacing="1.4" fill="#6EE7B7">SUBMITTED ON</text>
+  <text x="196" y="166" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="60" font-weight="700" fill="#FFFFFF">OpenAPK</text>
+</svg>

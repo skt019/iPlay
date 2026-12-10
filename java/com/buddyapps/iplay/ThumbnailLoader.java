@@ -15,6 +15,8 @@ import android.provider.MediaStore;
 import android.util.LruCache;
 import android.util.Size;
 import android.widget.ImageView;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
@@ -102,30 +104,101 @@ public class ThumbnailLoader {
         EXECUTOR.execute(new Runnable() {
             @Override
             public void run() {
-                if ((!fullRes && (paused || flinging)) || !key.equals(target.getTag())) return;
-                Bitmap bmp = item.isAudio
-                        ? fetchAlbumArt(context.getApplicationContext(), item, fullRes ? 1080 : 240)
-                        : fetchVideoBitmap(context.getApplicationContext(), item);
-                if (bmp != null) {
-                    CACHE.put(key, bmp);
-                    final Bitmap finalBmp = bmp;
-                    MAIN.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            if (key.equals(target.getTag())) {
-                                target.setImageBitmap(finalBmp);
+                try {
+                    if ((!fullRes && (paused || flinging)) || !key.equals(target.getTag())) return;
+                    Bitmap bmp = item.isAudio
+                            ? fetchAlbumArt(context.getApplicationContext(), item, fullRes ? 720 : 240)
+                            : fetchVideoBitmap(context.getApplicationContext(), item);
+                    if (bmp != null && !bmp.isRecycled()) {
+                        CACHE.put(key, bmp);
+                        final Bitmap finalBmp = bmp;
+                        MAIN.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (!finalBmp.isRecycled()) {
+                                    if (key.equals(target.getTag())) {
+                                        target.setImageBitmap(finalBmp);
+                                    }
+                                    if (secondaryTarget != null && key.equals(secondaryTarget.getTag())) {
+                                        secondaryTarget.setImageBitmap(finalBmp);
+                                    }
+                                }
                             }
-                            if (secondaryTarget != null && key.equals(secondaryTarget.getTag())) {
-                                secondaryTarget.setImageBitmap(finalBmp);
-                            }
-                        }
-                    });
-                } else if (!fullRes) {
-                    if (NO_ART.size() > 500) NO_ART.clear();
-                    NO_ART.add(key);
-                }
+                        });
+                    } else if (!fullRes) {
+                        if (NO_ART.size() > 500) NO_ART.clear();
+                        NO_ART.add(key);
+                    }
+                } catch (Throwable ignored) {}
             }
         });
+    }
+
+    private static int calcSampleSize(int width, int height, int maxDim) {
+        int sample = 1;
+        if (width <= 0 || height <= 0 || maxDim <= 0) return sample;
+        while (width / (sample * 2) >= maxDim && height / (sample * 2) >= maxDim) {
+            sample *= 2;
+        }
+        return sample;
+    }
+
+    private static Bitmap scaleBitmapDown(Bitmap src, int maxDim) {
+        if (src == null) return null;
+        int w = src.getWidth();
+        int h = src.getHeight();
+        if (w <= maxDim && h <= maxDim) return src;
+        try {
+            float scale = maxDim / (float) Math.max(w, h);
+            Bitmap scaled = Bitmap.createScaledBitmap(
+                    src,
+                    Math.max(1, Math.round(w * scale)),
+                    Math.max(1, Math.round(h * scale)),
+                    true);
+            if (scaled != src) src.recycle();
+            return scaled;
+        } catch (Throwable t) {
+            return src;
+        }
+    }
+
+    private static Bitmap decodeBoundedBytes(byte[] data, int maxDim) {
+        if (data == null || data.length == 0) return null;
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(data, 0, data.length, bounds);
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inSampleSize = calcSampleSize(bounds.outWidth, bounds.outHeight, maxDim);
+            opts.inPreferredConfig = maxDim <= 360 ? Bitmap.Config.RGB_565 : Bitmap.Config.ARGB_8888;
+            return scaleBitmapDown(BitmapFactory.decodeByteArray(data, 0, data.length, opts), maxDim);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static Bitmap decodeBoundedUriStream(ContentResolver cr, Uri uri, int maxDim) {
+        InputStream is = null;
+        try {
+            is = cr.openInputStream(uri);
+            if (is == null) return null;
+            ByteArrayOutputStream bos = new ByteArrayOutputStream(16384);
+            byte[] buf = new byte[8192];
+            int n;
+            int total = 0;
+            while ((n = is.read(buf)) > 0) {
+                bos.write(buf, 0, n);
+                total += n;
+                if (total > 12 * 1024 * 1024) break;
+            }
+            return decodeBoundedBytes(bos.toByteArray(), maxDim);
+        } catch (Throwable ignored) {
+            return null;
+        } finally {
+            if (is != null) {
+                try { is.close(); } catch (Throwable ignored) {}
+            }
+        }
     }
 
     private static Bitmap fetchAlbumArt(Context context, VideoItem item, int targetDim) {
@@ -135,25 +208,19 @@ public class ThumbnailLoader {
             mmr.setDataSource(context, item.getUri());
             byte[] pic = mmr.getEmbeddedPicture();
             if (pic != null && pic.length > 0) {
-                if (targetDim <= 300) {
-                    BitmapFactory.Options o = new BitmapFactory.Options();
-                    o.inSampleSize = 2;
-                    Bitmap b = BitmapFactory.decodeByteArray(pic, 0, pic.length, o);
-                    if (b != null) return b;
-                }
-                Bitmap b = BitmapFactory.decodeByteArray(pic, 0, pic.length);
+                Bitmap b = decodeBoundedBytes(pic, targetDim);
                 if (b != null) return b;
             }
-        } catch (Exception ignored) {
+        } catch (Throwable ignored) {
         } finally {
-            try { mmr.release(); } catch (Exception ignored) {}
+            try { mmr.release(); } catch (Throwable ignored) {}
         }
 
         if (Build.VERSION.SDK_INT >= 29) {
             try {
                 Bitmap b = cr.loadThumbnail(item.getUri(), new Size(targetDim, targetDim), null);
-                if (b != null) return b;
-            } catch (Exception ignored) {}
+                if (b != null) return scaleBitmapDown(b, targetDim);
+            } catch (Throwable ignored) {}
         }
 
         long albumId = item.albumId;
@@ -164,9 +231,9 @@ public class ThumbnailLoader {
                 if (c != null && c.moveToFirst()) {
                     albumId = c.getLong(0);
                 }
-            } catch (Exception ignored) {
+            } catch (Throwable ignored) {
             } finally {
-                if (c != null) c.close();
+                if (c != null) try { c.close(); } catch (Throwable ignored) {}
             }
         }
 
@@ -176,22 +243,11 @@ public class ThumbnailLoader {
             if (Build.VERSION.SDK_INT >= 29) {
                 try {
                     Bitmap b = cr.loadThumbnail(albumArtUri, new Size(targetDim, targetDim), null);
-                    if (b != null) return b;
-                } catch (Exception ignored) {}
+                    if (b != null) return scaleBitmapDown(b, targetDim);
+                } catch (Throwable ignored) {}
             }
-            java.io.InputStream is = null;
-            try {
-                is = cr.openInputStream(albumArtUri);
-                if (is != null) {
-                    Bitmap b = BitmapFactory.decodeStream(is);
-                    if (b != null) return b;
-                }
-            } catch (Exception ignored) {
-            } finally {
-                if (is != null) {
-                    try { is.close(); } catch (Exception ignored) {}
-                }
-            }
+            Bitmap b = decodeBoundedUriStream(cr, albumArtUri, targetDim);
+            if (b != null) return b;
         }
         return null;
     }
@@ -204,16 +260,16 @@ public class ThumbnailLoader {
         if (!isFileUri && Build.VERSION.SDK_INT >= 29) {
             try {
                 Bitmap b = cr.loadThumbnail(uri, new Size(360, 220), null);
-                if (b != null) return b;
-            } catch (Exception ignored) {}
+                if (b != null) return scaleBitmapDown(b, 480);
+            } catch (Throwable ignored) {}
         }
         try {
             if (!isFileUri && item.id > 0) {
                 Bitmap b = MediaStore.Video.Thumbnails.getThumbnail(
                         cr, item.id, MediaStore.Video.Thumbnails.MINI_KIND, null);
-                if (b != null) return b;
+                if (b != null) return scaleBitmapDown(b, 480);
             }
-        } catch (Exception ignored) {}
+        } catch (Throwable ignored) {}
         MediaMetadataRetriever mmr = new MediaMetadataRetriever();
         try {
             if (isFileUri && item.path != null && !item.path.isEmpty()) {
@@ -221,11 +277,18 @@ public class ThumbnailLoader {
             } else {
                 mmr.setDataSource(context, uri);
             }
-            return mmr.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
-        } catch (Exception ignored) {
+            Bitmap raw;
+            if (Build.VERSION.SDK_INT >= 27) {
+                raw = mmr.getScaledFrameAtTime(
+                        1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 480, 320);
+            } else {
+                raw = mmr.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+            }
+            return scaleBitmapDown(raw, 480);
+        } catch (Throwable ignored) {
             return null;
         } finally {
-            try { mmr.release(); } catch (Exception ignored) {}
+            try { mmr.release(); } catch (Throwable ignored) {}
         }
     }
 }

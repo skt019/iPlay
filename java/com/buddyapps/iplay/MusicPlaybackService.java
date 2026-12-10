@@ -157,9 +157,17 @@ public class MusicPlaybackService extends Service {
 
     private static void startAppropriate(Context ctx, Intent intent, boolean foreground) {
         if (foreground && Build.VERSION.SDK_INT >= 26) {
-            ctx.startForegroundService(intent);
+            try {
+                ctx.startForegroundService(intent);
+            } catch (Throwable ignored) {
+                try {
+                    ctx.startService(intent);
+                } catch (Throwable ignored2) {}
+            }
         } else {
-            ctx.startService(intent);
+            try {
+                ctx.startService(intent);
+            } catch (Throwable ignored) {}
         }
     }
 
@@ -673,9 +681,11 @@ public class MusicPlaybackService extends Service {
                     p.seekTo(saved);
                 }
                 int sid = p.getAudioSessionId();
-                if (sid > 0) atmosEngine.attachToSession(sid);
-                atmosEngine.setSpatial8dMode(settings != null && settings.isSpatial8dEnabled());
-                atmosEngine.applySpeakerBalance(p);
+                if (atmosEngine != null) {
+                    if (sid > 0) atmosEngine.attachToSession(sid);
+                    atmosEngine.setSpatial8dMode(settings != null && settings.isSpatial8dEnabled());
+                    atmosEngine.applySpeakerBalance(p);
+                }
                 updateSpatial8dLoop();
                 applySpeed();
                 requestAudioFocus();
@@ -683,14 +693,16 @@ public class MusicPlaybackService extends Service {
                 handler.removeCallbacks(routeReattachRunnable);
                 handler.postDelayed(new Runnable() {
                     @Override public void run() {
-                        if (isPrepared && mediaPlayer != null && atmosEngine != null) {
-                            if (atmosEngine.getActiveOutputRoute().isBluetooth) {
-                                atmosEngine.reattachSession();
-                            } else {
-                                atmosEngine.applyCurrentSettings();
+                        try {
+                            if (isPrepared && mediaPlayer != null && atmosEngine != null) {
+                                if (atmosEngine.getActiveOutputRoute().isBluetooth) {
+                                    atmosEngine.reattachSession();
+                                } else {
+                                    atmosEngine.applyCurrentSettings();
+                                }
+                                atmosEngine.applySpeakerBalance(mediaPlayer);
                             }
-                            atmosEngine.applySpeakerBalance(mediaPlayer);
-                        }
+                        } catch (Throwable ignored) {}
                     }
                 }, 240);
                 if (isBgAllowed(settings)) {
@@ -884,21 +896,29 @@ public class MusicPlaybackService extends Service {
     }
 
     private void promoteToForeground() {
-        Notification notif = buildNotification();
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
-        } else {
-            startForeground(NOTIF_ID, notif);
+        try {
+            Notification notif = buildNotification();
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+            } else {
+                startForeground(NOTIF_ID, notif);
+            }
+            isForegroundStarted = true;
+        } catch (Throwable t) {
+            isForegroundStarted = false;
         }
-        isForegroundStarted = true;
     }
 
     private void demoteFromForeground() {
         if (isForegroundStarted) {
-            stopForeground(STOP_FOREGROUND_REMOVE);
+            try {
+                stopForeground(STOP_FOREGROUND_REMOVE);
+            } catch (Throwable ignored) {}
             isForegroundStarted = false;
         } else if (notifManager != null) {
-            notifManager.cancel(NOTIF_ID);
+            try {
+                notifManager.cancel(NOTIF_ID);
+            } catch (Throwable ignored) {}
         }
     }
 
@@ -977,7 +997,9 @@ public class MusicPlaybackService extends Service {
         }
 
         if (isForegroundStarted && notifManager != null) {
-            notifManager.notify(NOTIF_ID, buildNotification());
+            try {
+                notifManager.notify(NOTIF_ID, buildNotification());
+            } catch (Throwable ignored) {}
         }
     }
 
@@ -1075,60 +1097,98 @@ public class MusicPlaybackService extends Service {
         artExecutor.execute(new Runnable() {
             @Override
             public void run() {
-                Bitmap bmp = null;
-                if (albumId > 0) {
-                    try {
-                        Uri artUri = ContentUris.withAppendedId(
-                                Uri.parse("content://media/external/audio/albumart"), albumId);
-                        InputStream is = getContentResolver().openInputStream(artUri);
-                        if (is != null) {
-                            bmp = decodeBounded(is, 256);
-                            is.close();
-                        }
-                    } catch (Throwable ignored) {}
-                }
-                if (bmp == null) {
-                    MediaMetadataRetriever mmr = new MediaMetadataRetriever();
-                    try {
-                        mmr.setDataSource(MusicPlaybackService.this, Uri.parse(uriStr));
-                        byte[] data = mmr.getEmbeddedPicture();
-                        if (data != null && data.length > 0) {
-                            BitmapFactory.Options o = new BitmapFactory.Options();
-                            o.inSampleSize = 2;
-                            bmp = BitmapFactory.decodeByteArray(data, 0, data.length, o);
-                        }
-                    } catch (Throwable ignored) {
-                    } finally {
-                        try { mmr.release(); } catch (Throwable ignored) {}
-                    }
-                }
-                final Bitmap finalBmp = bmp;
-                handler.post(new Runnable() {
-                    @Override
-                    public void run() {
-                        if (idx == currentIndex) {
-                            cachedArtIndex = idx;
-                            cachedArtBitmap = finalBmp;
-                            updateNotificationAndSession();
+                try {
+                    Bitmap bmp = null;
+                    if (albumId > 0) {
+                        InputStream is = null;
+                        try {
+                            Uri artUri = ContentUris.withAppendedId(
+                                    Uri.parse("content://media/external/audio/albumart"), albumId);
+                            is = getContentResolver().openInputStream(artUri);
+                            if (is != null) {
+                                bmp = decodeBounded(is, 256);
+                            }
+                        } catch (Throwable ignored) {
+                        } finally {
+                            if (is != null) try { is.close(); } catch (Throwable ignored) {}
                         }
                     }
-                });
+                    if (bmp == null) {
+                        MediaMetadataRetriever mmr = new MediaMetadataRetriever();
+                        try {
+                            mmr.setDataSource(MusicPlaybackService.this, Uri.parse(uriStr));
+                            byte[] data = mmr.getEmbeddedPicture();
+                            if (data != null && data.length > 0) {
+                                bmp = decodeBoundedBytes(data, 256);
+                            }
+                        } catch (Throwable ignored) {
+                        } finally {
+                            try { mmr.release(); } catch (Throwable ignored) {}
+                        }
+                    }
+                    final Bitmap finalBmp = bmp;
+                    handler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (idx == currentIndex && (finalBmp == null || !finalBmp.isRecycled())) {
+                                cachedArtIndex = idx;
+                                cachedArtBitmap = finalBmp;
+                                updateNotificationAndSession();
+                            }
+                        }
+                    });
+                } catch (Throwable ignored) {}
             }
         });
     }
 
+    private static int calcArtSampleSize(int width, int height, int maxPx) {
+        int sample = 1;
+        if (width <= 0 || height <= 0 || maxPx <= 0) return sample;
+        while (width / (sample * 2) >= maxPx && height / (sample * 2) >= maxPx) {
+            sample *= 2;
+        }
+        return sample;
+    }
+
+    private static Bitmap decodeBoundedBytes(byte[] data, int maxPx) {
+        if (data == null || data.length == 0) return null;
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(data, 0, data.length, bounds);
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inSampleSize = calcArtSampleSize(bounds.outWidth, bounds.outHeight, maxPx);
+            o.inPreferredConfig = Bitmap.Config.RGB_565;
+            Bitmap raw = BitmapFactory.decodeByteArray(data, 0, data.length, o);
+            if (raw == null) return null;
+            int w = raw.getWidth();
+            int h = raw.getHeight();
+            if (w <= maxPx && h <= maxPx) return raw;
+            float s = maxPx / (float) Math.max(w, h);
+            Bitmap scaled = Bitmap.createScaledBitmap(raw, Math.max(1, Math.round(w * s)),
+                    Math.max(1, Math.round(h * s)), true);
+            if (scaled != raw) raw.recycle();
+            return scaled;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
     private static Bitmap decodeBounded(InputStream is, int maxPx) {
-        BitmapFactory.Options o = new BitmapFactory.Options();
-        o.inPreferredConfig = Bitmap.Config.RGB_565;
-        Bitmap raw = BitmapFactory.decodeStream(is, null, o);
-        if (raw == null) return null;
-        int w = raw.getWidth();
-        int h = raw.getHeight();
-        if (w <= maxPx && h <= maxPx) return raw;
-        float s = maxPx / (float) Math.max(w, h);
-        Bitmap scaled = Bitmap.createScaledBitmap(raw, Math.max(1, Math.round(w * s)),
-                Math.max(1, Math.round(h * s)), true);
-        if (scaled != raw) raw.recycle();
-        return scaled;
+        try {
+            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream(16384);
+            byte[] buf = new byte[8192];
+            int n;
+            int total = 0;
+            while ((n = is.read(buf)) > 0) {
+                bos.write(buf, 0, n);
+                total += n;
+                if (total > 12 * 1024 * 1024) break;
+            }
+            return decodeBoundedBytes(bos.toByteArray(), maxPx);
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 }

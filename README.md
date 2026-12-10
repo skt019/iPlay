@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://skt019.github.io/iPlay/"><strong>🌐 Official Website</strong></a> •
-  <a href="https://github.com/skt019/iPlay/releases/latest"><strong>⬇ Download v9.10.0 APK</strong></a> •
+  <a href="https://github.com/skt019/iPlay/releases/latest"><strong>⬇ Download v9.10.1 APK</strong></a> •
   <a href="https://github.com/skt019/iPlay/releases"><strong>All Releases</strong></a>
 </p>
 
@@ -26,36 +26,43 @@
 
 ---
 
-## Download & Automatic Updates
+## Download &amp; Open-Source App Stores
+
+<p align="center">
+  <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.10.1.apk"><img src="assets/badges/badge_apk.svg" alt="Download Direct APK v9.10.1" height="54" /></a>
+  <a href="https://github.com/skt019/iPlay/releases/latest"><img src="assets/badges/badge_github.svg" alt="Get it on GitHub Releases" height="54" /></a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.buddyapps.iplay%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fskt019%2FiPlay%22%2C%22author%22%3A%22skt019%22%2C%22name%22%3A%22iPlay%22%7D"><img src="assets/badges/badge_obtainium.png" alt="Get it on Obtainium" height="54" /></a>
+  <a href="https://orionstore.pages.dev/"><img src="assets/badges/badge_orion.svg" alt="Get it on Orion Store" height="54" /></a>
+  <a href="https://www.openapk.net/search/?q=com.buddyapps.iplay"><img src="assets/badges/badge_openapk.svg" alt="OpenAPK Directory" height="54" /></a>
+  <a href="STORE_SUBMISSION.md#3-f-droid-official"><img src="assets/badges/badge_fdroid.svg" alt="Preparing for F-Droid" height="54" /></a>
+</p>
 
 - **Official Website:** [https://skt019.github.io/iPlay/](https://skt019.github.io/iPlay/)
-- **Direct Latest APK:** [iPlay-v9.10.0.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.10.0.apk)
+- **Direct Latest APK:** [iPlay-v9.10.1.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.10.1.apk)
 - **Releases Archive:** [GitHub Releases](https://github.com/skt019/iPlay/releases)
 - **Obtainium Config:** [`obtainium.json`](obtainium.json) · Source URL: `https://github.com/skt019/iPlay`
 - **License:** [MIT License](LICENSE)
 
-<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.buddyapps.iplay%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fskt019%2FiPlay%22%2C%22author%22%3A%22skt019%22%2C%22name%22%3A%22iPlay%22%7D">
-  <img src="assets/badges/badge_obtainium.png" alt="Get it on Obtainium" height="52" />
-</a>
-
 ### Store Distribution Status
 
-| Channel | Status |
-| :--- | :--- |
-| **GitHub Releases** | ✅ Live (`v9.10.0` APK + Fastlane metadata) |
-| **Official Website** | ✅ Live at [skt019.github.io/iPlay](https://skt019.github.io/iPlay/) |
-| **Obtainium** | ✅ Live via [`obtainium.json`](obtainium.json) |
-| **Orion Store** | ✅ Listed (`id: iplay`); package/v9.9.5 update queued in [Orion-Data#4156](https://github.com/RookieEnough/Orion-Data/issues/4156) |
-| **OpenAPK** | 🟡 Submitted — see [`STORE_SUBMISSION.md`](STORE_SUBMISSION.md) |
-| **F-Droid (official)** | 🟡 Requires Gradle migration from `build.sh` — see [`STORE_SUBMISSION.md`](STORE_SUBMISSION.md) |
+| Store / Platform | Status | Download / Listing Link |
+| :--- | :--- | :--- |
+| **Direct Signed APK** | ✅ Live (`v9.10.1`) | [iPlay-v9.10.1.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.10.1.apk) |
+| **GitHub Releases** | ✅ Live (`v9.10.1`) | [GitHub Releases](https://github.com/skt019/iPlay/releases/latest) |
+| **Official Website** | ✅ Live | [skt019.github.io/iPlay](https://skt019.github.io/iPlay/) |
+| **Obtainium** | ✅ Auto-Update Live | [`obtainium.json`](obtainium.json) |
+| **Orion Store** | ✅ Catalog Listed (`id: iplay`) | [orionstore.pages.dev](https://orionstore.pages.dev/) |
+| **OpenAPK** | 🟡 Review Pending | [Submit / Search OpenAPK](https://www.openapk.net/search/?q=com.buddyapps.iplay) · [`STORE_SUBMISSION.md`](STORE_SUBMISSION.md) |
+| **F-Droid (Official)** | 🟡 Gradle Migration Planned | [`STORE_SUBMISSION.md`](STORE_SUBMISSION.md#3-f-droid-official) |
 
-> **Install note:** iPlay is distributed directly without Google Play, so Android shows a standard one-time unknown-source prompt. Tap **Install** / **Install anyway**, or track updates cleanly via **Obtainium**.
+> **Install note:** iPlay is distributed directly without Google Play, so Android shows a standard one-time unknown-source prompt. Tap **Install** / **Install anyway**, or track updates cleanly via **Obtainium** / **Orion Store**.
 
 ---
 
-## What’s New in v9.10.0
+## What’s New in v9.10.1
 
-- **Visual UI & Themes Cards:** 2-column wireframe theme previews with `AMOLED | Dark | Light` filters, new **Obsidian Gold** theme (`14` total), plus **6 Player Timeline Slider Styles** (*Wavy Bars, Squiggly, Slim, Precision Ring, Segmented, Laser Filament*).
+- **Mid-Playback Crash & Memory Fixes (v9.10.1):** Hardened Android 12–16 `MusicPlaybackService` foreground/notification permissions, bounded `ThumbnailLoader` & embedded cover art decoding to stop `OutOfMemoryError` crashes, and added `PlayerActivity` / `MainActivity` lifecycle, bounds, and dialog safety checks.
+- **Visual UI & Themes Cards (v9.10.0):** 2-column wireframe theme previews with `AMOLED | Dark | Light` filters, **Obsidian Gold** theme (`14` total), plus **6 Player Timeline Slider Styles** (*Wavy Bars, Squiggly, Slim, Precision Ring, Segmented, Laser Filament*).
 - **Music Swipe Left/Right, 8-Mode Visualizer & Dolby Atmos 7.1.2 (v9.9.9):** Smooth swipe track change, 8 visualizers + 6 palettes, Concert Hall & Gaming 3D profiles, 3D Height elevation, 1-tap 8-Channel Sweep, and custom Speed/Pitch sliders.
 - **1,708 Verified Live IPTV + Pinch-to-Zoom Grids:** 3-column IPTV / 2-column Video & Music grids with 2-finger pinch zoom (`1×–4×`) across every tab.
 

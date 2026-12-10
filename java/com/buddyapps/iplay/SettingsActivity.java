@@ -553,6 +553,7 @@ public class SettingsActivity extends Activity {
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
+                        if (isFinishing() || isDestroyed()) return;
                         showDeleteMediaDialog(lib);
                     }
                 });
@@ -561,6 +562,7 @@ public class SettingsActivity extends Activity {
     }
 
     private void showDeleteMediaDialog(final MediaRepository.LibraryData lib) {
+        if (isFinishing() || isDestroyed()) return;
         final int[] filterMode = {0}; // 0=All, 1=Videos, 2=Music
         final Set<String> selectedUris = new HashSet<>();
         final AlertDialog[] dlgHolder = new AlertDialog[1];

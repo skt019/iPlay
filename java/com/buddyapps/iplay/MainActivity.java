@@ -3051,18 +3051,24 @@ public class MainActivity extends Activity {
 
     private class LibraryAdapter extends BaseAdapter {
         @Override public int getCount() { return displayRows.size(); }
-        @Override public Object getItem(int position) { return displayRows.get(position); }
+        @Override public Object getItem(int position) {
+            return (position >= 0 && position < displayRows.size()) ? displayRows.get(position) : null;
+        }
         @Override public long getItemId(int position) { return position; }
         @Override public int getViewTypeCount() { return 5; }
 
         @Override
         public int getItemViewType(int position) {
+            if (position < 0 || position >= displayRows.size()) return GRID_MEDIA;
             GridRow row = (GridRow) displayRows.get(position);
             return row.type;
         }
 
         @Override
         public View getView(final int position, View convertView, ViewGroup parent) {
+            if (position < 0 || position >= displayRows.size()) {
+                return convertView != null ? convertView : new View(MainActivity.this);
+            }
             GridRow row = (GridRow) displayRows.get(position);
             switch (row.type) {
                 case GRID_FOLDER: return bindFolderGridRow(row, convertView);
@@ -3092,6 +3098,7 @@ public class MainActivity extends Activity {
         private GridRowHolder createRowShell(int type, int cols) {
             LinearLayout rowRoot = new LinearLayout(MainActivity.this);
             rowRoot.setOrientation(LinearLayout.HORIZONTAL);
+            rowRoot.setBaselineAligned(false);
             int vPad = UiHelper.dp(MainActivity.this, cols == 1 ? 4 : 3);
             rowRoot.setPadding(0, vPad, 0, vPad);
             GridRowHolder grh = new GridRowHolder(type, cols, rowRoot);
@@ -4427,7 +4434,10 @@ public class MainActivity extends Activity {
                 mainHandler.post(new Runnable() {
                     @Override
                     public void run() {
-                        if (waitDlg.isShowing()) waitDlg.dismiss();
+                        try {
+                            if (waitDlg.isShowing()) waitDlg.dismiss();
+                        } catch (Throwable ignored) {}
+                        if (isFinishing() || isDestroyed()) return;
                         if (vaultCopies.isEmpty()) {
                             Toast.makeText(MainActivity.this,
                                     "Could not copy video to Private Vault", Toast.LENGTH_LONG).show();
@@ -4490,7 +4500,10 @@ public class MainActivity extends Activity {
                                 mainHandler.post(new Runnable() {
                                     @Override
                                     public void run() {
-                                        if (waitDlg.isShowing()) waitDlg.dismiss();
+                                        try {
+                                            if (waitDlg.isShowing()) waitDlg.dismiss();
+                                        } catch (Throwable ignored) {}
+                                        if (isFinishing() || isDestroyed()) return;
                                         Toast.makeText(MainActivity.this,
                                                 ok ? "Restored to Movies/iPlay" : "Failed to restore video",
                                                 Toast.LENGTH_LONG).show();
@@ -4996,6 +5009,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null);
         bgExecutor.shutdownNow();
         super.onDestroy();
     }
