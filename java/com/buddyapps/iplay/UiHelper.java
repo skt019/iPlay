@@ -109,7 +109,7 @@ public class UiHelper {
             txtSec = Color.parseColor("#8A93A6");
             border = Color.parseColor("#181822");
             return new int[]{bgDark, bgCard, bgModal, bgElev, bgNav, accent, accentDim, purple, txtPri, txtSec, border};
-        } else if (SettingsStore.THEME_ONYX.equals(t)) {
+        } else if (SettingsStore.THEME_OBSIDIAN_GOLD.equals(t)) {
             bgDark = Color.parseColor("#08080A");
             bgCard = Color.parseColor("#131418");
             bgElev = Color.parseColor("#1D1E24");
@@ -849,7 +849,7 @@ public class UiHelper {
         }
     }
 
-    /** Onyx-inspired 2-column Visual UI & Themes dialog with mode quick-filters and wireframe previews. */
+    /** 2-column Visual UI & Themes dialog with mode quick-filters and wireframe previews. */
     public static void showThemeWireframeDialog(
             final Activity activity,
             final SettingsStore settings,

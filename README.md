@@ -55,7 +55,7 @@
 
 ## What’s New in v9.10.0
 
-- **Onyx-Inspired Visual UI & Themes Cards:** 2-column wireframe theme previews with `AMOLED | Dark | Light` filters, new **Onyx Cinema** theme (`14` total), plus **6 Player Timeline Slider Styles** (*Wavy Bars, Squiggly, Slim, Precision Ring, Segmented, Laser Filament*).
+- **Visual UI & Themes Cards:** 2-column wireframe theme previews with `AMOLED | Dark | Light` filters, new **Obsidian Gold** theme (`14` total), plus **6 Player Timeline Slider Styles** (*Wavy Bars, Squiggly, Slim, Precision Ring, Segmented, Laser Filament*).
 - **Music Swipe Left/Right, 8-Mode Visualizer & Dolby Atmos 7.1.2 (v9.9.9):** Smooth swipe track change, 8 visualizers + 6 palettes, Concert Hall & Gaming 3D profiles, 3D Height elevation, 1-tap 8-Channel Sweep, and custom Speed/Pitch sliders.
 - **1,708 Verified Live IPTV + Pinch-to-Zoom Grids:** 3-column IPTV / 2-column Video & Music grids with 2-finger pinch zoom (`1×–4×`) across every tab.
 

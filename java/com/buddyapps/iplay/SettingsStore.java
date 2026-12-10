@@ -13,7 +13,7 @@ public class SettingsStore {
     private static final String POS_PREFS = "atmos_resume_positions";
 
     public static final String THEME_MIDNIGHT = "Midnight Dark";
-    public static final String THEME_ONYX = "Onyx Cinema";
+    public static final String THEME_OBSIDIAN_GOLD = "Obsidian Gold";
     public static final String THEME_GLASS = "Glass Look";
     public static final String THEME_DARK_BLACK_AMOLED = "Dark Black AMOLED";
     public static final String THEME_AMOLED = "AMOLED Black";
@@ -28,7 +28,7 @@ public class SettingsStore {
     public static final String THEME_LIGHT = "Light Clean";
     public static final String THEME_LAVENDER = "Soft Lavender";
     public static final String[] THEMES = {
-            THEME_MIDNIGHT, THEME_DARK_BLACK_AMOLED, THEME_ONYX, THEME_GLASS, THEME_OCEAN, THEME_PURPLE,
+            THEME_MIDNIGHT, THEME_DARK_BLACK_AMOLED, THEME_OBSIDIAN_GOLD, THEME_GLASS, THEME_OCEAN, THEME_PURPLE,
             THEME_CRIMSON, THEME_EMERALD, THEME_AMBER, THEME_CYBER,
             THEME_COBALT, THEME_ROSEGOLD, THEME_LIGHT, THEME_LAVENDER
     };
