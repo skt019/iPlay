@@ -1325,91 +1325,14 @@ public class MainActivity extends Activity {
     }
 
     private void showQuickThemePicker() {
-        final AlertDialog[] dlgRef = new AlertDialog[1];
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(UiHelper.borderedRectPx(
-                this, UiHelper.BG_MODAL, UiHelper.blendColor(UiHelper.BORDER_SUBTLE, UiHelper.ACCENT, 0.35f), 1, 18));
-        int pad = UiHelper.dp(this, 16);
-        root.setPadding(pad, pad, pad, pad);
-
-        TextView title = new TextView(this);
-        title.setText("🎨 Select App Theme");
-        title.setTextSize(17);
-        title.setTypeface(null, Typeface.BOLD);
-        title.setTextColor(UiHelper.TEXT_PRIMARY);
-        root.addView(title);
-
-        ScrollView scroll = new ScrollView(this);
-        LinearLayout.LayoutParams scLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 360));
-        scLp.topMargin = UiHelper.dp(this, 10);
-        scroll.setLayoutParams(scLp);
-        LinearLayout list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-        scroll.addView(list);
-
-        String activeTheme = settings.getTheme();
-        for (final String themeName : SettingsStore.THEMES) {
-            boolean isSel = themeName.equals(activeTheme);
-            int[] sw = UiHelper.getThemeSwatch(themeName);
-            LinearLayout card = new LinearLayout(this);
-            card.setOrientation(LinearLayout.HORIZONTAL);
-            card.setGravity(Gravity.CENTER_VERTICAL);
-            card.setBackground(UiHelper.borderedRectPx(
-                    this,
-                    isSel ? UiHelper.blendColor(UiHelper.BG_ELEVATED, sw[2], 0.16f) : UiHelper.BG_ELEVATED,
-                    isSel ? sw[2] : UiHelper.BORDER_SUBTLE, 1, 13));
-            card.setPadding(UiHelper.dp(this, 12), UiHelper.dp(this, 10),
-                    UiHelper.dp(this, 12), UiHelper.dp(this, 10));
-            LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            cLp.bottomMargin = UiHelper.dp(this, 6);
-            card.setLayoutParams(cLp);
-
-            View swatch = new View(this);
-            swatch.setBackground(UiHelper.makeGradientPill(
-                    this, sw[2], sw[3], Color.argb(110, 255, 255, 255), 16));
-            swatch.setLayoutParams(new LinearLayout.LayoutParams(
-                    UiHelper.dp(this, 26), UiHelper.dp(this, 26)));
-            card.addView(swatch);
-
-            TextView nameTv = new TextView(this);
-            nameTv.setText(themeName);
-            nameTv.setTextSize(14);
-            nameTv.setTypeface(null, isSel ? Typeface.BOLD : Typeface.NORMAL);
-            nameTv.setTextColor(UiHelper.TEXT_PRIMARY);
-            LinearLayout.LayoutParams nLp = new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            nLp.leftMargin = UiHelper.dp(this, 12);
-            nameTv.setLayoutParams(nLp);
-            card.addView(nameTv);
-
-            if (isSel) {
-                TextView badge = UiHelper.makeBadge(this, "✓ ACTIVE",
-                        UiHelper.withAlpha(sw[2], 45), sw[2]);
-                card.addView(badge);
+        UiHelper.showThemeWireframeDialog(this, settings, new Runnable() {
+            @Override public void run() {
+                appliedTheme = settings.getTheme();
+                UiHelper.applyTheme(MainActivity.this);
+                buildUi();
+                rebuildVisibleRows();
             }
-            card.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    if (dlgRef[0] != null) dlgRef[0].dismiss();
-                    settings.setTheme(themeName);
-                    appliedTheme = settings.getTheme();
-                    UiHelper.applyTheme(MainActivity.this);
-                    buildUi();
-                    rebuildVisibleRows();
-                }
-            });
-            list.addView(card);
-        }
-        root.addView(scroll);
-
-        AlertDialog dlg = new AlertDialog.Builder(this).setView(root).create();
-        dlgRef[0] = dlg;
-        dlg.show();
-        if (dlg.getWindow() != null) {
-            dlg.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        }
+        });
     }
 
     private void showLibraryStatsDialog() {

@@ -13,6 +13,7 @@ public class SettingsStore {
     private static final String POS_PREFS = "atmos_resume_positions";
 
     public static final String THEME_MIDNIGHT = "Midnight Dark";
+    public static final String THEME_ONYX = "Onyx Cinema";
     public static final String THEME_GLASS = "Glass Look";
     public static final String THEME_DARK_BLACK_AMOLED = "Dark Black AMOLED";
     public static final String THEME_AMOLED = "AMOLED Black";
@@ -27,9 +28,13 @@ public class SettingsStore {
     public static final String THEME_LIGHT = "Light Clean";
     public static final String THEME_LAVENDER = "Soft Lavender";
     public static final String[] THEMES = {
-            THEME_MIDNIGHT, THEME_DARK_BLACK_AMOLED, THEME_GLASS, THEME_OCEAN, THEME_PURPLE,
+            THEME_MIDNIGHT, THEME_DARK_BLACK_AMOLED, THEME_ONYX, THEME_GLASS, THEME_OCEAN, THEME_PURPLE,
             THEME_CRIMSON, THEME_EMERALD, THEME_AMBER, THEME_CYBER,
             THEME_COBALT, THEME_ROSEGOLD, THEME_LIGHT, THEME_LAVENDER
+    };
+
+    public static final String[] TIMELINE_STYLES = {
+            "Wavy Bars", "Squiggly", "Slim", "Precision Ring", "Segmented", "Laser Filament"
     };
 
     public static final String ENH_STANDARD = "Standard";
@@ -222,6 +227,11 @@ public class SettingsStore {
     public boolean isMusicSwipeTrackEnabled() { return prefs.getBoolean("music_swipe_track", true); }
     public void setMusicSwipeTrackEnabled(boolean on) {
         prefs.edit().putBoolean("music_swipe_track", on).apply();
+    }
+
+    public int getTimelineStyle() { return prefs.getInt("player_timeline_style", 0); }
+    public void setTimelineStyle(int idx) {
+        prefs.edit().putInt("player_timeline_style", ((idx % TIMELINE_STYLES.length) + TIMELINE_STYLES.length) % TIMELINE_STYLES.length).apply();
     }
 
     public boolean isSpatial8dEnabled() { return prefs.getBoolean("spatial_8d_orbit", false); }

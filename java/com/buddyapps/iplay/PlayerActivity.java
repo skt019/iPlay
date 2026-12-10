@@ -3651,6 +3651,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             musicCenterArtCard.setScaleY(1.0f);
         }
         if (musicWaveSeekBar != null) {
+            musicWaveSeekBar.setTimelineStyle(settings.getTimelineStyle());
             musicWaveSeekBar.setPlaying(playing);
         }
     }
@@ -6570,6 +6571,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         private float fraction = 0f;
         private boolean playing = false;
         private boolean dragging = false;
+        private int timelineStyle = 0;
         private float phase = 0f;
         private int lastW = -1;
 
@@ -6577,6 +6579,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         private final Paint unplayedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint thumbHaloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint thumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint waveLinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path wavePath = new Path();
         private final RectF barRect = new RectF();
 
         MusicWaveSeekBarView(Context ctx, SeekCb cb) {
@@ -6586,9 +6590,18 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             unplayedPaint.setColor(Color.argb(72, 203, 213, 225));
             thumbHaloPaint.setColor(Color.argb(95, 34, 211, 238));
             thumbPaint.setColor(Color.WHITE);
+            waveLinePaint.setStyle(Paint.Style.STROKE);
+            waveLinePaint.setStrokeCap(Paint.Cap.ROUND);
         }
 
         private float dp(float v) { return v * density; }
+
+        void setTimelineStyle(int st) {
+            if (this.timelineStyle != st) {
+                this.timelineStyle = st;
+                invalidate();
+            }
+        }
 
         void setProgress(int posMs, int durMs) {
             if (dragging) return;
@@ -6671,39 +6684,87 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                         null, Shader.TileMode.CLAMP));
             }
 
-            float slotW = trackW / BAR_COUNT;
-            float barW = Math.max(dp(2.2f), slotW * 0.56f);
-            float radius = barW * 0.5f;
-
-            for (int i = 0; i < BAR_COUNT; i++) {
-                float barFrac = (i + 0.5f) / BAR_COUNT;
-                float cxBar = padH + barFrac * trackW;
-                boolean played = (barFrac <= fraction);
-
-                float env = 0.28f + 0.34f * Math.abs((float) Math.sin(i * 0.65f))
-                        + 0.20f * Math.abs((float) Math.cos(i * 1.18f));
-
-                float amp;
-                if (played) {
-                    if (playing) {
-                        float osc = 0.5f + 0.5f * (float) (Math.sin(phase * 3.6f + i * 0.55f)
-                                * Math.cos(phase * 1.9f - i * 0.34f));
-                        amp = Math.max(0.22f, Math.min(1f, env * 0.55f + osc * 0.65f));
-                    } else {
-                        amp = Math.max(0.24f, Math.min(0.85f, env));
-                    }
-                } else {
-                    amp = 0.16f + 0.26f * env;
+            if (timelineStyle == 1) {
+                // Squiggly continuous sine wave
+                float splitX = padH + fraction * trackW;
+                waveLinePaint.setStrokeWidth(dp(2.6f));
+                waveLinePaint.setShader(playedPaint.getShader());
+                wavePath.reset();
+                for (float x = padH; x <= splitX; x += dp(2.5f)) {
+                    float y = cy + (float) Math.sin((x - padH) * 0.14f - phase * 2.4f) * dp(playing ? 4.8f : 2.6f);
+                    if (x == padH) wavePath.moveTo(x, y);
+                    else wavePath.lineTo(x, y);
                 }
+                canvas.drawPath(wavePath, waveLinePaint);
+                waveLinePaint.setShader(null);
+                waveLinePaint.setColor(Color.argb(80, 203, 213, 225));
+                canvas.drawLine(splitX, cy, padH + trackW, cy, waveLinePaint);
+            } else if (timelineStyle == 2 || timelineStyle == 3 || timelineStyle == 5) {
+                // Slim (2), Precision Ring (3), or Laser Filament (5)
+                float lineH = dp(timelineStyle == 2 ? 4f : (timelineStyle == 3 ? 2.5f : 3f));
+                barRect.set(padH, cy - lineH * 0.5f, padH + trackW, cy + lineH * 0.5f);
+                canvas.drawRoundRect(barRect, lineH, lineH, unplayedPaint);
+                float endX = padH + fraction * trackW;
+                if (timelineStyle == 5) {
+                    canvas.drawCircle(endX, cy, dp(11f), thumbHaloPaint);
+                }
+                barRect.set(padH, cy - lineH * 0.5f, endX, cy + lineH * 0.5f);
+                canvas.drawRoundRect(barRect, lineH, lineH, playedPaint);
+            } else if (timelineStyle == 4) {
+                // Segmented stepped blocks
+                int segs = 14;
+                float segGap = dp(4f);
+                float segW = Math.max(dp(4f), (trackW - segGap * (segs - 1)) / segs);
+                float segH = dp(5f);
+                for (int s = 0; s < segs; s++) {
+                    float sx = padH + s * (segW + segGap);
+                    boolean on = ((s + 0.5f) / segs) <= fraction;
+                    barRect.set(sx, cy - segH * 0.5f, sx + segW, cy + segH * 0.5f);
+                    canvas.drawRoundRect(barRect, dp(2f), dp(2f), on ? playedPaint : unplayedPaint);
+                }
+            } else {
+                // Default 0: Animated Up & Down Wavy Bars
+                float slotW = trackW / BAR_COUNT;
+                float barW = Math.max(dp(2.2f), slotW * 0.56f);
+                float radius = barW * 0.5f;
 
-                float halfH = Math.max(minHalfH, maxHalfH * amp);
-                barRect.set(cxBar - barW * 0.5f, cy - halfH, cxBar + barW * 0.5f, cy + halfH);
-                canvas.drawRoundRect(barRect, radius, radius, played ? playedPaint : unplayedPaint);
+                for (int i = 0; i < BAR_COUNT; i++) {
+                    float barFrac = (i + 0.5f) / BAR_COUNT;
+                    float cxBar = padH + barFrac * trackW;
+                    boolean played = (barFrac <= fraction);
+
+                    float env = 0.28f + 0.34f * Math.abs((float) Math.sin(i * 0.65f))
+                            + 0.20f * Math.abs((float) Math.cos(i * 1.18f));
+
+                    float amp;
+                    if (played) {
+                        if (playing) {
+                            float osc = 0.5f + 0.5f * (float) (Math.sin(phase * 3.6f + i * 0.55f)
+                                    * Math.cos(phase * 1.9f - i * 0.34f));
+                            amp = Math.max(0.22f, Math.min(1f, env * 0.55f + osc * 0.65f));
+                        } else {
+                            amp = Math.max(0.24f, Math.min(0.85f, env));
+                        }
+                    } else {
+                        amp = 0.16f + 0.26f * env;
+                    }
+
+                    float halfH = Math.max(minHalfH, maxHalfH * amp);
+                    barRect.set(cxBar - barW * 0.5f, cy - halfH, cxBar + barW * 0.5f, cy + halfH);
+                    canvas.drawRoundRect(barRect, radius, radius, played ? playedPaint : unplayedPaint);
+                }
             }
 
             float thumbX = padH + fraction * trackW;
-            canvas.drawCircle(thumbX, cy, dp(8.5f), thumbHaloPaint);
-            canvas.drawCircle(thumbX, cy, dp(4.8f), thumbPaint);
+            if (timelineStyle == 3) {
+                waveLinePaint.setShader(null);
+                waveLinePaint.setStrokeWidth(dp(2.2f));
+                waveLinePaint.setColor(Color.WHITE);
+                canvas.drawCircle(thumbX, cy, dp(6.5f), waveLinePaint);
+            } else {
+                canvas.drawCircle(thumbX, cy, dp(8.5f), thumbHaloPaint);
+                canvas.drawCircle(thumbX, cy, dp(4.8f), thumbPaint);
+            }
 
             if (playing && isAttachedToWindow() && getVisibility() == View.VISIBLE) {
                 postInvalidateDelayed(33);

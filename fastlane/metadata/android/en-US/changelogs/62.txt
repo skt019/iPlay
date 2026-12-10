@@ -1,0 +1,3 @@
+- Redesigned Visual UI & Themes Picker into 2-column wireframe preview cards with AMOLED / Dark / Light quick filters and added the signature Onyx Cinema theme (14 studio themes total).
+- Added customizable Player Timeline Slider styles (Wavy Bars, Squiggly, Slim, Precision Ring, Segmented, Laser Filament) under Settings -> UI & Themes.
+- Added 10 clean studio showcase graphics across website & GitHub including dedicated Live IPTV Hub & Music/Dolby Atmos 7.1.2 posters.

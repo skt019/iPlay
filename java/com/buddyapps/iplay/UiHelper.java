@@ -1,6 +1,7 @@
 package com.buddyapps.iplay;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -11,8 +12,10 @@ import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.RadialGradient;
+import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
@@ -20,11 +23,13 @@ import android.os.Build;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.TextPaint;
+import android.text.TextUtils;
 import android.text.style.CharacterStyle;
 import android.text.style.UpdateAppearance;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -32,6 +37,7 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 /**
@@ -103,6 +109,17 @@ public class UiHelper {
             txtSec = Color.parseColor("#8A93A6");
             border = Color.parseColor("#181822");
             return new int[]{bgDark, bgCard, bgModal, bgElev, bgNav, accent, accentDim, purple, txtPri, txtSec, border};
+        } else if (SettingsStore.THEME_ONYX.equals(t)) {
+            bgDark = Color.parseColor("#08080A");
+            bgCard = Color.parseColor("#131418");
+            bgElev = Color.parseColor("#1D1E24");
+            bgNav = Color.parseColor("#0B0C0F");
+            accent = Color.parseColor("#E5B869");
+            accentDim = Color.parseColor("#2B2316");
+            purple = Color.parseColor("#A78BFA");
+            txtPri = Color.parseColor("#FAF7F2");
+            txtSec = Color.parseColor("#9C9890");
+            border = Color.parseColor("#272520");
         } else if (SettingsStore.THEME_OCEAN.equals(t)) {
             bgDark = Color.parseColor("#06131E");
             bgCard = Color.parseColor("#0D2133");
@@ -739,5 +756,277 @@ public class UiHelper {
         });
         iv.setClipToOutline(true);
         return iv;
+    }
+
+    /** Visual wireframe preview of a theme showing mini top bar, cards, and bottom dock. */
+    private static final class ThemeWireframeView extends View {
+        private final int bgCol;
+        private final int cardCol;
+        private final int accentCol;
+        private final int borderCol;
+        private final float dens;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF r = new RectF();
+
+        ThemeWireframeView(Context ctx, int[] pal) {
+            super(ctx);
+            this.bgCol = pal[0];
+            this.cardCol = pal[1];
+            this.accentCol = pal[5];
+            this.borderCol = pal[10];
+            this.dens = ctx.getResources().getDisplayMetrics().density;
+        }
+
+        private float dp(float v) { return v * dens; }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            super.onDraw(c);
+            float w = getWidth(), h = getHeight();
+            if (w <= 0 || h <= 0) return;
+
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(Color.alpha(bgCol) < 200 ? Color.parseColor("#080B12") : bgCol);
+            r.set(0, 0, w, h);
+            c.drawRoundRect(r, dp(10f), dp(10f), p);
+
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(dp(1f));
+            p.setColor(withAlpha(borderCol, 180));
+            c.drawRoundRect(r, dp(10f), dp(10f), p);
+
+            // Top bar skeleton
+            float pad = dp(8f);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(contrastTextOn(bgCol) == Color.WHITE ? Color.argb(220, 240, 244, 250) : Color.argb(220, 30, 41, 59));
+            r.set(pad, pad, pad + w * 0.24f, pad + dp(4.5f));
+            c.drawRoundRect(r, dp(2f), dp(2f), p);
+
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(dp(1f));
+            p.setColor(withAlpha(accentCol, 150));
+            r.set(w - pad - dp(16f), pad - dp(1f), w - pad, pad + dp(6f));
+            c.drawRoundRect(r, dp(3f), dp(3f), p);
+
+            // Two media row skeleton rectangles
+            for (int i = 0; i < 2; i++) {
+                float top = pad + dp(13f) + i * dp(18f);
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(Color.alpha(cardCol) < 80 ? withAlpha(Color.WHITE, 28) : cardCol);
+                r.set(pad, top, w - pad, top + dp(14f));
+                c.drawRoundRect(r, dp(4f), dp(4f), p);
+                p.setStyle(Paint.Style.STROKE);
+                p.setColor(withAlpha(borderCol, 150));
+                c.drawRoundRect(r, dp(4f), dp(4f), p);
+
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(withAlpha(accentCol, 165));
+                r.set(pad + dp(4f), top + dp(4f), pad + dp(12f), top + dp(10f));
+                c.drawRoundRect(r, dp(2f), dp(2f), p);
+
+                p.setColor(withAlpha(contrastTextOn(bgCol) == Color.WHITE ? Color.WHITE : Color.BLACK, 130));
+                r.set(pad + dp(16f), top + dp(5f), pad + dp(16f) + (i == 0 ? w * 0.42f : w * 0.30f), top + dp(8.5f));
+                c.drawRoundRect(r, dp(1.5f), dp(1.5f), p);
+            }
+
+            // Bottom dock pill + nav dots
+            float dockTop = h - pad - dp(11f);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(withAlpha(cardCol, 220));
+            r.set(pad, dockTop, w - pad, h - pad + dp(2f));
+            c.drawRoundRect(r, dp(5f), dp(5f), p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setColor(withAlpha(borderCol, 170));
+            c.drawRoundRect(r, dp(5f), dp(5f), p);
+
+            p.setStyle(Paint.Style.FILL);
+            float step = (w - pad * 2f) / 4f;
+            for (int d = 0; d < 4; d++) {
+                p.setColor(d == 0 ? accentCol : withAlpha(borderCol, 220));
+                c.drawCircle(pad + step * (d + 0.5f), (dockTop + h - pad + dp(2f)) * 0.5f,
+                        d == 0 ? dp(2.4f) : dp(1.8f), p);
+            }
+        }
+    }
+
+    /** Onyx-inspired 2-column Visual UI & Themes dialog with mode quick-filters and wireframe previews. */
+    public static void showThemeWireframeDialog(
+            final Activity activity,
+            final SettingsStore settings,
+            final Runnable onApplied) {
+        final AlertDialog[] dlgRef = new AlertDialog[1];
+        LinearLayout root = new LinearLayout(activity);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackground(borderedRectPx(
+                activity, BG_MODAL, blendColor(BORDER_SUBTLE, ACCENT, 0.32f), 1, 20));
+        int p = dp(activity, 16);
+        root.setPadding(p, p, p, p);
+
+        TextView title = new TextView(activity);
+        title.setText("UI & Themes");
+        title.setTextSize(18);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setTextColor(TEXT_PRIMARY);
+        root.addView(title);
+
+        TextView sub = new TextView(activity);
+        sub.setText("Visual theme previews — tap any card to apply across iPlay");
+        sub.setTextSize(12);
+        sub.setTextColor(TEXT_SECONDARY);
+        LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sLp.topMargin = dp(activity, 2);
+        sLp.bottomMargin = dp(activity, 10);
+        sub.setLayoutParams(sLp);
+        root.addView(sub);
+
+        // Quick Theme Mode strip: All | AMOLED | Dark | Light (matching screenshot #8)
+        final int[] filterMode = {0}; // 0=All, 1=AMOLED, 2=Dark, 3=Light
+        final String[] fNames = {"All (" + SettingsStore.THEMES.length + ")", "AMOLED", "Dark", "Light"};
+        final TextView[] fPills = new TextView[4];
+        LinearLayout fRow = new LinearLayout(activity);
+        fRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams frLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        frLp.bottomMargin = dp(activity, 10);
+        fRow.setLayoutParams(frLp);
+
+        ScrollView scroll = new ScrollView(activity);
+        scroll.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 370)));
+        final LinearLayout grid = new LinearLayout(activity);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(grid);
+
+        final Runnable populateGrid = new Runnable() {
+            @Override public void run() {
+                grid.removeAllViews();
+                String activeTheme = settings.getTheme();
+                java.util.List<String> shown = new java.util.ArrayList<>();
+                for (String t : SettingsStore.THEMES) {
+                    boolean isAmoled = SettingsStore.THEME_DARK_BLACK_AMOLED.equals(t) || SettingsStore.THEME_AMOLED.equals(t);
+                    boolean isLight = SettingsStore.THEME_LIGHT.equals(t) || SettingsStore.THEME_LAVENDER.equals(t);
+                    if (filterMode[0] == 1 && !isAmoled) continue;
+                    if (filterMode[0] == 2 && isLight) continue;
+                    if (filterMode[0] == 3 && !isLight) continue;
+                    shown.add(t);
+                }
+                for (int i = 0; i < shown.size(); i += 2) {
+                    LinearLayout row = new LinearLayout(activity);
+                    row.setOrientation(LinearLayout.HORIZONTAL);
+                    LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    rLp.bottomMargin = dp(activity, 8);
+                    row.setLayoutParams(rLp);
+                    for (int c = 0; c < 2; c++) {
+                        int idx = i + c;
+                        if (idx >= shown.size()) {
+                            View spacer = new View(activity);
+                            LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams(0, 1, 1f);
+                            spLp.leftMargin = dp(activity, 8);
+                            spacer.setLayoutParams(spLp);
+                            row.addView(spacer);
+                            continue;
+                        }
+                        final String themeName = shown.get(idx);
+                        boolean isSel = themeName.equals(activeTheme);
+                        int[] pal = resolvePalette(themeName);
+
+                        LinearLayout card = new LinearLayout(activity);
+                        card.setOrientation(LinearLayout.VERTICAL);
+                        card.setBackground(borderedRectPx(
+                                activity,
+                                isSel ? blendColor(BG_ELEVATED, pal[5], 0.14f) : BG_ELEVATED,
+                                isSel ? Color.WHITE : BORDER_SUBTLE, isSel ? 2 : 1, 14));
+                        int cp = dp(activity, 9);
+                        card.setPadding(cp, cp, cp, cp);
+                        LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
+                                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                        if (c == 1) cLp.leftMargin = dp(activity, 8);
+                        card.setLayoutParams(cLp);
+
+                        ThemeWireframeView preview = new ThemeWireframeView(activity, pal);
+                        preview.setLayoutParams(new LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 76)));
+                        card.addView(preview);
+
+                        LinearLayout lblRow = new LinearLayout(activity);
+                        lblRow.setOrientation(LinearLayout.HORIZONTAL);
+                        lblRow.setGravity(Gravity.CENTER_VERTICAL);
+                        LinearLayout.LayoutParams lrLp = new LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                        lrLp.topMargin = dp(activity, 7);
+                        lblRow.setLayoutParams(lrLp);
+
+                        TextView nameTv = new TextView(activity);
+                        nameTv.setText(themeName);
+                        nameTv.setTextSize(12);
+                        nameTv.setTypeface(null, isSel ? Typeface.BOLD : Typeface.NORMAL);
+                        nameTv.setTextColor(TEXT_PRIMARY);
+                        nameTv.setSingleLine(true);
+                        nameTv.setEllipsize(TextUtils.TruncateAt.END);
+                        nameTv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        lblRow.addView(nameTv);
+
+                        if (isSel) {
+                            TextView chk = new TextView(activity);
+                            chk.setText("✓");
+                            chk.setTextSize(13);
+                            chk.setTypeface(null, Typeface.BOLD);
+                            chk.setTextColor(pal[5]);
+                            lblRow.addView(chk);
+                        }
+                        card.addView(lblRow);
+
+                        card.setOnClickListener(new View.OnClickListener() {
+                            @Override public void onClick(View v) {
+                                settings.setTheme(themeName);
+                                applyTheme(activity);
+                                if (dlgRef[0] != null) dlgRef[0].dismiss();
+                                if (onApplied != null) onApplied.run();
+                            }
+                        });
+                        row.addView(card);
+                    }
+                    grid.addView(row);
+                }
+            }
+        };
+
+        for (int i = 0; i < fNames.length; i++) {
+            final int mIdx = i;
+            TextView pill = makePill(activity, fNames[i], filterMode[0] == i);
+            pill.setTextSize(11);
+            pill.setSingleLine(true);
+            pill.setPadding(dp(activity, 4), dp(activity, 6), dp(activity, 4), dp(activity, 6));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            if (i > 0) lp.leftMargin = dp(activity, 5);
+            pill.setLayoutParams(lp);
+            fPills[i] = pill;
+            pill.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    filterMode[0] = mIdx;
+                    for (int k = 0; k < fPills.length; k++) {
+                        boolean sel = k == mIdx;
+                        fPills[k].setTextColor(sel ? contrastTextOn(ACCENT) : TEXT_SECONDARY);
+                        fPills[k].setBackground(sel
+                                ? roundRectPx(activity, ACCENT, 18)
+                                : borderedRectPx(activity, BG_ELEVATED, BORDER_SUBTLE, 1, 18));
+                    }
+                    populateGrid.run();
+                }
+            });
+            fRow.addView(pill);
+        }
+        root.addView(fRow);
+        populateGrid.run();
+        root.addView(scroll);
+
+        AlertDialog dlg = new AlertDialog.Builder(activity).setView(root).create();
+        dlgRef[0] = dlg;
+        dlg.show();
+        if (dlg.getWindow() != null) {
+            dlg.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        }
     }
 }

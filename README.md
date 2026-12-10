@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://skt019.github.io/iPlay/"><strong>🌐 Official Website</strong></a> •
-  <a href="https://github.com/skt019/iPlay/releases/latest"><strong>⬇ Download v9.9.9 APK</strong></a> •
+  <a href="https://github.com/skt019/iPlay/releases/latest"><strong>⬇ Download v9.10.0 APK</strong></a> •
   <a href="https://github.com/skt019/iPlay/releases"><strong>All Releases</strong></a>
 </p>
 
@@ -29,7 +29,7 @@
 ## Download & Automatic Updates
 
 - **Official Website:** [https://skt019.github.io/iPlay/](https://skt019.github.io/iPlay/)
-- **Direct Latest APK:** [iPlay-v9.9.9.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.9.9.apk)
+- **Direct Latest APK:** [iPlay-v9.10.0.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.10.0.apk)
 - **Releases Archive:** [GitHub Releases](https://github.com/skt019/iPlay/releases)
 - **Obtainium Config:** [`obtainium.json`](obtainium.json) · Source URL: `https://github.com/skt019/iPlay`
 - **License:** [MIT License](LICENSE)
@@ -42,7 +42,7 @@
 
 | Channel | Status |
 | :--- | :--- |
-| **GitHub Releases** | ✅ Live (`v9.9.9` APK + Fastlane metadata) |
+| **GitHub Releases** | ✅ Live (`v9.10.0` APK + Fastlane metadata) |
 | **Official Website** | ✅ Live at [skt019.github.io/iPlay](https://skt019.github.io/iPlay/) |
 | **Obtainium** | ✅ Live via [`obtainium.json`](obtainium.json) |
 | **Orion Store** | ✅ Listed (`id: iplay`); package/v9.9.5 update queued in [Orion-Data#4156](https://github.com/RookieEnough/Orion-Data/issues/4156) |
@@ -53,12 +53,11 @@
 
 ---
 
-## What’s New in v9.9.9
+## What’s New in v9.10.0
 
-- **Swipe Left / Right to Change Songs:** Swipe smoothly across the Music Player screen to skip Next or Previous tracks (toggleable anytime in Player Menu & Settings).
-- **8-Mode Music Visualizer Studio + 6 Color Palettes:** Classic 4 modes expanded to 8 (*Aurora Mirror Bars, Atmos Galaxy Burst, Cyber Laser Crown, Waveform Tunnel*, plus upgraded *7.1 Orbit* & *Vinyl Turntable* with tonearm stylus) + Color Palette & Beat Reactivity slider.
-- **Dolby Atmos 7.1.2 & Mood/Pitch Studio:** Added *Concert Hall* & *Gaming 3D* sound profiles, *3D Height Channels* & *Acoustic Soundstage Width* sliders, overhead *TF/TR* dome arcs, 1-tap *Sweep 8 Ch* room calibration, and live custom Speed (`0.50x–2.00x`) & Pitch (`0.60x–1.50x`) sliders.
-- **1,708 Verified Live IPTV + Pinch-to-Zoom Grids (v9.9.7–v9.9.9):** Removed 198 broken streams and added 250+ verified Indian/Hindi/Bhojpuri feeds inside 3-column IPTV grids and 2-column Video/Music grids with 2-finger pinch-to-zoom.
+- **Onyx-Inspired Visual UI & Themes Cards:** 2-column wireframe theme previews with `AMOLED | Dark | Light` filters, new **Onyx Cinema** theme (`14` total), plus **6 Player Timeline Slider Styles** (*Wavy Bars, Squiggly, Slim, Precision Ring, Segmented, Laser Filament*).
+- **Music Swipe Left/Right, 8-Mode Visualizer & Dolby Atmos 7.1.2 (v9.9.9):** Smooth swipe track change, 8 visualizers + 6 palettes, Concert Hall & Gaming 3D profiles, 3D Height elevation, 1-tap 8-Channel Sweep, and custom Speed/Pitch sliders.
+- **1,708 Verified Live IPTV + Pinch-to-Zoom Grids:** 3-column IPTV / 2-column Video & Music grids with 2-finger pinch zoom (`1×–4×`) across every tab.
 
 ---
 
@@ -80,13 +79,17 @@
 
 ## Feature Showcase
 
-| Library • Liquid Glass & Playlists | Live Indian IPTV & ★ Favourites | Video Player • Quality & Clean PiP | Music Studio • 3D Orbit & Wave |
+| Choose Your Theme | UI &amp; Themes Wireframe Cards | Customizable Interface | Video Formats (4K HDR / MKV) |
 | :---: | :---: | :---: | :---: |
-| <img src="screenshots/01-library-playlists.png" width="210" alt="iPlay Library Playlists" /> | <img src="screenshots/02-iptv-indian-channels.png" width="210" alt="Live Indian IPTV Hub" /> | <img src="screenshots/03-video-player-quality.png" width="260" alt="Fullscreen Video Player" /> | <img src="screenshots/04-music-player-3d.png" width="210" alt="Music Player 3D Soundstage" /> |
+| <img src="screenshots/01-themes-showcase.png" width="210" alt="iPlay Themes Showcase" /> | <img src="screenshots/02-ui-themes-grid.png" width="210" alt="iPlay UI and Themes Grid" /> | <img src="screenshots/03-customizable-interface.png" width="210" alt="iPlay Customizable Interface" /> | <img src="screenshots/04-video-formats.png" width="210" alt="iPlay Video Formats" /> |
 
-| Dolby Atmos 7.1 Surround Stage | 🔒 Private 4-Digit PIN Vault | Settings • IPTV & Auto-Update | |
+| Effortless Gestures | Subtitles &amp; Live Sync | Private 4-Digit PIN Vault | Free &amp; Open Source |
 | :---: | :---: | :---: | :---: |
-| <img src="screenshots/06-dolby-7-1-surround.png" width="210" alt="Dolby Atmos 7.1 Surround" /> | <img src="screenshots/07-private-vault-pin.png" width="210" alt="Private PIN Vault" /> | <img src="screenshots/08-settings-iptv-update.png" width="210" alt="Settings & GitHub Auto-Update" /> | |
+| <img src="screenshots/05-gesture-controls.png" width="210" alt="iPlay Gesture Controls" /> | <img src="screenshots/06-subtitles-sync.png" width="210" alt="iPlay Subtitles Sync" /> | <img src="screenshots/07-private-vault.png" width="210" alt="iPlay Private PIN Vault" /> | <img src="screenshots/08-adfree-open-source.png" width="210" alt="iPlay Ad-Free Open Source" /> |
+
+| 1,708+ Live Indian IPTV Hub | 8-Mode Music Visualizer &amp; Atmos 7.1.2 | | |
+| :---: | :---: | :---: | :---: |
+| <img src="screenshots/09-iptv-live-hub.png" width="210" alt="iPlay Live IPTV Hub" /> | <img src="screenshots/10-music-dolby-studio.png" width="210" alt="iPlay Music Visualizer & Dolby Atmos" /> | | |
 
 ---
 
