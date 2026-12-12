@@ -1,4 +1,5 @@
-iPlay Pro v10.02.0
+iPlay Pro v10.01.0
 
-• Redesigned the music player with a prominent centered album-art stage, adaptive dark glass controls, and a larger scrubbable animated waveform.
-• Existing playback controls, queue, effects, and visualizer styles remain available.
+• Refreshed the music player with a dark glassmorphism deck and a larger live, scrubbable waveform; existing playback and visualizer controls remain available.
+• Improved IPTV browsing with a clearer 2-column default, larger touch targets, and temporary retries for unavailable channel logos.
+• Removed AI live captions; embedded and external subtitle support remains available.

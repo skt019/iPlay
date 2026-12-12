@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://skt019.github.io/iPlay/"><strong>🌐 Official Website</strong></a> •
-  <a href="https://github.com/skt019/iPlay/releases/latest"><strong>⬇ Download v10.02.0 APK</strong></a> •
+  <a href="https://github.com/skt019/iPlay/releases/latest"><strong>⬇ Download v10.01.0 APK</strong></a> •
   <a href="https://github.com/skt019/iPlay/releases"><strong>All Releases</strong></a>
 </p>
 
@@ -33,7 +33,7 @@
 ## Download &amp; Open-Source App Stores
 
 <p align="center">
-  <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.02.0.apk"><img src="assets/badges/badge_apk.svg" alt="Download Direct APK v10.02.0" height="54" /></a>
+  <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.01.0.apk"><img src="assets/badges/badge_apk.svg" alt="Download Direct APK v10.01.0" height="54" /></a>
   <a href="https://github.com/skt019/iPlay/releases/latest"><img src="assets/badges/badge_github.svg" alt="Get it on GitHub Releases" height="54" /></a>
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.buddyapps.iplay%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fskt019%2FiPlay%22%2C%22author%22%3A%22skt019%22%2C%22name%22%3A%22iPlay%22%7D"><img src="assets/badges/badge_obtainium.png" alt="Get it on Obtainium" height="54" /></a>
   <a href="https://orionstore.pages.dev/"><img src="assets/badges/badge_orion.svg" alt="Get it on Orion Store" height="54" /></a>
@@ -42,7 +42,7 @@
 </p>
 
 - **Official Website:** [https://skt019.github.io/iPlay/](https://skt019.github.io/iPlay/)
-- **Direct Latest APK:** [iPlay-v10.02.0.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.02.0.apk)
+- **Direct Latest APK:** [iPlay-v10.01.0.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.01.0.apk)
 - **Releases Archive:** [GitHub Releases](https://github.com/skt019/iPlay/releases)
 - **Obtainium Config:** [`obtainium.json`](obtainium.json) · Source URL: `https://github.com/skt019/iPlay`
 - **License:** [MIT License](LICENSE)
@@ -51,8 +51,8 @@
 
 | Store / Platform | Status | Download / Listing Link |
 | :--- | :--- | :--- |
-| **Direct Signed APK** | ✅ Live (`v10.02.0`) | [iPlay-v10.02.0.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.02.0.apk) |
-| **GitHub Releases** | ✅ Live (`v10.02.0`) | [GitHub Releases](https://github.com/skt019/iPlay/releases/latest) |
+| **Direct Signed APK** | ✅ Live (`v10.01.0`) | [iPlay-v10.01.0.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.01.0.apk) |
+| **GitHub Releases** | ✅ Live (`v10.01.0`) | [GitHub Releases](https://github.com/skt019/iPlay/releases/latest) |
 | **Official Website** | ✅ Live | [skt019.github.io/iPlay](https://skt019.github.io/iPlay/) |
 | **Obtainium** | ✅ Auto-Update Live | [`obtainium.json`](obtainium.json) |
 | **Orion Store** | ✅ Catalog Listed (`id: iplay`) | [orionstore.pages.dev](https://orionstore.pages.dev/) |
@@ -63,10 +63,11 @@
 
 ---
 
-## What’s New in v10.02.0
+## What’s New in v10.01.0
 
-- **Music Player Redesign:** A centered, rounded album-art stage, adaptive dark glass playback deck, and larger scrubbable animated waveform make playback controls easier to see and use.
-- **Visualizer Access:** The artwork card opens the existing music visualizer styles; track navigation, queue, lyrics, favorites, effects, and repeat controls remain available.
+- **Music Player:** Dark glassmorphism deck and live, scrubbable waveform; existing playback and visualizer controls remain available.
+- **IPTV Browsing:** Clearer 2-column default, larger touch targets, and temporary retries for unavailable channel logos.
+- **Subtitles:** Removed AI live captions; embedded and external subtitle support remains available.
 
 - **Cleaner Sound Lab Settings (`v9.15.1`):** Removed the extra "Browse & Compare All 7 Engines" row in `SOUND LAB` so it opens straight into all **7 spatial engines**.
 - **Effective & Distinct Sound Lab DSP (`v9.15.0`):** Every one of the 7 engines (*Dolby Atmos Studio, DTS:X, Eclipsa Audio, Auro-3D, DTS Virtual, Sony 360 Reality Audio, Apple Spatial Audio*) runs its own unmistakable **10-band acoustic signature curve** (`-6dB` to `+12dB`, synced identically with the drawn studio curve graph) plus live **LibVLC `headphone` binaural & `stereo_widen` hall spatializers** across Music & Video.

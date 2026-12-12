@@ -157,7 +157,6 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private TextView musicTitleTv;
     private TextView musicArtistTv;
     private TextView musicQueuePositionTv;
-    private TextView musicStageStatusTv;
     private TextView musicOutputBadgeTv;
     private TextView musicFavBtn;
     private TextView topFavBtn;
@@ -1098,58 +1097,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicStageFrame.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        GradientDrawable artGlow = new GradientDrawable();
-        artGlow.setShape(GradientDrawable.OVAL);
-        artGlow.setGradientType(GradientDrawable.RADIAL_GRADIENT);
-        artGlow.setGradientRadius(UiHelper.dp(this, 178));
-        artGlow.setGradientCenter(0.5f, 0.5f);
-        artGlow.setColors(new int[]{
-                Color.argb(108, 88, 88, 255),
-                Color.argb(46, 34, 211, 238),
-                Color.TRANSPARENT
-        });
-        View musicArtGlow = new View(this);
-        musicArtGlow.setBackground(artGlow);
-        FrameLayout.LayoutParams glowLp = new FrameLayout.LayoutParams(
-                UiHelper.dp(this, 340), UiHelper.dp(this, 340), Gravity.CENTER);
-        musicStageFrame.addView(musicArtGlow, glowLp);
-
-        musicStageStatusTv = new TextView(this);
-        musicStageStatusTv.setText("●  MUSIC STUDIO  /  LIVE WAVEFORM");
-        musicStageStatusTv.setTextColor(Color.parseColor("#D7E5FF"));
-        musicStageStatusTv.setTextSize(10);
-        musicStageStatusTv.setTypeface(null, Typeface.BOLD);
-        musicStageStatusTv.setLetterSpacing(0.09f);
-        musicStageStatusTv.setGravity(Gravity.CENTER);
-        musicStageStatusTv.setPadding(UiHelper.dp(this, 15), UiHelper.dp(this, 9),
-                UiHelper.dp(this, 15), UiHelper.dp(this, 9));
-        musicStageStatusTv.setBackground(UiHelper.borderedRectPx(
-                this, Color.argb(170, 15, 20, 34), Color.argb(96, 148, 163, 184), 1, 18));
-        musicStageStatusTv.setContentDescription("Music studio live visualizer status");
-        FrameLayout.LayoutParams stageStatusLp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        stageStatusLp.topMargin = UiHelper.dp(this, 4);
-        musicStageFrame.addView(musicStageStatusTv, stageStatusLp);
-
         musicCenterArtCard = new FrameLayout(this);
-        FrameLayout.LayoutParams artCardLp = new FrameLayout.LayoutParams(
-                UiHelper.dp(this, 250), UiHelper.dp(this, 250), Gravity.CENTER);
-        musicCenterArtCard.setLayoutParams(artCardLp);
-        GradientDrawable artCardBg = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{Color.parseColor("#27243B"), Color.parseColor("#090B12")});
-        artCardBg.setCornerRadius(UiHelper.dp(this, 28));
-        artCardBg.setStroke(UiHelper.dp(this, 1), Color.argb(160, 226, 232, 255));
-        musicCenterArtCard.setBackground(artCardBg);
-        musicCenterArtCard.setElevation(UiHelper.dp(this, 22));
-        musicCenterArtCard.setClipToOutline(true);
-        musicCenterArtCard.setOutlineProvider(new ViewOutlineProvider() {
-            @Override public void getOutline(View view, Outline outline) {
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(),
-                        UiHelper.dp(PlayerActivity.this, 28));
-            }
-        });
+        musicCenterArtCard.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        musicCenterArtCard.setBackgroundColor(Color.parseColor("#140D0A"));
 
         musicCenterFallbackIv = new ImageView(this);
         musicCenterFallbackIv.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -1195,7 +1146,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         // Tall bottom fade scrim melting Hero Artwork seamlessly into Info Deck
         musicBottomScrim = new View(this);
         FrameLayout.LayoutParams scrimLp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 72), Gravity.BOTTOM);
+                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 148), Gravity.BOTTOM);
         musicBottomScrim.setLayoutParams(scrimLp);
         musicBottomScrim.setBackground(new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
@@ -1230,7 +1181,12 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         // Seamless Adaptive Bottom Deck (Title/Artist + Action Circles + Hero Seekbar + Quality + Capsule Controls + Utility Trio)
         musicInfoDeck = new LinearLayout(this);
         musicInfoDeck.setOrientation(LinearLayout.VERTICAL);
-        applyMusicGlassDeckBackground(musicAdaptiveDarkColor);
+        GradientDrawable glassDeck = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.argb(232, 21, 25, 40), Color.argb(248, 5, 7, 12)});
+        glassDeck.setCornerRadius(UiHelper.dp(this, 24));
+        glassDeck.setStroke(UiHelper.dp(this, 1), Color.argb(72, 148, 163, 184));
+        musicInfoDeck.setBackground(glassDeck);
         musicInfoDeck.setElevation(UiHelper.dp(this, 12));
         musicInfoDeck.setPadding(UiHelper.dp(this, 18), UiHelper.dp(this, 14),
                 UiHelper.dp(this, 18), UiHelper.dp(this, 20));
@@ -1254,7 +1210,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
         musicTitleTv = new TextView(this);
         musicTitleTv.setTextColor(Color.WHITE);
-        musicTitleTv.setTextSize(25);
+        musicTitleTv.setTextSize(22);
         musicTitleTv.setTypeface(null, Typeface.BOLD);
         musicTitleTv.setGravity(Gravity.START);
         musicTitleTv.setMaxLines(2);
@@ -1268,9 +1224,9 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicQueuePositionTv.setTextSize(9.5f);
         musicQueuePositionTv.setTypeface(null, Typeface.BOLD);
         musicQueuePositionTv.setLetterSpacing(0.08f);
-        musicQueuePositionTv.setMinHeight(UiHelper.dp(this, 32));
-        musicQueuePositionTv.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 3),
-                UiHelper.dp(this, 10), UiHelper.dp(this, 3));
+        musicQueuePositionTv.setMinHeight(UiHelper.dp(this, 36));
+        musicQueuePositionTv.setPadding(UiHelper.dp(this, 8), UiHelper.dp(this, 4),
+                UiHelper.dp(this, 8), UiHelper.dp(this, 4));
         musicQueuePositionTv.setBackground(UiHelper.borderedRectPx(
                 this, UiHelper.withAlpha(UiHelper.ACCENT, 28), UiHelper.withAlpha(UiHelper.ACCENT, 70), 1, 10));
         LinearLayout.LayoutParams qPosLp = new LinearLayout.LayoutParams(
@@ -1366,8 +1322,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicWaveSeekBar.setContentDescription("Music playback position");
         musicWaveSeekBar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         LinearLayout.LayoutParams mwLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 58));
-        mwLp.topMargin = UiHelper.dp(this, 12);
+                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 38));
+        mwLp.topMargin = UiHelper.dp(this, 14);
         musicWaveSeekBar.setLayoutParams(mwLp);
         musicInfoDeck.addView(musicWaveSeekBar);
 
@@ -3289,7 +3245,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicAdaptiveDarkColor = darkTone;
         if (musicCardView != null) musicCardView.setBackgroundColor(darkTone);
         if (musicStageFrame != null) musicStageFrame.setBackgroundColor(darkTone);
-        if (musicInfoDeck != null) applyMusicGlassDeckBackground(darkTone);
+        if (musicInfoDeck != null) musicInfoDeck.setBackgroundColor(darkTone);
         if (musicBottomScrim != null) {
             musicBottomScrim.setBackground(new GradientDrawable(
                     GradientDrawable.Orientation.TOP_BOTTOM,
@@ -3300,19 +3256,6 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                             darkTone
                     }));
         }
-    }
-
-    private void applyMusicGlassDeckBackground(int albumTone) {
-        int tint = UiHelper.blendColor(Color.parseColor("#121827"), albumTone, 0.18f);
-        GradientDrawable glassDeck = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{
-                        UiHelper.withAlpha(tint, 238),
-                        Color.argb(250, 5, 7, 12)
-                });
-        glassDeck.setCornerRadius(UiHelper.dp(this, 24));
-        glassDeck.setStroke(UiHelper.dp(this, 1), Color.argb(100, 148, 163, 184));
-        musicInfoDeck.setBackground(glassDeck);
     }
 
     private void probeMusicCodecBadgeAsync(final String uriStr) {
@@ -5922,10 +5865,6 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             ssb.setSpan(new ImageSpan(pGlyph, ImageSpan.ALIGN_CENTER), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             musicPlayPauseBtn.setText(ssb);
             musicPlayPauseBtn.setContentDescription(playing ? "Pause music" : "Play music");
-        }
-        if (musicStageStatusTv != null) {
-            musicStageStatusTv.setText((playing ? "●  PLAYING" : "○  PAUSED")
-                    + "  /  LIVE WAVEFORM");
         }
 
         boolean keepScreen = isForeground && playing && (!isCurrentAudio() || settings.isKeepScreenAwakeInMusic());
