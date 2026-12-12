@@ -1,3 +1,4 @@
-• .rmvb & Legacy Format Browser Visibility: Added optional All-Files Access (MANAGE_EXTERNAL_STORAGE) direct storage scan, persisted SAF Folder / Open File pickers, format badges (RMVB/RM/VOB), and clean video icon placeholders when system thumbnails are unavailable.
-• Reliable .rmvb Playback: Routed .rmvb/.rm directly to LibVLC Software Decoding (with clock-synchro/caching tuning), added automatic HW+ to SW fallback for local videos, resolved content:// display names, and synced dynamic VBR duration updates.
-• DTS:X Pro Virtual Speaker Stage & Hero Poster Music UI: Interactive 3-ring live virtual speaker field and restored full-bleed Hero Poster Music Player UI.
+• Hierarchical Folder Browser: Folders tab now opens top-level folders first so you can step into nested subfolders with Up/Back breadcrumb navigation.
+• Mixed Video & Audio in Folders: Browse and play both video and audio files together inside any folder (with All / Videos / Audio filter pills), plus a 1-tap toggle between Hierarchy and Flat List views.
+• .rmvb & Legacy Format Support: Optional All-Files Access + SAF Folder/File pickers and direct LibVLC software decoding for .rmvb/.rm files.
+• DTS:X Pro Virtual Speaker Stage & Hero Poster Music UI: Interactive 3-ring live virtual speaker field and full-bleed Hero Poster Music Player UI.

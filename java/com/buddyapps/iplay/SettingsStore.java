@@ -374,6 +374,23 @@ public class SettingsStore {
         posPrefs.edit().clear().apply();
     }
 
+    public boolean isFolderHierarchyEnabled() {
+        return prefs.getBoolean("folder_hierarchy_mode", true);
+    }
+
+    public void setFolderHierarchyEnabled(boolean on) {
+        prefs.edit().putBoolean("folder_hierarchy_mode", on).apply();
+    }
+
+    public int getFolderMediaFilter() {
+        int f = prefs.getInt("folder_media_filter", 0);
+        return (f >= 0 && f <= 2) ? f : 0; // 0=All, 1=Videos, 2=Audio
+    }
+
+    public void setFolderMediaFilter(int filter) {
+        prefs.edit().putInt("folder_media_filter", Math.max(0, Math.min(2, filter))).apply();
+    }
+
     public java.util.List<String> getSafFolderUris() {
         return readStringList("saf_folder_uris");
     }

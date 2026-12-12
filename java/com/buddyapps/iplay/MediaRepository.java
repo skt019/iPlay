@@ -55,6 +55,7 @@ public class MediaRepository {
         public final List<VideoItem> recentMusic = new ArrayList<>();
         public final List<VideoItem> musicDownloads = new ArrayList<>();
         public final List<FolderItem> musicFolders = new ArrayList<>();
+        public final List<FolderItem> allMediaFolders = new ArrayList<>();
 
         public final Map<String, VideoItem> byUri = new HashMap<>();
     }
@@ -518,7 +519,7 @@ public class MediaRepository {
                 Uri treeUri = Uri.parse(treeStr);
                 String rootDocId = DocumentsContract.getTreeDocumentId(treeUri);
                 String folderName = deriveSafFolderName(rootDocId);
-                walkSafTree(cr, treeUri, rootDocId, folderName, treeStr, data, seenUris, 0);
+                walkSafTree(cr, treeUri, rootDocId, folderName, "SAF:/" + folderName, data, seenUris, 0);
             } catch (Throwable ignored) {}
         }
         for (String docStr : st.getPickedMediaUris()) {
@@ -587,7 +588,7 @@ public class MediaRepository {
                 String mime = iMime >= 0 ? c.getString(iMime) : null;
                 if (docId == null || name == null || name.startsWith(".")) continue;
                 if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
-                    walkSafTree(cr, treeUri, docId, name, folderBucket + "/" + docId, data, seenUris, depth + 1);
+                    walkSafTree(cr, treeUri, docId, name, folderBucket + "/" + name, data, seenUris, depth + 1);
                     continue;
                 }
                 boolean isVid = isKnownVideoExtension(name);
@@ -693,6 +694,162 @@ public class MediaRepository {
         }
         data.musicFolders.addAll(musicFolders.values());
         sortFoldersByRecent(data.musicFolders);
+
+        Map<String, FolderItem> combinedFolders = new LinkedHashMap<>();
+        for (VideoItem item : data.allVideos) {
+            String key = (item.folderPath != null && !item.folderPath.isEmpty()) ? item.folderPath : item.bucketId;
+            FolderItem f = combinedFolders.get(key);
+            if (f == null) {
+                f = new FolderItem(key, item.folderName, item.folderPath);
+                combinedFolders.put(key, f);
+            }
+            f.addVideo(item);
+        }
+        for (VideoItem item : data.allMusic) {
+            String key = (item.folderPath != null && !item.folderPath.isEmpty()) ? item.folderPath : item.bucketId;
+            FolderItem f = combinedFolders.get(key);
+            if (f == null) {
+                f = new FolderItem(key, item.folderName, item.folderPath);
+                combinedFolders.put(key, f);
+            }
+            f.addVideo(item);
+        }
+        data.allMediaFolders.addAll(combinedFolders.values());
+        sortFoldersByRecent(data.allMediaFolders);
+    }
+
+    /**
+     * Builds a nested directory tree (starting at top-level user folders like Download, Movies, Music,
+     * SD card volumes, or added SAF folders) containing both video and audio items.
+     */
+    public static FolderItem buildFolderTree(LibraryData data, int mediaFilter) {
+        FolderItem root = new FolderItem("tree:/", "Internal Storage", "");
+        root.isTreeNode = true;
+        if (data == null) return root;
+
+        List<VideoItem> items = new ArrayList<>();
+        if (mediaFilter != 2) items.addAll(data.allVideos);
+        if (mediaFilter != 1) items.addAll(data.allMusic);
+
+        for (VideoItem item : items) {
+            List<String> segs = extractFolderSegments(item);
+            FolderItem cur = root;
+            StringBuilder accPath = new StringBuilder();
+            for (String seg : segs) {
+                if (seg == null || seg.isEmpty()) continue;
+                if (accPath.length() > 0) accPath.append('/');
+                accPath.append(seg);
+                String childKey = "tree:/" + accPath.toString();
+                FolderItem child = null;
+                for (FolderItem existing : cur.subfolders) {
+                    if (childKey.equals(existing.key)) {
+                        child = existing;
+                        break;
+                    }
+                }
+                if (child == null) {
+                    String displayPath = seg.startsWith("SD Card (") || seg.startsWith("SAF:")
+                            ? accPath.toString()
+                            : "/storage/emulated/0/" + accPath.toString();
+                    child = new FolderItem(childKey, seg, displayPath);
+                    child.isTreeNode = true;
+                    child.parent = cur;
+                    cur.subfolders.add(child);
+                }
+                cur = child;
+            }
+            cur.videos.add(item);
+        }
+        propagateTreeStats(root);
+        return root;
+    }
+
+    public static FolderItem findFolderNodeByKey(FolderItem root, String key) {
+        if (root == null || key == null) return null;
+        if (key.equals(root.key)) return root;
+        for (FolderItem sub : root.subfolders) {
+            FolderItem found = findFolderNodeByKey(sub, key);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private static void propagateTreeStats(FolderItem node) {
+        int vidCount = 0;
+        int audCount = 0;
+        long bytes = 0L;
+        long latest = 0L;
+        for (VideoItem v : node.videos) {
+            if (v.isAudio) audCount++;
+            else vidCount++;
+            bytes += Math.max(0L, v.sizeBytes);
+            long t = Math.max(v.dateAddedSec, v.dateModifiedSec);
+            if (t > latest) latest = t;
+        }
+        for (FolderItem sub : node.subfolders) {
+            propagateTreeStats(sub);
+            vidCount += sub.totalVideoCount;
+            audCount += sub.totalAudioCount;
+            bytes += sub.totalSizeBytes;
+            if (sub.latestDateSec > latest) latest = sub.latestDateSec;
+        }
+        node.totalVideoCount = vidCount;
+        node.totalAudioCount = audCount;
+        node.totalSizeBytes = bytes;
+        node.latestDateSec = latest;
+    }
+
+    private static List<String> extractFolderSegments(VideoItem item) {
+        List<String> out = new ArrayList<>();
+        if (item == null) return out;
+        String fp = item.folderPath != null ? item.folderPath.trim() : "";
+        if (fp.startsWith("SAF:/")) {
+            String rest = fp.substring(5);
+            String[] parts = rest.split("/");
+            for (int i = 0; i < parts.length; i++) {
+                String p = parts[i].trim();
+                if (!p.isEmpty()) out.add(i == 0 ? ("📂 " + p) : p);
+            }
+            return out;
+        }
+        if ("Picked Files".equals(fp)) {
+            out.add("Picked Files");
+            return out;
+        }
+        String norm = fp.replace('\\', '/');
+        while (norm.endsWith("/") && norm.length() > 1) {
+            norm = norm.substring(0, norm.length() - 1);
+        }
+        if (norm.equals("/storage/emulated/0") || norm.equals("/sdcard") || norm.equals("Internal Storage") || norm.isEmpty()) {
+            return out;
+        }
+        if (norm.startsWith("/storage/emulated/0/")) {
+            norm = norm.substring("/storage/emulated/0/".length());
+        } else if (norm.startsWith("/sdcard/")) {
+            norm = norm.substring("/sdcard/".length());
+        } else if (norm.startsWith("/storage/")) {
+            String rem = norm.substring("/storage/".length());
+            int slash = rem.indexOf('/');
+            if (slash > 0) {
+                String vol = rem.substring(0, slash);
+                out.add("SD Card (" + vol + ")");
+                norm = rem.substring(slash + 1);
+            } else if (!rem.isEmpty()) {
+                out.add("SD Card (" + rem + ")");
+                return out;
+            }
+        } else if (norm.startsWith("/")) {
+            norm = norm.substring(1);
+        }
+        for (String p : norm.split("/")) {
+            String clean = p.trim();
+            if (!clean.isEmpty()) out.add(clean);
+        }
+        if (out.isEmpty() && item.folderName != null && !item.folderName.trim().isEmpty()
+                && !"Internal Storage".equals(item.folderName)) {
+            out.add(item.folderName.trim());
+        }
+        return out;
     }
 
     private static void sortByRecent(List<VideoItem> list) {

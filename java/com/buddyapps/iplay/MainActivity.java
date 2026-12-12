@@ -131,6 +131,9 @@ public class MainActivity extends Activity {
     private int favFilter = FAV_FILTER_VIDEO;
 
     private FolderItem openedFolder = null;
+    private FolderItem rootFolderNode = null;
+    private FolderItem currentTreeFolder = null;
+    private int folderMediaFilter = 0;
     private FolderItem openedMusicFolder = null;
     private PlaylistStore.Playlist openedPlaylist = null;
     private boolean privateUnlocked = false;
@@ -217,6 +220,7 @@ public class MainActivity extends Activity {
         privateVault = new PrivateVaultStore(this);
         iptvStore = new IptvStore(this);
         settings = new SettingsStore(this);
+        folderMediaFilter = settings.getFolderMediaFilter();
         activeTab = settings.getDefaultStartupTab();
         appliedTheme = settings.getTheme();
         UiHelper.applyTheme(this);
@@ -1454,6 +1458,7 @@ public class MainActivity extends Activity {
         }
         activeTab = tab;
         openedFolder = null;
+        currentTreeFolder = rootFolderNode;
         openedMusicFolder = null;
         openedPlaylist = null;
         privateUnlocked = false;
@@ -1529,12 +1534,13 @@ public class MainActivity extends Activity {
             public void run() {
                 hasLoadedLibrary = true;
                 library = loaded;
+                rebuildFolderTree();
                 subtitleTv.setText(library.allVideos.size() + " videos • "
                         + library.allMusic.size() + " music • "
                         + library.folders.size() + " folders");
                 if (openedFolder != null) {
                     FolderItem matched = null;
-                    for (FolderItem f : library.folders) {
+                    for (FolderItem f : getFlatFolderListForFilter()) {
                         if (f.key.equals(openedFolder.key)) { matched = f; break; }
                     }
                     openedFolder = matched;
@@ -1596,7 +1602,32 @@ public class MainActivity extends Activity {
             addPlayAllStrip(title, getFilteredRecentVideos());
 
         } else if (activeTab == TAB_FOLDERS) {
-            if (openedFolder != null) {
+            final boolean hierarchy = settings.isFolderHierarchyEnabled();
+            if (hierarchy && currentTreeFolder != null && currentTreeFolder != rootFolderNode) {
+                List<VideoItem> directOrSub = getFilteredTreeDirectMedia(currentTreeFolder);
+                List<VideoItem> playList = !directOrSub.isEmpty() ? directOrSub
+                        : filterItemsBySearch(currentTreeFolder.collectAllMediaRecursive());
+                String upLabel = (currentTreeFolder.parent != null && currentTreeFolder.parent != rootFolderNode)
+                        ? "← " + currentTreeFolder.parent.name
+                        : "← Up";
+                FolderItem displayNode = new FolderItem(
+                        currentTreeFolder.key,
+                        buildTreeBreadcrumb(currentTreeFolder),
+                        currentTreeFolder.path);
+                displayNode.totalVideoCount = currentTreeFolder.totalVideoCount;
+                displayNode.totalAudioCount = currentTreeFolder.totalAudioCount;
+                for (VideoItem vi : playList) displayNode.videos.add(vi);
+                addFolderBreadcrumb(upLabel, displayNode, playList, new Runnable() {
+                    @Override public void run() {
+                        currentTreeFolder = (currentTreeFolder.parent != null)
+                                ? currentTreeFolder.parent : rootFolderNode;
+                        if (listView != null) listView.setSelection(0);
+                        rebuildSubHeader();
+                        rebuildVisibleRows();
+                    }
+                });
+                addFolderModeAndFilterStrip(hierarchy);
+            } else if (!hierarchy && openedFolder != null) {
                 addFolderBreadcrumb("← Folders", openedFolder, getFilteredFolderVideos(), new Runnable() {
                     @Override public void run() {
                         openedFolder = null;
@@ -1604,11 +1635,21 @@ public class MainActivity extends Activity {
                         rebuildVisibleRows();
                     }
                 });
+                addFolderModeAndFilterStrip(false);
             } else {
                 boolean allFiles = MediaRepository.hasAllFilesAccess(this);
+                int topCount = hierarchy
+                        ? (rootFolderNode != null ? rootFolderNode.subfolders.size() : 0)
+                        : getFlatFolderListForFilter().size();
+                String heroTitle = hierarchy
+                        ? ("Folders • " + topCount + " Top Folders")
+                        : ("All Folders • " + topCount);
+                String heroSub = library.allVideos.size() + " videos • "
+                        + library.allMusic.size() + " audio • "
+                        + (hierarchy ? "Tap to browse subfolders" : "Flat folder view");
                 addProHeroCard("📁",
-                        "Video Folders • " + library.folders.size(),
-                        library.allVideos.size() + " videos organized by device folders",
+                        heroTitle,
+                        heroSub,
                         UiHelper.withAlpha(UiHelper.ACCENT, UiHelper.isLightTheme(this) ? 35 : 46),
                         UiHelper.withAlpha(UiHelper.PURPLE, UiHelper.isLightTheme(this) ? 28 : 34),
                         UiHelper.ACCENT,
@@ -1624,13 +1665,14 @@ public class MainActivity extends Activity {
                                 }
                             }
                         });
+                addFolderModeAndFilterStrip(hierarchy);
                 LinearLayout chips = new LinearLayout(this);
                 chips.setOrientation(LinearLayout.HORIZONTAL);
                 LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                cLp.topMargin = UiHelper.dp(this, 8);
+                cLp.topMargin = UiHelper.dp(this, 6);
                 chips.setLayoutParams(cLp);
-                String[] sLabels = {"Latest", "Name A–Z", "Most Videos"};
+                String[] sLabels = {"Latest", "Name A–Z", "Most Items"};
                 for (int i = 0; i < 3; i++) {
                     final int idx = i;
                     TextView p = UiHelper.makePill(this, sLabels[i], folderSort == idx);
@@ -2347,10 +2389,130 @@ public class MainActivity extends Activity {
         return out;
     }
 
+    private void rebuildFolderTree() {
+        String prevKey = (currentTreeFolder != null) ? currentTreeFolder.key : null;
+        rootFolderNode = MediaRepository.buildFolderTree(library, folderMediaFilter);
+        if (prevKey != null) {
+            FolderItem restored = MediaRepository.findFolderNodeByKey(rootFolderNode, prevKey);
+            currentTreeFolder = (restored != null) ? restored : rootFolderNode;
+        } else {
+            currentTreeFolder = rootFolderNode;
+        }
+    }
+
+    private List<FolderItem> getFlatFolderListForFilter() {
+        if (folderMediaFilter == 1) return library.folders;
+        if (folderMediaFilter == 2) return library.musicFolders;
+        return library.allMediaFolders;
+    }
+
+    private String buildTreeBreadcrumb(FolderItem node) {
+        if (node == null) return "Folders";
+        List<String> parts = new ArrayList<>();
+        FolderItem cur = node;
+        while (cur != null && cur != rootFolderNode) {
+            parts.add(0, cur.name);
+            cur = cur.parent;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < parts.size(); i++) {
+            if (i > 0) sb.append(" › ");
+            sb.append(parts.get(i));
+        }
+        return sb.length() > 0 ? sb.toString() : "Folders";
+    }
+
+    private void addFolderModeAndFilterStrip(final boolean hierarchy) {
+        HorizontalScrollView scroll = new HorizontalScrollView(this);
+        scroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sLp.topMargin = UiHelper.dp(this, 7);
+        scroll.setLayoutParams(sLp);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+
+        String[] mLabels = {"All (Vid+Audio)", "🎬 Videos", "♫ Audio"};
+        for (int i = 0; i < mLabels.length; i++) {
+            final int idx = i;
+            TextView pill = UiHelper.makePill(this, mLabels[i], folderMediaFilter == idx);
+            pill.setTextSize(10.5f);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (i > 0) lp.leftMargin = UiHelper.dp(this, 6);
+            pill.setLayoutParams(lp);
+            pill.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    if (folderMediaFilter == idx) return;
+                    folderMediaFilter = idx;
+                    settings.setFolderMediaFilter(idx);
+                    rebuildFolderTree();
+                    rebuildSubHeader();
+                    rebuildVisibleRows();
+                }
+            });
+            row.addView(pill);
+        }
+
+        TextView modeToggle = UiHelper.makePill(
+                this, hierarchy ? "🌲 Hierarchy" : "▤ Flat List", true);
+        modeToggle.setTextSize(10.5f);
+        LinearLayout.LayoutParams mtLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mtLp.leftMargin = UiHelper.dp(this, 8);
+        modeToggle.setLayoutParams(mtLp);
+        modeToggle.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean next = !settings.isFolderHierarchyEnabled();
+                settings.setFolderHierarchyEnabled(next);
+                openedFolder = null;
+                currentTreeFolder = rootFolderNode;
+                if (listView != null) listView.setSelection(0);
+                rebuildSubHeader();
+                rebuildVisibleRows();
+                Toast.makeText(MainActivity.this,
+                        next ? "Folder Hierarchy View" : "Flat Folder List View",
+                        Toast.LENGTH_SHORT).show();
+            }
+        });
+        row.addView(modeToggle);
+        scroll.addView(row);
+        subHeaderBox.addView(scroll);
+    }
+
+    private List<VideoItem> filterItemsBySearch(List<VideoItem> source) {
+        List<VideoItem> out = new ArrayList<>();
+        for (VideoItem v : source) {
+            if (matchesSearch(v)) out.add(v);
+        }
+        return out;
+    }
+
+    private List<VideoItem> getFilteredTreeDirectMedia(FolderItem node) {
+        if (node == null) return Collections.emptyList();
+        List<VideoItem> out = new ArrayList<>();
+        for (VideoItem v : node.videos) {
+            if (folderMediaFilter == 1 && v.isAudio) continue;
+            if (folderMediaFilter == 2 && !v.isAudio) continue;
+            if (matchesSearch(v)) out.add(v);
+        }
+        Collections.sort(out, new Comparator<VideoItem>() {
+            @Override public int compare(VideoItem a, VideoItem b) {
+                if (a.isAudio != b.isAudio) return a.isAudio ? 1 : -1;
+                return a.title.compareToIgnoreCase(b.title);
+            }
+        });
+        return out;
+    }
+
     private List<VideoItem> getFilteredFolderVideos() {
         if (openedFolder == null) return Collections.emptyList();
         List<VideoItem> out = new ArrayList<>();
         for (VideoItem v : openedFolder.videos) {
+            if (folderMediaFilter == 1 && v.isAudio) continue;
+            if (folderMediaFilter == 2 && !v.isAudio) continue;
             if (matchesSearch(v)) out.add(v);
         }
         return out;
@@ -2732,27 +2894,60 @@ public class MainActivity extends Activity {
                     ? "No downloaded videos found yet" : "No recent videos found");
 
         } else if (activeTab == TAB_FOLDERS) {
-            if (openedFolder != null) {
+            boolean hierarchy = settings.isFolderHierarchyEnabled();
+            int cols = getActiveTabColumns();
+            if (hierarchy) {
+                if (rootFolderNode == null) rebuildFolderTree();
+                FolderItem node = (currentTreeFolder != null) ? currentTreeFolder : rootFolderNode;
+                List<FolderItem> subList = new ArrayList<>();
+                List<VideoItem> mediaList = new ArrayList<>();
+                if (node != null) {
+                    if (!searchQuery.isEmpty() && node == rootFolderNode) {
+                        for (FolderItem f : getFlatFolderListForFilter()) {
+                            if (f.name.toLowerCase().contains(searchQuery)
+                                    || (f.path != null && f.path.toLowerCase().contains(searchQuery))) {
+                                subList.add(f);
+                            }
+                        }
+                        mediaList.addAll(filterItemsBySearch(node.collectAllMediaRecursive()));
+                    } else {
+                        for (FolderItem sub : node.subfolders) {
+                            if (searchQuery.isEmpty()
+                                    || sub.name.toLowerCase().contains(searchQuery)
+                                    || (sub.path != null && sub.path.toLowerCase().contains(searchQuery))) {
+                                subList.add(sub);
+                            }
+                        }
+                        mediaList.addAll(getFilteredTreeDirectMedia(node));
+                    }
+                }
+                sortFolderList(subList);
+                cachedMediaList.addAll(mediaList);
+                appendChunkedRows(subList, GRID_FOLDER, cols);
+                appendChunkedRows(mediaList, GRID_MEDIA, cols);
+                listAdapter.notifyDataSetChanged();
+                if (hasAnyMediaPermission()) {
+                    boolean empty = subList.isEmpty() && mediaList.isEmpty();
+                    emptyTv.setText((node != null && node != rootFolderNode)
+                            ? "This folder is empty" : "No video or audio folders found on phone");
+                    emptyTv.setVisibility(empty ? View.VISIBLE : View.GONE);
+                }
+                return;
+            } else if (openedFolder != null) {
                 rawItems.addAll(getFilteredFolderVideos());
-                emptyTv.setText("No videos in this folder");
+                emptyTv.setText("No media files in this folder");
             } else {
                 List<FolderItem> folders = new ArrayList<>();
-                for (FolderItem f : library.folders) {
+                for (FolderItem f : getFlatFolderListForFilter()) {
                     if (searchQuery.isEmpty() || f.name.toLowerCase().contains(searchQuery)
                             || (f.path != null && f.path.toLowerCase().contains(searchQuery))) {
                         folders.add(f);
                     }
                 }
-                Collections.sort(folders, new Comparator<FolderItem>() {
-                    @Override public int compare(FolderItem a, FolderItem b) {
-                        if (folderSort == FOLDER_SORT_NAME) return a.name.compareToIgnoreCase(b.name);
-                        if (folderSort == FOLDER_SORT_COUNT) return Integer.compare(b.videos.size(), a.videos.size());
-                        return Long.compare(b.latestDateSec, a.latestDateSec);
-                    }
-                });
+                sortFolderList(folders);
                 rawItems.addAll(folders);
                 rowType = GRID_FOLDER;
-                emptyTv.setText("No video folders found on phone");
+                emptyTv.setText("No folders found on phone");
             }
 
         } else if (activeTab == TAB_MUSIC) {
@@ -2830,23 +3025,41 @@ public class MainActivity extends Activity {
         }
 
         int cols = getActiveTabColumns();
+        appendChunkedRows(rawItems, rowType, cols);
+
+        listAdapter.notifyDataSetChanged();
+        if (hasAnyMediaPermission() || activeTab == TAB_IPTV) {
+            emptyTv.setVisibility(rawItems.isEmpty() ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private void sortFolderList(List<FolderItem> folders) {
+        Collections.sort(folders, new Comparator<FolderItem>() {
+            @Override public int compare(FolderItem a, FolderItem b) {
+                if (folderSort == FOLDER_SORT_NAME) return a.name.compareToIgnoreCase(b.name);
+                if (folderSort == FOLDER_SORT_COUNT) {
+                    int ca = a.isTreeNode ? (a.getTotalMediaCount() + a.subfolders.size()) : a.videos.size();
+                    int cb = b.isTreeNode ? (b.getTotalMediaCount() + b.subfolders.size()) : b.videos.size();
+                    return Integer.compare(cb, ca);
+                }
+                return Long.compare(b.latestDateSec, a.latestDateSec);
+            }
+        });
+    }
+
+    private void appendChunkedRows(List<?> items, int rowType, int cols) {
         int flatMediaIdx = 0;
-        for (int i = 0; i < rawItems.size(); i += cols) {
+        for (int i = 0; i < items.size(); i += cols) {
             GridRow row = new GridRow(rowType, cols);
-            int end = Math.min(rawItems.size(), i + cols);
+            int end = Math.min(items.size(), i + cols);
             for (int j = i; j < end; j++) {
-                Object obj = rawItems.get(j);
+                Object obj = items.get(j);
                 row.items.add(obj);
                 if (obj instanceof VideoItem) {
                     row.mediaIndices.add(flatMediaIdx++);
                 }
             }
             displayRows.add(row);
-        }
-
-        listAdapter.notifyDataSetChanged();
-        if (hasAnyMediaPermission() || activeTab == TAB_IPTV) {
-            emptyTv.setVisibility(rawItems.isEmpty() ? View.VISIBLE : View.GONE);
         }
     }
 
@@ -3853,8 +4066,14 @@ public class MainActivity extends Activity {
             h.card.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     if (h.boundFolder == null) return;
-                    if (activeTab == TAB_MUSIC) openedMusicFolder = h.boundFolder;
-                    else openedFolder = h.boundFolder;
+                    if (activeTab == TAB_MUSIC) {
+                        openedMusicFolder = h.boundFolder;
+                    } else if (settings.isFolderHierarchyEnabled() && h.boundFolder.isTreeNode) {
+                        currentTreeFolder = h.boundFolder;
+                    } else {
+                        openedFolder = h.boundFolder;
+                    }
+                    if (listView != null) listView.setSelection(0);
                     rebuildSubHeader();
                     rebuildVisibleRows();
                 }
@@ -3876,26 +4095,49 @@ public class MainActivity extends Activity {
                 grh.slots[c].setVisibility(View.VISIBLE);
                 FolderItem f = (FolderItem) row.items.get(c);
                 h.boundFolder = f;
-                h.icon.setText(isMus ? "🎵" : "📁");
+                boolean audioOnlyFolder = isMus || (f.totalVideoCount == 0 && f.totalAudioCount > 0);
+                h.icon.setText(audioOnlyFolder ? "🎵" : "📁");
                 h.icon.setBackground(UiHelper.makeGradientPill(
                         MainActivity.this,
-                        Color.parseColor(isMus ? "#EC4899" : "#F59E0B"),
-                        Color.parseColor(isMus ? "#8B5CF6" : "#EA580C"),
+                        Color.parseColor(audioOnlyFolder ? "#EC4899" : "#F59E0B"),
+                        Color.parseColor(audioOnlyFolder ? "#8B5CF6" : "#EA580C"),
                         UiHelper.withAlpha(Color.WHITE, 95), 12));
                 h.nameTv.setText(f.name);
+                String summary = formatFolderStats(f, isMus, cols);
                 if (cols == 1) {
                     h.pathTv.setText(f.path);
-                    h.statsTv.setText(f.videos.size() + (isMus ? " songs • " : " videos • ")
-                            + VideoItem.formatSize(f.totalSizeBytes)
-                            + " • " + MediaRepository.formatRelativeTime(f.latestDateSec));
-                } else if (cols == 2) {
-                    h.statsTv.setText(f.videos.size() + (isMus ? " songs • " : " videos • ")
-                            + VideoItem.formatSize(f.totalSizeBytes));
+                    String rel = MediaRepository.formatRelativeTime(f.latestDateSec);
+                    h.statsTv.setText(summary + (rel.isEmpty() ? "" : " • " + rel));
                 } else {
-                    h.statsTv.setText(f.videos.size() + (isMus ? " songs" : " videos"));
+                    h.statsTv.setText(summary);
                 }
             }
             return grh.rowRoot;
+        }
+
+        private String formatFolderStats(FolderItem f, boolean isMus, int cols) {
+            if (isMus) {
+                return f.videos.size() + (cols >= 3 ? " songs" : " songs • " + VideoItem.formatSize(f.totalSizeBytes));
+            }
+            StringBuilder sb = new StringBuilder();
+            if (f.isTreeNode && !f.subfolders.isEmpty()) {
+                sb.append(f.subfolders.size()).append(f.subfolders.size() == 1 ? " folder" : " folders");
+            }
+            if (f.totalVideoCount > 0) {
+                if (sb.length() > 0) sb.append(" • ");
+                sb.append(f.totalVideoCount).append(cols >= 3 ? " vid" : (f.totalVideoCount == 1 ? " video" : " videos"));
+            }
+            if (f.totalAudioCount > 0) {
+                if (sb.length() > 0) sb.append(" • ");
+                sb.append(f.totalAudioCount).append(cols >= 3 ? " aud" : (f.totalAudioCount == 1 ? " song" : " songs"));
+            }
+            if (sb.length() == 0) {
+                sb.append(f.videos.size()).append(" items");
+            }
+            if (cols <= 2 && f.totalSizeBytes > 0) {
+                sb.append(" • ").append(VideoItem.formatSize(f.totalSizeBytes));
+            }
+            return sb.toString();
         }
 
         private class PlaylistHolder {
@@ -5295,7 +5537,13 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (activeTab == TAB_FOLDERS && openedFolder != null) {
+        if (activeTab == TAB_FOLDERS && settings.isFolderHierarchyEnabled()
+                && currentTreeFolder != null && currentTreeFolder != rootFolderNode) {
+            currentTreeFolder = (currentTreeFolder.parent != null) ? currentTreeFolder.parent : rootFolderNode;
+            if (listView != null) listView.setSelection(0);
+            rebuildSubHeader();
+            rebuildVisibleRows();
+        } else if (activeTab == TAB_FOLDERS && openedFolder != null) {
             openedFolder = null;
             rebuildSubHeader();
             rebuildVisibleRows();
