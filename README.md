@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://skt019.github.io/iPlay/"><strong>🌐 Official Website</strong></a> •
-  <a href="https://github.com/skt019/iPlay/releases/latest"><strong>⬇ Download v10.05.1 APK</strong></a> •
+  <a href="https://github.com/skt019/iPlay/releases/latest"><strong>⬇ Download v10.05.4 APK</strong></a> •
   <a href="https://github.com/skt019/iPlay/releases"><strong>All Releases</strong></a>
 </p>
 
@@ -33,7 +33,7 @@
 ## Download &amp; Open-Source App Stores
 
 <p align="center">
-  <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.05.1.apk"><img src="assets/badges/badge_apk.svg" alt="Download Direct APK v10.05.1" height="54" /></a>
+  <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.05.4.apk"><img src="assets/badges/badge_apk.svg" alt="Download Direct APK v10.05.4" height="54" /></a>
   <a href="https://github.com/skt019/iPlay/releases/latest"><img src="assets/badges/badge_github.svg" alt="Get it on GitHub Releases" height="54" /></a>
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.buddyapps.iplay%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fskt019%2FiPlay%22%2C%22author%22%3A%22skt019%22%2C%22name%22%3A%22iPlay%22%7D"><img src="assets/badges/badge_obtainium.png" alt="Get it on Obtainium" height="54" /></a>
   <a href="https://orionstore.pages.dev/"><img src="assets/badges/badge_orion.svg" alt="Get it on Orion Store" height="54" /></a>
@@ -42,7 +42,7 @@
 </p>
 
 - **Official Website:** [https://skt019.github.io/iPlay/](https://skt019.github.io/iPlay/)
-- **Direct Latest APK:** [iPlay-v10.05.1.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.05.1.apk)
+- **Direct Latest APK:** [iPlay-v10.05.4.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.05.4.apk)
 - **Releases Archive:** [GitHub Releases](https://github.com/skt019/iPlay/releases)
 - **Obtainium Config:** [`obtainium.json`](obtainium.json) · Source URL: `https://github.com/skt019/iPlay`
 - **License:** [MIT License](LICENSE)
@@ -51,8 +51,8 @@
 
 | Store / Platform | Status | Download / Listing Link |
 | :--- | :--- | :--- |
-| **Direct Signed APK** | ✅ Live (`v10.05.1`) | [iPlay-v10.05.1.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.05.1.apk) |
-| **GitHub Releases** | ✅ Live (`v10.05.1`) | [GitHub Releases](https://github.com/skt019/iPlay/releases/latest) |
+| **Direct Signed APK** | ✅ Live (`v10.05.4`) | [iPlay-v10.05.4.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.05.4.apk) |
+| **GitHub Releases** | ✅ Live (`v10.05.4`) | [GitHub Releases](https://github.com/skt019/iPlay/releases/latest) |
 | **Official Website** | ✅ Live | [skt019.github.io/iPlay](https://skt019.github.io/iPlay/) |
 | **Obtainium** | ✅ Auto-Update Live | [`obtainium.json`](obtainium.json) |
 | **Orion Store** | ✅ Catalog Listed (`id: iplay`) | [orionstore.pages.dev](https://orionstore.pages.dev/) |
@@ -63,8 +63,11 @@
 
 ---
 
-## What’s New in v10.05.1
+## What’s New in v10.05.4
 
+- **Hierarchical Folder Browser (v10.05.4):** Opens top-level parent folders first so you can enter nested subfolders step by step with Up/Back navigation, browse and play both video and audio files together (`All | Videos | Audio`), or switch to the classic `Flat List` view anytime.
+- **.rmvb & Legacy Format Support:** Optional All-Files Access + SAF Folder/File pickers for `.rmvb`/`.rm` browser visibility, paired with direct LibVLC software decoding and HW+ to SW fallback.
+- **DTS:X Pro Virtual Speaker Stage:** Interactive dark-theme 3-ring live speaker field (`LFE1/LFE2`, orange ear-level, blue height, green overhead & `0h`) reacting to your tuning mode and sliders.
 - **Hero Music UI (v10.05.1):** Full-bleed poster artwork with smooth bottom gradient fade, seamless adaptive dark backdrop, clean title/artist header with Favourite & Lyrics buttons, Hero Capsule seekbar with Audio codec/bitrate pill, translucent frosted Pause/Prev/Next controls, and warm-accented Sound & Studio utility row.
 
 - **IPTV:** Faster startup and recovery, Live Guide/Favourites, 1,708 verified channels, in-player channel search/recent/favourites, Similar Channels, reconnect and retry tools.
