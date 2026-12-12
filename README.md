@@ -1,6 +1,10 @@
 # iPlay Pro
 
 <p align="center">
+  <img src="screenshots/iplay-pro-promo-banner.jpg" alt="iPlay Pro — No Track, No Ads, Open Source" width="100%" />
+</p>
+
+<p align="center">
   <img src="icon.png" alt="iPlay Logo" width="136" />
 </p>
 
