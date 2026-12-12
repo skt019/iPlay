@@ -35,6 +35,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -167,6 +168,10 @@ public class UniversalPlayer {
     private String activeVlcAudioFilterSig = "";
     private boolean suppressNextResumeRestore = false;
     private boolean hotSwapPausePending = false;
+    private final Object vlcSurfaceLock = new Object();
+    private final Object surfaceReleaseLock = new Object();
+    private final ArrayList<Runnable> deferredSurfaceReleases = new ArrayList<>();
+    private int pendingVlcCleanups = 0;
 
     public boolean consumeSuppressResumeRestore() {
         boolean v = suppressNextResumeRestore;
@@ -205,6 +210,7 @@ public class UniversalPlayer {
     private float appliedPitch = 1.0f;
     private int decoderMode = DECODER_AUTO;
     private int pendingResumeMs = 0;
+    private int pendingSeekMs = -1;
     private Uri pendingSubUri = null;
     private long subtitleDelayMs = 0L;
     private long audioDelayMs = 0L;
@@ -277,23 +283,83 @@ public class UniversalPlayer {
     }
 
     public void setSurface(Surface surface) {
+        setSurface(surface, null);
+    }
+
+    public void setSurface(Surface surface, final Runnable afterDetach) {
         this.boundSurface = surface;
-        if (released || audioOnly) return;
+        if (surface == null && afterDetach != null && vlcMp == null && hasPendingVlcCleanup()) {
+            deferSurfaceRelease(afterDetach);
+            return;
+        }
+        if (released || audioOnly) {
+            if (surface == null && afterDetach != null) afterDetach.run();
+            return;
+        }
         if (!usingVlc && sysMp != null) {
             try { sysMp.setSurface(surface); } catch (Throwable ignored) {}
         } else if (usingVlc && vlcMp != null) {
             try {
-                IVLCVout vout = vlcMp.getVLCVout();
-                if (surface == null) {
-                    if (vout.areViewsAttached()) vout.detachViews();
-                } else {
-                    if (vout.areViewsAttached()) vout.detachViews();
-                    vout.setVideoSurface(surface, null);
-                    if (surfaceW > 0 && surfaceH > 0) vout.setWindowSize(surfaceW, surfaceH);
-                    vout.attachViews(vlcLayoutListener);
+                synchronized (vlcSurfaceLock) {
+                    IVLCVout vout = vlcMp.getVLCVout();
+                    if (surface == null) {
+                        if (vout.areViewsAttached()) {
+                            final AtomicBoolean completed = new AtomicBoolean(false);
+                            final IVLCVout.Callback[] callbackRef = new IVLCVout.Callback[1];
+                            if (afterDetach != null) deferSurfaceRelease(afterDetach);
+                            callbackRef[0] = new IVLCVout.Callback() {
+                                @Override public void onSurfacesCreated(IVLCVout output) {}
+                                @Override public void onSurfacesDestroyed(final IVLCVout output) {
+                                    if (!completed.compareAndSet(false, true)) return;
+                                    mainHandler.post(new Runnable() {
+                                        @Override public void run() {
+                                            try { output.removeCallback(callbackRef[0]); } catch (Throwable ignored) {}
+                                            flushSurfaceReleasesIfIdle();
+                                        }
+                                    });
+                                }
+                            };
+                            vout.addCallback(callbackRef[0]);
+                            try {
+                                vout.detachViews();
+                            } catch (Throwable t) {
+                                try { vout.removeCallback(callbackRef[0]); } catch (Throwable ignored) {}
+                                completed.compareAndSet(false, true);
+                            }
+                            return;
+                        }
+                    } else {
+                        if (vout.areViewsAttached()) vout.detachViews();
+                        vout.setVideoSurface(surface, null);
+                        if (surfaceW > 0 && surfaceH > 0) vout.setWindowSize(surfaceW, surfaceH);
+                        vout.attachViews(vlcLayoutListener);
+                    }
                 }
             } catch (Throwable ignored) {}
         }
+        if (surface == null && afterDetach != null) afterDetach.run();
+    }
+
+    private boolean hasPendingVlcCleanup() {
+        synchronized (surfaceReleaseLock) {
+            return pendingVlcCleanups > 0;
+        }
+    }
+
+    private void deferSurfaceRelease(Runnable release) {
+        synchronized (surfaceReleaseLock) {
+            deferredSurfaceReleases.add(release);
+        }
+    }
+
+    private void flushSurfaceReleasesIfIdle() {
+        ArrayList<Runnable> ready;
+        synchronized (surfaceReleaseLock) {
+            if (pendingVlcCleanups > 0 || deferredSurfaceReleases.isEmpty()) return;
+            ready = new ArrayList<>(deferredSurfaceReleases);
+            deferredSurfaceReleases.clear();
+        }
+        for (Runnable release : ready) release.run();
     }
 
     public void setSurfaceContainerSize(int w, int h) {
@@ -301,9 +367,11 @@ public class UniversalPlayer {
         this.surfaceH = Math.max(0, h);
         if (usingVlc && vlcMp != null && surfaceW > 0 && surfaceH > 0) {
             try {
-                IVLCVout vout = vlcMp.getVLCVout();
-                if (vout.areViewsAttached()) {
-                    vout.setWindowSize(surfaceW, surfaceH);
+                synchronized (vlcSurfaceLock) {
+                    IVLCVout vout = vlcMp.getVLCVout();
+                    if (vout.areViewsAttached()) {
+                        vout.setWindowSize(surfaceW, surfaceH);
+                    }
                 }
             } catch (Throwable ignored) {}
         }
@@ -333,6 +401,7 @@ public class UniversalPlayer {
         sysHttpTried = false;
         preferredQualityHeight = 0;
         pendingResumeMs = 0;
+        pendingSeekMs = -1;
         pendingSubUri = null;
         subtitleDelayMs = 0L;
         audioDelayMs = 0L;
@@ -745,6 +814,11 @@ public class UniversalPlayer {
                     }
                     prepared = true;
                     cachedDuration = Math.max(0, mp.getDuration());
+                    if (pendingResumeMs > 0) {
+                        seekTo(pendingResumeMs);
+                        pendingResumeMs = 0;
+                    }
+                    applyPendingSeek();
                     if (!audioOnly) {
                         cachedVideoW = Math.max(0, mp.getVideoWidth());
                         cachedVideoH = Math.max(0, mp.getVideoHeight());
@@ -842,10 +916,12 @@ public class UniversalPlayer {
                 }
             } catch (Throwable ignored) {}
             if (!audioOnly && boundSurface != null) {
-                IVLCVout vout = vlcMp.getVLCVout();
-                vout.setVideoSurface(boundSurface, null);
-                if (surfaceW > 0 && surfaceH > 0) vout.setWindowSize(surfaceW, surfaceH);
-                vout.attachViews(vlcLayoutListener);
+                synchronized (vlcSurfaceLock) {
+                    IVLCVout vout = vlcMp.getVLCVout();
+                    vout.setVideoSurface(boundSurface, null);
+                    if (surfaceW > 0 && surfaceH > 0) vout.setWindowSize(surfaceW, surfaceH);
+                    vout.attachViews(vlcLayoutListener);
+                }
             }
 
             Media media = buildVlcMedia(vlc, uriStr);
@@ -894,6 +970,11 @@ public class UniversalPlayer {
                                     mainHandler.removeCallbacks(vlcStallWatchdog);
                                     prepared = true;
                                     cachedDuration = (int) Math.max(0L, vlcMp.getLength());
+                                    if (pendingResumeMs > 800) {
+                                        try { vlcMp.setTime(pendingResumeMs, false); } catch (Throwable ignored) {}
+                                        pendingResumeMs = 0;
+                                    }
+                                    applyPendingSeek();
                                     if (!audioOnly && cachedVideoW <= 0) {
                                         try {
                                             IMedia.VideoTrack vt = vlcMp.getCurrentVideoTrack();
@@ -902,10 +983,6 @@ public class UniversalPlayer {
                                                 cachedVideoH = vt.height;
                                             }
                                         } catch (Throwable ignored) {}
-                                    }
-                                    if (pendingResumeMs > 800) {
-                                        try { vlcMp.setTime(pendingResumeMs, true); } catch (Throwable ignored) {}
-                                        pendingResumeMs = 0;
                                     }
                                     if (hotSwapPausePending) {
                                         hotSwapPausePending = false;
@@ -1140,16 +1217,28 @@ public class UniversalPlayer {
     }
 
     public void seekTo(int ms) {
-        if (released || !prepared) return;
+        if (released) return;
+        int requested = Math.max(0, ms);
+        if (!prepared) {
+            pendingSeekMs = requested;
+            return;
+        }
         try {
             int dur = getDuration();
-            int clamped = dur > 0 ? Math.max(0, Math.min(dur, ms)) : Math.max(0, ms);
+            int clamped = dur > 0 ? Math.min(dur, requested) : requested;
             if (usingVlc && vlcMp != null) {
-                vlcMp.setTime(clamped, true);
+                vlcMp.setTime(clamped, false);
             } else if (sysMp != null) {
-                sysMp.seekTo(clamped);
+                sysMp.seekTo((long) clamped, MediaPlayer.SEEK_CLOSEST);
             }
         } catch (Throwable ignored) {}
+    }
+
+    private void applyPendingSeek() {
+        if (pendingSeekMs < 0) return;
+        int requested = pendingSeekMs;
+        pendingSeekMs = -1;
+        seekTo(requested);
     }
 
     public void setVolume(float left, float right) {
@@ -1398,7 +1487,7 @@ public class UniversalPlayer {
                 vlcMp.addSlave(IMedia.Slave.Type.Subtitle, subUri, true);
                 this.pendingSubUri = null;
             } catch (Throwable ignored) {}
-        } else if (!usingVlc && isVlcAvailable(appCtx)) {
+        } else if (!usingVlc && !isOggAudioSource(currentUriStr) && isVlcAvailable(appCtx)) {
             this.decoderMode = DECODER_AUTO;
             this.pendingResumeMs = getCurrentPosition();
             startVlc(currentUriStr);
@@ -1411,7 +1500,7 @@ public class UniversalPlayer {
         this.subtitleDelayMs = Math.max(-10000L, Math.min(10000L, ms));
         if (usingVlc && vlcMp != null && prepared) {
             try { vlcMp.setSpuDelay(this.subtitleDelayMs * 1000L); } catch (Throwable ignored) {}
-        } else if (!usingVlc && ms != 0 && isVlcAvailable(appCtx)) {
+        } else if (!usingVlc && ms != 0 && !isOggAudioSource(currentUriStr) && isVlcAvailable(appCtx)) {
             this.pendingResumeMs = getCurrentPosition();
             startVlc(currentUriStr);
         }
@@ -1423,7 +1512,7 @@ public class UniversalPlayer {
         this.audioDelayMs = Math.max(-10000L, Math.min(10000L, ms));
         if (usingVlc && vlcMp != null && prepared) {
             try { vlcMp.setAudioDelay(this.audioDelayMs * 1000L); } catch (Throwable ignored) {}
-        } else if (!usingVlc && ms != 0 && isVlcAvailable(appCtx)) {
+        } else if (!usingVlc && ms != 0 && !isOggAudioSource(currentUriStr) && isVlcAvailable(appCtx)) {
             this.pendingResumeMs = getCurrentPosition();
             startVlc(currentUriStr);
         }
@@ -1554,11 +1643,10 @@ public class UniversalPlayer {
         prepared = false;
 
         if (oldVlc != null) {
+            synchronized (surfaceReleaseLock) {
+                pendingVlcCleanups++;
+            }
             try { oldVlc.setEventListener(null); } catch (Throwable ignored) {}
-            try {
-                IVLCVout vout = oldVlc.getVLCVout();
-                if (vout.areViewsAttached()) vout.detachViews();
-            } catch (Throwable ignored) {}
         }
         if (oldSys != null || oldVlc != null || oldPfd != null || oldAfd != null) {
             CLEANUP_EXEC.execute(new Runnable() {
@@ -1569,8 +1657,21 @@ public class UniversalPlayer {
                         try { oldSys.release(); } catch (Throwable ignored) {}
                     }
                     if (oldVlc != null) {
-                        try { oldVlc.stop(); } catch (Throwable ignored) {}
-                        try { oldVlc.release(); } catch (Throwable ignored) {}
+                        try {
+                            try { oldVlc.stop(); } catch (Throwable ignored) {}
+                            try {
+                                synchronized (vlcSurfaceLock) {
+                                    IVLCVout vout = oldVlc.getVLCVout();
+                                    if (vout.areViewsAttached()) vout.detachViews();
+                                }
+                            } catch (Throwable ignored) {}
+                            try { oldVlc.release(); } catch (Throwable ignored) {}
+                        } finally {
+                            synchronized (surfaceReleaseLock) {
+                                pendingVlcCleanups = Math.max(0, pendingVlcCleanups - 1);
+                            }
+                            flushSurfaceReleasesIfIdle();
+                        }
                     }
                     if (oldPfd != null) {
                         try { oldPfd.close(); } catch (Throwable ignored) {}

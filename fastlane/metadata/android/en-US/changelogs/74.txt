@@ -1,0 +1,7 @@
+iPlay Pro v9.17.2
+
+• Fixed native VLC crashes caused by OGG demuxing and video-surface teardown.
+• Waits for VLC to finish detaching its output before releasing the Android video surface.
+• Queues music seeks until the decoder is ready and applies accurate seeks across both playback engines.
+• Keeps the subtle animated glow and shimmer on the music timeline.
+• Added a dark animated Santosh ❤️ Thakur signature with the center logo cropped out.

@@ -1071,21 +1071,15 @@ public class MainActivity extends Activity {
 
         overlay.addView(centerBox);
 
-        // Rainbow developer signature with a red heart
-        final TextView devTv = new TextView(this);
-        UiHelper.applyRainbowHeartDevName(devTv);
-        devTv.setTextSize(15f);
-        devTv.setTypeface(null, Typeface.BOLD);
-        devTv.setLetterSpacing(0.035f);
-        devTv.setGravity(Gravity.CENTER);
+        final View devGif = UiHelper.makeDeveloperGifView(this, 220, 42);
         FrameLayout.LayoutParams devLp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         devLp.bottomMargin = UiHelper.dp(this, 38);
-        devTv.setLayoutParams(devLp);
-        devTv.setAlpha(0f);
-        devTv.setTranslationY(UiHelper.dp(this, 8));
-        overlay.addView(devTv);
+        devGif.setLayoutParams(devLp);
+        devGif.setAlpha(0f);
+        devGif.setTranslationY(UiHelper.dp(this, 8));
+        overlay.addView(devGif);
 
         final boolean[] dismissed = {false};
         final Runnable dismissAction = new Runnable() {
@@ -1153,8 +1147,8 @@ public class MainActivity extends Activity {
 
                 AnimatorSet devSet = new AnimatorSet();
                 devSet.playTogether(
-                        ObjectAnimator.ofFloat(devTv, View.ALPHA, 0f, 0.72f),
-                        ObjectAnimator.ofFloat(devTv, View.TRANSLATION_Y, UiHelper.dp(MainActivity.this, 8), 0f)
+                        ObjectAnimator.ofFloat(devGif, View.ALPHA, 0f, 1f),
+                        ObjectAnimator.ofFloat(devGif, View.TRANSLATION_Y, UiHelper.dp(MainActivity.this, 8), 0f)
                 );
                 devSet.setStartDelay(380);
                 devSet.setDuration(420);
@@ -1280,12 +1274,21 @@ public class MainActivity extends Activity {
         verRow.addView(verTv);
         aboutBox.addView(verRow);
 
-        TextView devTv = new TextView(this);
-        devTv.setTextSize(10f);
-        devTv.setTypeface(null, Typeface.BOLD);
-        devTv.setTextColor(UiHelper.TEXT_SECONDARY);
-        UiHelper.applyDarkRainbowDevText(devTv, "Developer: Santosh Thakur", "Santosh Thakur");
-        aboutBox.addView(devTv);
+        LinearLayout devRow = new LinearLayout(this);
+        devRow.setOrientation(LinearLayout.HORIZONTAL);
+        devRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView devLabel = new TextView(this);
+        devLabel.setText("Developer:");
+        devLabel.setTextSize(10f);
+        devLabel.setTypeface(null, Typeface.BOLD);
+        devLabel.setTextColor(UiHelper.TEXT_SECONDARY);
+        devRow.addView(devLabel);
+        View devGif = UiHelper.makeDeveloperGifView(this, 118, 23);
+        LinearLayout.LayoutParams devGifLp = new LinearLayout.LayoutParams(
+                UiHelper.dp(this, 118), UiHelper.dp(this, 23));
+        devGifLp.leftMargin = UiHelper.dp(this, 4);
+        devRow.addView(devGif, devGifLp);
+        aboutBox.addView(devRow);
 
         TextView contactTv = new TextView(this);
         contactTv.setText("Contact Us: skt019@gmail.com");

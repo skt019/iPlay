@@ -1269,7 +1269,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     MusicPlaybackService.getInstance().seekTo(posMs);
                 } else {
                     UniversalPlayer player = activePlayer();
-                    if (activePrepared() && player != null) {
+                    if (player != null) {
                         player.seekTo(posMs);
                         notifyPartySyncFromPlayer(player.isPlaying(), posMs);
                     }
@@ -6667,12 +6667,22 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     @Override
     public boolean onSurfaceTextureDestroyed(SurfaceTexture st) {
         surfaceReady = false;
+        final Surface oldSurface = videoSurface;
+        videoSurface = null;
         if (mediaPlayer != null) {
-            try { mediaPlayer.setSurface(null); } catch (Throwable ignored) {}
-        }
-        if (videoSurface != null) {
-            try { videoSurface.release(); } catch (Throwable ignored) {}
-            videoSurface = null;
+            try {
+                mediaPlayer.setSurface(null, new Runnable() {
+                    @Override public void run() {
+                        if (oldSurface != null) {
+                            try { oldSurface.release(); } catch (Throwable ignored) {}
+                        }
+                    }
+                });
+            } catch (Throwable ignored) {
+                if (oldSurface != null) try { oldSurface.release(); } catch (Throwable ignored2) {}
+            }
+        } else if (oldSurface != null) {
+            try { oldSurface.release(); } catch (Throwable ignored) {}
         }
         return true;
     }

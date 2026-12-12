@@ -8,6 +8,7 @@ import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.Insets;
 import android.graphics.LinearGradient;
+import android.graphics.Movie;
 import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
@@ -20,6 +21,7 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.os.Build;
+import android.os.SystemClock;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.TextPaint;
@@ -41,6 +43,8 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import java.io.IOException;
+import java.io.InputStream;
 
 /**
  * Dynamic theme colors, rounded drawables, and system-bar inset helpers.
@@ -403,6 +407,55 @@ public class UiHelper {
         styled.setSpan(new RelativeSizeSpan(1.2f), heartStart, heartStart + 2,
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         tv.setText(styled);
+    }
+
+    public static View makeDeveloperGifView(Context ctx, int widthDp, int heightDp) {
+        Movie movie = null;
+        try (InputStream in = ctx.getAssets().open("branding/santosh_thakur_dark.gif")) {
+            movie = Movie.decodeStream(in);
+        } catch (IOException ignored) {
+        }
+        return new DeveloperGifView(ctx, movie, dp(ctx, widthDp), dp(ctx, heightDp));
+    }
+
+    private static final class DeveloperGifView extends View {
+        private final Movie movie;
+        private final int widthPx;
+        private final int heightPx;
+        private long animationStartMs;
+
+        DeveloperGifView(Context context, Movie movie, int widthPx, int heightPx) {
+            super(context);
+            this.movie = movie;
+            this.widthPx = widthPx;
+            this.heightPx = heightPx;
+            setBackgroundColor(Color.BLACK);
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            setMeasuredDimension(widthPx, heightPx);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            if (movie == null || movie.width() <= 0 || movie.height() <= 0) return;
+            int duration = Math.max(1, movie.duration());
+            movie.setTime((int) ((SystemClock.uptimeMillis() - animationStartMs) % duration));
+            int save = canvas.save();
+            canvas.scale(getWidth() / (float) movie.width(), getHeight() / (float) movie.height());
+            movie.draw(canvas, 0f, 0f);
+            canvas.restoreToCount(save);
+            if (isShown()) postInvalidateDelayed(50);
+        }
+
+        @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            animationStartMs = SystemClock.uptimeMillis();
+            invalidate();
+        }
     }
 
     private static final class GlassBackdropDrawable extends Drawable {

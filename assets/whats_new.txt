@@ -1,6 +1,7 @@
-iPlay Pro v9.17.1
+iPlay Pro v9.17.2
 
-• Fixed a native LibVLC crash in OGG demuxing by routing OGG, OGA, and Opus music through Android's media decoder.
-• Prevented OGG audio decode failures from falling back into the LibVLC OGG demuxer.
-• Fixed music seeking while a track is preparing, and preserved the position when a timeline gesture is cancelled.
-• Added a subtle animated glow and shimmer around the music timeline playhead.
+• Fixed native VLC crashes caused by OGG demuxing and video-surface teardown.
+• Waits for VLC to finish detaching its output before releasing the Android video surface.
+• Queues music seeks until the decoder is ready and applies accurate seeks across both playback engines.
+• Keeps the subtle animated glow and shimmer on the music timeline.
+• Added a dark animated Santosh ❤️ Thakur signature with the center logo cropped out.
