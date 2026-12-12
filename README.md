@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://skt019.github.io/iPlay/"><strong>🌐 Official Website</strong></a> •
-  <a href="https://github.com/skt019/iPlay/releases/latest"><strong>⬇ Download v9.13.0 APK</strong></a> •
+  <a href="https://github.com/skt019/iPlay/releases/latest"><strong>⬇ Download v9.14.0 APK</strong></a> •
   <a href="https://github.com/skt019/iPlay/releases"><strong>All Releases</strong></a>
 </p>
 
@@ -29,7 +29,7 @@
 ## Download &amp; Open-Source App Stores
 
 <p align="center">
-  <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.13.0.apk"><img src="assets/badges/badge_apk.svg" alt="Download Direct APK v9.13.0" height="54" /></a>
+  <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.14.0.apk"><img src="assets/badges/badge_apk.svg" alt="Download Direct APK v9.14.0" height="54" /></a>
   <a href="https://github.com/skt019/iPlay/releases/latest"><img src="assets/badges/badge_github.svg" alt="Get it on GitHub Releases" height="54" /></a>
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.buddyapps.iplay%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fskt019%2FiPlay%22%2C%22author%22%3A%22skt019%22%2C%22name%22%3A%22iPlay%22%7D"><img src="assets/badges/badge_obtainium.png" alt="Get it on Obtainium" height="54" /></a>
   <a href="https://orionstore.pages.dev/"><img src="assets/badges/badge_orion.svg" alt="Get it on Orion Store" height="54" /></a>
@@ -38,7 +38,7 @@
 </p>
 
 - **Official Website:** [https://skt019.github.io/iPlay/](https://skt019.github.io/iPlay/)
-- **Direct Latest APK:** [iPlay-v9.13.0.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.13.0.apk)
+- **Direct Latest APK:** [iPlay-v9.14.0.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.14.0.apk)
 - **Releases Archive:** [GitHub Releases](https://github.com/skt019/iPlay/releases)
 - **Obtainium Config:** [`obtainium.json`](obtainium.json) · Source URL: `https://github.com/skt019/iPlay`
 - **License:** [MIT License](LICENSE)
@@ -47,8 +47,8 @@
 
 | Store / Platform | Status | Download / Listing Link |
 | :--- | :--- | :--- |
-| **Direct Signed APK** | ✅ Live (`v9.13.0`) | [iPlay-v9.13.0.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.13.0.apk) |
-| **GitHub Releases** | ✅ Live (`v9.13.0`) | [GitHub Releases](https://github.com/skt019/iPlay/releases/latest) |
+| **Direct Signed APK** | ✅ Live (`v9.14.0`) | [iPlay-v9.14.0.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.14.0.apk) |
+| **GitHub Releases** | ✅ Live (`v9.14.0`) | [GitHub Releases](https://github.com/skt019/iPlay/releases/latest) |
 | **Official Website** | ✅ Live | [skt019.github.io/iPlay](https://skt019.github.io/iPlay/) |
 | **Obtainium** | ✅ Auto-Update Live | [`obtainium.json`](obtainium.json) |
 | **Orion Store** | ✅ Catalog Listed (`id: iplay`) | [orionstore.pages.dev](https://orionstore.pages.dev/) |
@@ -59,19 +59,17 @@
 
 ---
 
-## What’s New in v9.13.0
+## What’s New in v9.14.0
 
-- **Sound Lab — 7 Live Spatial Audio Engines (`v9.13.0`):** Unified **Sound Lab** studio inside **Settings** (Section 1), Home header pill, and Music Player Control Sheet with real-time 10-band acoustic DSP signatures across Android 8–16:
-  - **Dolby Atmos Studio** (warm 7.1 overhead cinema & height elevation)
-  - **DTS:X** (punchy sub-bassslam, crisp cinema transients & dialog clarity)
-  - **Eclipsa Audio** (open-source IAMF balanced spatial studio curve)
-  - **Auro-3D** (3-layer natural concert hall vertical acoustic ambience)
-  - **DTS Virtual** (wide expanded headphone & phone speaker virtualization stage)
-  - **Sony 360 Reality Audio** (360° spherical vocal bloom & airy treble shimmer)
-  - **Apple Spatial Audio** (dynamic studio precision & crystalline instrument separation)
-- **Custom Vector Settings Cogwheel Icon:** Replaced plain `⚙` text glyphs across the Home top bar, 3-dot menu, Settings badge, and Player menus with a custom-drawn 8-tooth vector cogwheel icon (and changed the Live TV playlist URL pill to `🌐 URL`).
-- **Cleaner Reorganized Settings Layout:** **Sound Lab** sits right at the top of Settings, while **Live IPTV (India & Custom M3U)** moves neatly down to the bottom section of Settings (and lower in the 3-dot menu).
-- **Previously in v9.11.0–v9.12.0:** Fixed **8-Mode Music Visualizer Style & Color Palettes**, full-bleed **Hero Poster Music UI**, side-edge Brightness & Volume gesture OSDs, **Crop Fill**, `+85s` Intro Skip, **Recent TV Channels** bar, In-Player Live Switcher, and auto-synced *What’s New*.
+- **7 Dedicated Sound Lab Engine Studios (`v9.14.0`):** Tapping any Sound Lab option in **Settings** or **Music Player Studio** opens **that specific engine’s dedicated screen** with a prominent **Activate** button right at the top, live drawn acoustic EQ signature graph, 3 unique capabilities (*Khubi / Khasiyat*), 5 custom tuning modes, and tailored acoustic controls:
+  - **Dolby Atmos Studio** (`#22D3EE`) — *7.1.2 Overhead Height Bed, Interactive 8-Speaker Room Map, Night Mode*
+  - **DTS:X** (`#F97316`) — *Neural:X Spatial Upmix, LFE Sub-Bass Cinema Slam, DTS Center Dialog Control, Transient Bite*
+  - **Eclipsa Audio** (`#10B981`) — *IAMF 3D Scene Width, Warm Natural Body, Vertical Spatial Bed, Lossless Micro-Detail*
+  - **Auro-3D** (`#818CF8`) — *Top "Voice of God" Layer, Auro-Matic Concert Hall Density, Ear-Level 5.1 Matrix*
+  - **DTS Virtual** (`#3B82F6`) — *Transaural Horizon Expansion, DTS TruBass Harmonics, Anti-Clip Loudness Gain*
+  - **Sony 360 Reality Audio** (`#EC4899`) — *360° Spherical Immersion, DSEE Treble Air Sparkle, Orbit Width*
+  - **Apple Spatial Audio** (`#EAB308`) — *Fixed Head-Stage Width, Intimate Center Vocal Proximity, Silky Separation*
+- **Custom Vector Settings Icon & Clean Settings Layout (`v9.13.0`):** Custom 8-tooth vector cogwheel icon everywhere Settings opens (`🌐 URL` for IPTV), *Sound Lab* featured at top of Settings, and *Live IPTV* moved cleanly to the bottom.
 
 ---
 

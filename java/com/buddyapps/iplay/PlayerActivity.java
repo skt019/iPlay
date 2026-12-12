@@ -3324,22 +3324,26 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             labPills[i] = pill;
             pill.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
-                    eng.setSoundEngine(engName);
                     UniversalPlayer ap = activePlayer();
-                    if (ap != null && activePrepared()) {
-                        ap.ensureSoundLabDspActive(eng);
-                    }
-                    refreshHeaderState();
-                    for (int k = 0; k < labPills.length; k++) {
-                        boolean onPill = (k == li);
-                        labPills[k].setTextColor(onPill
-                                ? (UiHelper.isLightTheme(PlayerActivity.this) ? 0xFFFFFFFF : UiHelper.BG_DARK)
-                                : UiHelper.TEXT_SECONDARY);
-                        labPills[k].setBackground(onPill
-                                ? UiHelper.roundRectPx(PlayerActivity.this, UiHelper.ACCENT, 18)
-                                : UiHelper.borderedRectPx(PlayerActivity.this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 18));
-                    }
-                    showHud("🎛 Sound Lab: " + engName);
+                    int sid = (ap != null && activePrepared()) ? ap.getAudioSessionId() : 0;
+                    DolbyDialogHelper.showEngineStudioDialog(
+                            PlayerActivity.this, eng, engName, sid, new Runnable() {
+                                @Override public void run() {
+                                    UniversalPlayer p2 = activePlayer();
+                                    if (p2 != null && activePrepared()) p2.ensureSoundLabDspActive(eng);
+                                    refreshHeaderState();
+                                    for (int k = 0; k < labPills.length; k++) {
+                                        boolean onPill = eng.isAtmosEnabled()
+                                                && DolbyAudioEngine.SOUND_LAB_ENGINES[k].equals(eng.getSoundEngine());
+                                        labPills[k].setTextColor(onPill
+                                                ? (UiHelper.isLightTheme(PlayerActivity.this) ? 0xFFFFFFFF : UiHelper.BG_DARK)
+                                                : UiHelper.TEXT_SECONDARY);
+                                        labPills[k].setBackground(onPill
+                                                ? UiHelper.roundRectPx(PlayerActivity.this, UiHelper.ACCENT, 18)
+                                                : UiHelper.borderedRectPx(PlayerActivity.this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 18));
+                                    }
+                                }
+                            }, true);
                 }
             });
             labRow.addView(pill);
@@ -3511,7 +3515,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         // Studio Action Rows
         String[] actTitles = {
                 "🎛  Open Full Sound Lab (7 Engines)",
-                "⚡  Dolby Atmos Studio & EQ",
+                "⚡  Open " + eng.getSoundEngine() + " Controls",
                 "🎚  Mood, Tempo Speed & Pitch Studio",
                 "🌊  8-Mode Visualizer Style & Colors",
                 "🎨  25 HD Studio Covers",
@@ -6274,23 +6278,18 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     }
 
     private void showAtmosOverlay() {
-        overlayContainer.removeAllViews();
         UniversalPlayer mp = activePlayer();
         int sessionId = (mp != null && activePrepared()) ? mp.getAudioSessionId() : 0;
-        ScrollView panel = DolbyDialogHelper.buildPanelView(
-                this, activeAtmosEngine(), sessionId,
+        final DolbyAudioEngine eng = activeAtmosEngine();
+        DolbyDialogHelper.showEngineStudioDialog(
+                this, eng, eng.getSoundEngine(), sessionId,
                 new Runnable() {
-                    @Override public void run() { refreshHeaderState(); }
-                },
-                new Runnable() {
-                    @Override public void run() { hideOverlay(); }
-                });
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                UiHelper.dp(this, 360), UiHelper.dp(this, 460), Gravity.CENTER);
-        panel.setLayoutParams(lp);
-        overlayContainer.addView(panel);
-        overlayContainer.setVisibility(View.VISIBLE);
-        handler.removeCallbacks(hideControlsRunnable);
+                    @Override public void run() {
+                        UniversalPlayer ap = activePlayer();
+                        if (ap != null && activePrepared()) ap.ensureSoundLabDspActive(eng);
+                        refreshHeaderState();
+                    }
+                }, true);
     }
 
     private void showQueueOverlay() {

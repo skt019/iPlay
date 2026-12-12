@@ -136,10 +136,11 @@ public class SettingsActivity extends Activity {
     private void populateSettings() {
         contentList.removeAllViews();
 
-        // 1. Sound Lab (Dolby Atmos Studio, DTS:X, Eclipsa Audio, Auro-3D, DTS Virtual, Sony 360 Reality Audio, Apple Spatial Audio)
+        // 1. Sound Lab (7 Independent Spatial Studios — tap any engine to inspect its capabilities & activate at top)
         addSectionHeader("Sound Lab");
-        addActionRow("🎛 Sound Lab Engine",
-                "Active: " + atmosEngine.getSoundEngine() + " • Dolby Atmos, DTS:X, Eclipsa, Auro-3D, DTS Virtual, Sony 360, Apple Spatial",
+        addActionRow("🎛 Sound Lab Hub (7 Spatial Engines)",
+                (atmosEngine.isAtmosEnabled() ? "Active: " + atmosEngine.getSoundEngine() : "Sound Lab Bypass")
+                        + " • Tap any engine below to explore its functions & activate",
                 new Runnable() {
                     @Override public void run() {
                         DolbyDialogHelper.showSoundLabDialog(SettingsActivity.this, atmosEngine, 0, new Runnable() {
@@ -147,22 +148,16 @@ public class SettingsActivity extends Activity {
                         });
                     }
                 });
-        addChoiceRow("Select Spatial Audio Engine",
-                atmosEngine.getSoundEngine(),
-                DolbyAudioEngine.SOUND_LAB_ENGINES, new ChoiceCb() {
-                    @Override public void onPicked(int idx, String val) {
-                        atmosEngine.setSoundEngine(val);
-                        Toast.makeText(SettingsActivity.this, "🎛 Sound Lab: " + val + " Active", Toast.LENGTH_SHORT).show();
-                        populateSettings();
-                    }
-                });
-        addActionRow("Dolby Atmos Studio (EQ & 7.1 Customizer)",
-                atmosEngine.getSystemSpatialStatus() + " • 5/10-Band EQ, Bass, Night Mode, 3D Reverb",
+        addSoundLabEngineCardsGrid();
+        addActionRow("🎛 Open Active Studio: " + atmosEngine.getSoundEngine(),
+                atmosEngine.getSystemSpatialStatus() + " • Mode: "
+                        + atmosEngine.getSelectedEngineMode(atmosEngine.getSoundEngine()),
                 new Runnable() {
                     @Override public void run() {
-                        DolbyDialogHelper.showDialog(SettingsActivity.this, atmosEngine, 0, new Runnable() {
-                            @Override public void run() { populateSettings(); }
-                        });
+                        DolbyDialogHelper.showEngineStudioDialog(
+                                SettingsActivity.this, atmosEngine, atmosEngine.getSoundEngine(), 0, new Runnable() {
+                                    @Override public void run() { populateSettings(); }
+                                }, true);
                     }
                 });
         addSwitchRow("7.1 Virtual Surround Soundstage",
@@ -883,6 +878,87 @@ public class SettingsActivity extends Activity {
         lp.bottomMargin = UiHelper.dp(this, 7);
         card.setLayoutParams(lp);
         return card;
+    }
+
+    private void addSoundLabEngineCardsGrid() {
+        String activeEng = atmosEngine.getSoundEngine();
+        boolean masterOn = atmosEngine.isAtmosEnabled();
+        for (int i = 0; i < DolbyAudioEngine.SOUND_LAB_ENGINES.length; i++) {
+            final DolbyAudioEngine.EngineSpec spec =
+                    DolbyAudioEngine.getEngineSpec(DolbyAudioEngine.SOUND_LAB_ENGINES[i]);
+            boolean isActive = masterOn && spec.name.equals(activeEng);
+
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.HORIZONTAL);
+            card.setGravity(Gravity.CENTER_VERTICAL);
+            card.setBackground(UiHelper.borderedRectPx(
+                    this,
+                    isActive ? UiHelper.blendColor(UiHelper.BG_CARD, spec.accentColor, 0.16f) : UiHelper.BG_CARD,
+                    isActive ? spec.accentColor : UiHelper.BORDER_SUBTLE,
+                    isActive ? 2 : 1, 14));
+            card.setElevation(UiHelper.dp(this, 2));
+            int pad = UiHelper.dp(this, 12);
+            card.setPadding(pad, UiHelper.dp(this, 10), pad, UiHelper.dp(this, 10));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.bottomMargin = UiHelper.dp(this, 6);
+            card.setLayoutParams(lp);
+
+            TextView badge = new TextView(this);
+            badge.setText(spec.icon);
+            badge.setTextSize(16);
+            badge.setGravity(Gravity.CENTER);
+            badge.setBackground(UiHelper.borderedRectPx(
+                    this, UiHelper.withAlpha(spec.accentColor, 36),
+                    UiHelper.withAlpha(spec.accentColor, 140), 1, 10));
+            LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(UiHelper.dp(this, 36), UiHelper.dp(this, 36));
+            bLp.rightMargin = UiHelper.dp(this, 11);
+            badge.setLayoutParams(bLp);
+            card.addView(badge);
+
+            LinearLayout col = new LinearLayout(this);
+            col.setOrientation(LinearLayout.VERTICAL);
+            col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView archTv = new TextView(this);
+            archTv.setText(spec.archTag);
+            archTv.setTextColor(spec.accentColor);
+            archTv.setTextSize(9f);
+            archTv.setTypeface(null, Typeface.BOLD);
+            col.addView(archTv);
+
+            TextView tTv = new TextView(this);
+            tTv.setText(spec.name);
+            tTv.setTextColor(UiHelper.TEXT_PRIMARY);
+            tTv.setTextSize(13.5f);
+            tTv.setTypeface(null, Typeface.BOLD);
+            col.addView(tTv);
+
+            TextView sTv = new TextView(this);
+            sTv.setText(spec.tagline);
+            sTv.setTextColor(UiHelper.TEXT_SECONDARY);
+            sTv.setTextSize(11f);
+            col.addView(sTv);
+            card.addView(col);
+
+            TextView actTv = new TextView(this);
+            actTv.setText(isActive ? "✓ ACTIVE ›" : "Open ›");
+            actTv.setTextColor(isActive ? spec.accentColor : UiHelper.TEXT_SECONDARY);
+            actTv.setTextSize(11f);
+            actTv.setTypeface(null, Typeface.BOLD);
+            actTv.setPadding(UiHelper.dp(this, 6), 0, 0, 0);
+            card.addView(actTv);
+
+            card.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    DolbyDialogHelper.showEngineStudioDialog(
+                            SettingsActivity.this, atmosEngine, spec.name, 0, new Runnable() {
+                                @Override public void run() { populateSettings(); }
+                            }, true);
+                }
+            });
+            contentList.addView(card);
+        }
     }
 
     private interface SwitchCb { void onToggle(boolean on); }

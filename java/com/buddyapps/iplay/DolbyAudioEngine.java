@@ -103,6 +103,193 @@ public class DolbyAudioEngine {
             "Silky Head-Stage Balance • Intimate Vocals & Warm Depth"
     };
 
+    public static final class EngineSpec {
+        public final String name;
+        public final String shortBadge;
+        public final String archTag;
+        public final String icon;
+        public final int accentColor;
+        public final String tagline;
+        public final String[] highlights;
+        public final String[] modeNames;
+        public final String[] modeDescs;
+
+        EngineSpec(String name, String shortBadge, String archTag, String icon, int accentColor,
+                   String tagline, String[] highlights, String[] modeNames, String[] modeDescs) {
+            this.name = name;
+            this.shortBadge = shortBadge;
+            this.archTag = archTag;
+            this.icon = icon;
+            this.accentColor = accentColor;
+            this.tagline = tagline;
+            this.highlights = highlights;
+            this.modeNames = modeNames;
+            this.modeDescs = modeDescs;
+        }
+    }
+
+    public static EngineSpec getEngineSpec(String engine) {
+        if (ENGINE_DTS_X.equals(engine)) {
+            return new EngineSpec(
+                    ENGINE_DTS_X,
+                    "DTS:X",
+                    "DTS:X PRO • MDA OBJECT AUDIO",
+                    "🎬",
+                    0xFFF97316,
+                    "High-impact cinema dynamics with Neural:X spatial upmix & tight sub-bass slam",
+                    new String[]{
+                            "Neural:X Upmix Matrix — converts stereo music & movies into deep surround",
+                            "Punchy LFE Sub-Bass Slam (20–80Hz) with crisp explosive transient bite",
+                            "DTS Center Dialog Control — cuts clear vocals above heavy action tracks"
+                    },
+                    new String[]{"Neural:X Cinema", "Action Slam", "DTS Concert", "Dialog Focus", "Late Night"},
+                    new String[]{
+                            "Full cinema upmix: punchy sub-bass + sharp object clarity",
+                            "Maximum sub-bass impact & transient edge for movies/EDM",
+                            "Wide live stage matrix with sparkling cymbals & crowd depth",
+                            "Center-channel vocal lift so every spoken word stays crisp",
+                            "Compressed peaks + gentle lows for clear midnight listening"
+                    }
+            );
+        }
+        if (ENGINE_ECLIPSA.equals(engine)) {
+            return new EngineSpec(
+                    ENGINE_ECLIPSA,
+                    "Eclipsa",
+                    "ECLIPSA AUDIO • OPEN IAMF 3D",
+                    "🌐",
+                    0xFF10B981,
+                    "Open-source 3D IAMF spatial architecture with warm natural body & zero fatigue",
+                    new String[]{
+                            "IAMF 3D Scene Renderer — natural horizontal & vertical acoustic imaging",
+                            "Warm Musical Mid-Bass Texture — rich cello, kick drum & studio warmth",
+                            "Adaptive Stereo/Headphone Downmix — balanced stage without harsh peaks"
+                    },
+                    new String[]{"IAMF Studio Master", "Warm Cinema", "Natural Acoustic", "Ultra Wide", "Podcast Clear"},
+                    new String[]{
+                            "Reference IAMF 3D bed balance for studio-accurate spatial depth",
+                            "Rich organic low-end weight paired with gentle cinema surround",
+                            "Uncolored instrumental clarity ideal for unplugged & classical",
+                            "Expanded stereo panorama stretching past earphone boundaries",
+                            "Clean warm vocal presence with subdued room resonances"
+                    }
+            );
+        }
+        if (ENGINE_AURO_3D.equals(engine)) {
+            return new EngineSpec(
+                    ENGINE_AURO_3D,
+                    "Auro-3D",
+                    "AURO-3D • AUROMATIC 3-TIER HALL",
+                    "🏛",
+                    0xFF818CF8,
+                    "Three-tier vertical acoustic hall (Ear + Height + Top Voice of God layer)",
+                    new String[]{
+                            "Auro-Matic 3-Layer Vertical Field — lifelike overhead ceiling reflections",
+                            "Acoustic Concert Hall Depth — natural early reflections for live recordings",
+                            "Organic Uncompressed Dynamic Range — warm vocals & instrument timbre"
+                    },
+                    new String[]{"Auro-Matic Hall", "Voice of God", "Cathedral Dome", "Live Stage", "Dry Reference"},
+                    new String[]{
+                            "Signature Auro-Matic medium hall reflections & 3-tier height",
+                            "Maximum overhead height dome energy for towering vertical space",
+                            "Expansive reverberant ambience for orchestral & devotional music",
+                            "Forward ear-level 5.1 stage with crisp guitar & drum snap",
+                            "Zero reverb vertical precision for pure clean studio monitoring"
+                    }
+            );
+        }
+        if (ENGINE_DTS_VIRTUAL.equals(engine)) {
+            return new EngineSpec(
+                    ENGINE_DTS_VIRTUAL,
+                    "DTS:V",
+                    "DTS VIRTUAL:X • PSYCHOACOUSTIC",
+                    "🔊",
+                    0xFF3B82F6,
+                    "Psychoacoustic horizon & virtual height projection without external speakers",
+                    new String[]{
+                            "Transaural Horizon Expansion — throws sound wide outside phone speakers",
+                            "DTS TruBass Harmonics — lets compact drivers & earbuds hit deep lows",
+                            "DTS Definition Vocal Projection — punches dialogue cleanly forward"
+                    },
+                    new String[]{"Wide Horizon", "Speaker Boost", "Earbuds 3D", "Gaming 360°", "Voice Max"},
+                    new String[]{
+                            "Maximum stereo-to-phantom horizon expansion with lifted height",
+                            "Tuned for phone speakers: louder TruBass harmonics + anti-clip",
+                            "Binaural phantom side/rear projection tailored for TWS & wired",
+                            "Pinpoint footstep & high-frequency spatial cues around 360°",
+                            "Sharp midrange definition built for news, lectures & dialogue"
+                    }
+            );
+        }
+        if (ENGINE_SONY_360.equals(engine)) {
+            return new EngineSpec(
+                    ENGINE_SONY_360,
+                    "Sony 360",
+                    "SONY 360 RA • SPHERICAL STAGE",
+                    "🔮",
+                    0xFFEC4899,
+                    "Full 360° spherical object soundstage with DSEE-style airy treble shimmer",
+                    new String[]{
+                            "Spherical 360° Object Orbits — places backing vocals & synths all around",
+                            "DSEE Treble Air & Sparkle (8–16kHz) — restores crisp studio shimmer",
+                            "Lead Vocal Halo Separation — keeps center singer lush while widening stage"
+                    },
+                    new String[]{"360° Live Dome", "Vocal Orbit", "Club Sphere", "Acoustic Sphere", "Studio Monitor"},
+                    new String[]{
+                            "Balanced 360° spherical wrap-around stage with airy high-end sparkle",
+                            "Lush holographic lead vocal spotlight surrounded by orbiting instruments",
+                            "Deep club sub-groove + energetic binaural hi-hat & synth swirl",
+                            "Intimate jazz/unplugged studio room with crisp string textures",
+                            "Tight neutral 360° reference imaging with gentle top-end air"
+                    }
+            );
+        }
+        if (ENGINE_APPLE_SPATIAL.equals(engine)) {
+            return new EngineSpec(
+                    ENGINE_APPLE_SPATIAL,
+                    "Spatial",
+                    "APPLE SPATIAL • HEAD-STAGE STUDIO",
+                    "🎵",
+                    0xFFEAB308,
+                    "Silky studio head-stage precision with intimate vocals & controlled lows",
+                    new String[]{
+                            "Fixed Studio Head-Stage — anchors vocals naturally just in front of you",
+                            "Adaptive Smooth EQ — controlled tight sub-bass with zero ear-piercing harshness",
+                            "Lossless Separation Engine — cleanly isolates layered instruments & backing harmonies"
+                    },
+                    new String[]{"Fixed Head-Stage", "Spatial Music", "Late Night Clean", "Pure Acoustic", "Cinema Balance"},
+                    new String[]{
+                            "Signature centered head-stage balance with smooth width & warm bass",
+                            "Vibrant lossless music tuning: lush mids, airy shimmer & tight kick",
+                            "Even gentle loudness leveling for relaxing late-night playback",
+                            "Minimal processing clarity preserving raw acoustic instrument tone",
+                            "Expanded screen-anchored width + crystal center dialogue balance"
+                    }
+            );
+        }
+        return new EngineSpec(
+                ENGINE_DOLBY_ATMOS,
+                "Atmos 7.1",
+                "DOLBY ATMOS • 7.1.2 OBJECT BED",
+                "🎧",
+                0xFF22D3EE,
+                "7.1.2 overhead object bed with interactive 8-speaker room & mastering EQ",
+                new String[]{
+                        "7.1.2 Overhead Height Bed — lifts thunder, rain & score above the screen",
+                        "Interactive 8-Speaker Calibration (FL/FR/C/LFE/SL/SR/RL/RR) live room map",
+                        "Digital 3-Band Mastering (MBC) + Night Mode + full 8 Studio Profiles"
+                },
+                new String[]{"Cinema 7.1", "Dynamic", "Movie", "Music", "Voice"},
+                new String[]{
+                        "Reference 7.1.2 cinema calibration with deep LFE & overhead air",
+                        "Smart adaptive punch & brightness across music, reels & movies",
+                        "Theatre-grade dialogue center paired with wide surround effects",
+                        "Rich studio low-end and crisp highs tuned for stereo/lossless tracks",
+                        "Crystal vocal priority for podcasts, commentary & soft dialogue"
+                }
+        );
+    }
+
     public static void setMediaDataSource(Context ctx, MediaPlayer mp, String uriStr) throws java.io.IOException {
         if (uriStr != null && uriStr.startsWith(ASSET_PREFIX)) {
             String assetPath = uriStr.substring(ASSET_PREFIX.length());
@@ -278,9 +465,75 @@ public class DolbyAudioEngine {
         applyCurrentSettings();
     }
 
+    public String getSelectedEngineMode(String engine) {
+        EngineSpec spec = getEngineSpec(engine);
+        String key = "sound_lab_mode_" + spec.shortBadge.replaceAll("[^A-Za-z0-9]", "_");
+        return prefs.getString(key, spec.modeNames[0]);
+    }
+
+    /** Activates an engine and tunes acoustic DSP parameters specifically for that engine + mode. */
+    public void applyEngineMode(String engine, String modeName) {
+        EngineSpec spec = getEngineSpec(engine);
+        String key = "sound_lab_mode_" + spec.shortBadge.replaceAll("[^A-Za-z0-9]", "_");
+        int modeIdx = 0;
+        for (int i = 0; i < spec.modeNames.length; i++) {
+            if (spec.modeNames[i].equals(modeName)) {
+                modeIdx = i;
+                break;
+            }
+        }
+        String chosen = spec.modeNames[modeIdx];
+        setSoundEngine(spec.name);
+        SharedPreferences.Editor ed = prefs.edit().putString(key, chosen);
+
+        // Apply tailored tuning delta per engine & mode index (0..4)
+        if (ENGINE_DTS_X.equals(spec.name)) {
+            if (modeIdx == 1) ed.putInt(KEY_BASS, 940).putInt(KEY_SURROUND, 960).putInt(KEY_CLARITY, 880).putString(KEY_PROFILE, PROFILE_CINEMA71);
+            else if (modeIdx == 2) ed.putInt(KEY_BASS, 720).putInt(KEY_SURROUND, 940).putInt(KEY_REVERB, 2).putString(KEY_PROFILE, PROFILE_CONCERT);
+            else if (modeIdx == 3) ed.putInt(KEY_BASS, 420).putInt(KEY_DIALOGUE, 960).putInt(KEY_CLARITY, 900).putString(KEY_PROFILE, PROFILE_VOICE);
+            else if (modeIdx == 4) ed.putBoolean(KEY_NIGHT, true).putInt(KEY_BASS, 450).putInt(KEY_DIALOGUE, 820);
+        } else if (ENGINE_ECLIPSA.equals(spec.name)) {
+            if (modeIdx == 1) ed.putInt(KEY_BASS, 740).putInt(KEY_SURROUND, 880).putInt(KEY_REVERB, 1).putString(KEY_PROFILE, PROFILE_MOVIE);
+            else if (modeIdx == 2) ed.putInt(KEY_BASS, 520).putInt(KEY_SURROUND, 780).putInt(KEY_CLARITY, 820).putString(KEY_PROFILE, PROFILE_MUSIC);
+            else if (modeIdx == 3) ed.putInt(KEY_STAGE_WIDTH, 1000).putInt(KEY_SURROUND, 980).putInt(KEY_HEIGHT, 900);
+            else if (modeIdx == 4) ed.putInt(KEY_DIALOGUE, 920).putInt(KEY_BASS, 380).putInt(KEY_REVERB, 0).putString(KEY_PROFILE, PROFILE_VOICE);
+        } else if (ENGINE_AURO_3D.equals(spec.name)) {
+            if (modeIdx == 1) ed.putInt(KEY_HEIGHT, 1000).putInt(KEY_SURROUND, 920).putInt(KEY_REVERB, 2);
+            else if (modeIdx == 2) ed.putInt(KEY_HEIGHT, 960).putInt(KEY_REVERB, 3).putInt(KEY_STAGE_WIDTH, 920);
+            else if (modeIdx == 3) ed.putInt(KEY_HEIGHT, 840).putInt(KEY_CLARITY, 860).putInt(KEY_REVERB, 1).putString(KEY_PROFILE, PROFILE_CONCERT);
+            else if (modeIdx == 4) ed.putInt(KEY_HEIGHT, 880).putInt(KEY_REVERB, 0).putString(KEY_PROFILE, PROFILE_DYNAMIC);
+        } else if (ENGINE_DTS_VIRTUAL.equals(spec.name)) {
+            if (modeIdx == 1) ed.putInt(KEY_BASS, 860).putInt(KEY_VOL_BOOST, 128).putInt(KEY_VIRTUAL_MODE, 2).putBoolean(KEY_STUDIO_MBC, true);
+            else if (modeIdx == 2) ed.putInt(KEY_VIRTUAL_MODE, 1).putInt(KEY_STAGE_WIDTH, 960).putInt(KEY_SURROUND, 940);
+            else if (modeIdx == 3) ed.putInt(KEY_CLARITY, 920).putInt(KEY_SURROUND, 990).putString(KEY_PROFILE, PROFILE_GAMING);
+            else if (modeIdx == 4) ed.putInt(KEY_DIALOGUE, 980).putInt(KEY_BASS, 360).putString(KEY_PROFILE, PROFILE_VOICE);
+        } else if (ENGINE_SONY_360.equals(spec.name)) {
+            if (modeIdx == 1) ed.putInt(KEY_DIALOGUE, 900).putInt(KEY_CLARITY, 980).putInt(KEY_SURROUND, 920);
+            else if (modeIdx == 2) ed.putInt(KEY_BASS, 880).putInt(KEY_SURROUND, 990).putInt(KEY_STAGE_WIDTH, 980);
+            else if (modeIdx == 3) ed.putInt(KEY_BASS, 480).putInt(KEY_CLARITY, 920).putInt(KEY_REVERB, 1);
+            else if (modeIdx == 4) ed.putInt(KEY_SURROUND, 860).putInt(KEY_CLARITY, 840).putInt(KEY_REVERB, 0);
+        } else if (ENGINE_APPLE_SPATIAL.equals(spec.name)) {
+            if (modeIdx == 1) ed.putInt(KEY_BASS, 680).putInt(KEY_CLARITY, 880).putInt(KEY_SURROUND, 880).putString(KEY_PROFILE, PROFILE_MUSIC);
+            else if (modeIdx == 2) ed.putBoolean(KEY_NIGHT, true).putInt(KEY_DIALOGUE, 840).putInt(KEY_BASS, 420);
+            else if (modeIdx == 3) ed.putInt(KEY_REVERB, 0).putInt(KEY_CLARITY, 860).putInt(KEY_SURROUND, 720);
+            else if (modeIdx == 4) ed.putInt(KEY_STAGE_WIDTH, 920).putInt(KEY_DIALOGUE, 820).putString(KEY_PROFILE, PROFILE_MOVIE);
+        } else {
+            if (modeIdx == 0) ed.putString(KEY_PROFILE, PROFILE_CINEMA71).putInt(KEY_HEIGHT, 900);
+            else if (modeIdx == 1) ed.putString(KEY_PROFILE, PROFILE_DYNAMIC);
+            else if (modeIdx == 2) ed.putString(KEY_PROFILE, PROFILE_MOVIE);
+            else if (modeIdx == 3) ed.putString(KEY_PROFILE, PROFILE_MUSIC);
+            else if (modeIdx == 4) ed.putString(KEY_PROFILE, PROFILE_VOICE);
+        }
+        ed.apply();
+        applyCurrentSettings();
+    }
+
     /** Per-engine acoustic EQ shaping (dB) so all 7 Sound Lab engines produce distinct audible sound. */
     public float getEngineBandDeltaDb(float hz) {
-        String eng = getSoundEngine();
+        return getEngineBandDeltaDbForEngine(getSoundEngine(), hz);
+    }
+
+    public static float getEngineBandDeltaDbForEngine(String eng, float hz) {
         if (ENGINE_DTS_X.equals(eng)) {
             if (hz <= 80f) return 2.8f;
             if (hz <= 200f) return 0.6f;
@@ -324,6 +577,21 @@ public class DolbyAudioEngine {
             return 0.8f;
         }
         return 0f;
+    }
+
+    /** Normalized 8-band response profile (0..1) for drawing each engine's distinct acoustic signature graphic. */
+    public static float[] getPreviewCurveForEngine(String eng) {
+        float[] freqs = {60f, 170f, 310f, 600f, 1000f, 3000f, 6000f, 12000f};
+        float[] out = new float[freqs.length];
+        for (int i = 0; i < freqs.length; i++) {
+            float db = getEngineBandDeltaDbForEngine(eng, freqs[i]);
+            if (ENGINE_DOLBY_ATMOS.equals(eng)) {
+                // Signature cinema V+height tilt for Dolby preview
+                db = (i == 0 ? 2.6f : (i == 3 ? 0.9f : (i >= 6 ? 2.5f : 1.7f)));
+            }
+            out[i] = Math.max(0.18f, Math.min(0.98f, 0.45f + db * 0.14f));
+        }
+        return out;
     }
 
     public float getEnginePreampOffsetDb() {

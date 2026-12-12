@@ -1,0 +1,5 @@
+v9.14.0:
+• Upgraded Sound Lab (7 Dedicated Engine Studios): tapping any of Dolby Atmos Studio, DTS:X, Eclipsa Audio, Auro-3D, DTS Virtual, Sony 360 Reality Audio, or Apple Spatial Audio now opens THAT engine's own unique studio page
+• Prominent Top Activate Button: each opened engine displays a large Activate / ON banner right at the top so you can preview its capabilities first, then activate with one tap
+• Unique Capabilities, Acoustic Curve & Modes per Engine: custom color themes, drawn EQ signature graphs, 3 unique capabilities (Neural:X Slam, IAMF 3D, Voice of God Hall, TruBass, DSEE Treble Air, Head-Stage, 7.1 Speakers), and 5 dedicated tuning modes per engine
+• Tailored Controls Everywhere: Settings, Home Sound Lab Hub, and Music Player Control Sheet all open each engine's distinct studio & live DSP controls
