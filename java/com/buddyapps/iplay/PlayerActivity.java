@@ -1143,6 +1143,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 return true;
             }
         });
+        musicStageFrame.addView(musicCenterArtCard);
+
         // Tall bottom fade scrim melting Hero Artwork seamlessly into Info Deck
         musicBottomScrim = new View(this);
         FrameLayout.LayoutParams scrimLp = new FrameLayout.LayoutParams(
@@ -1157,7 +1159,6 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                         musicAdaptiveDarkColor
                 }));
         musicStageFrame.addView(musicBottomScrim);
-        musicStageFrame.addView(musicCenterArtCard);
 
         // Optional 8-mode live visualizer overlay above hero artwork (toggled via tap or FX sheet)
         musicVirtualView = new MusicVirtualEffectView(this);
@@ -1181,21 +1182,11 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         // Seamless Adaptive Bottom Deck (Title/Artist + Action Circles + Hero Seekbar + Quality + Capsule Controls + Utility Trio)
         musicInfoDeck = new LinearLayout(this);
         musicInfoDeck.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable glassDeck = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.argb(232, 21, 25, 40), Color.argb(248, 5, 7, 12)});
-        glassDeck.setCornerRadius(UiHelper.dp(this, 24));
-        glassDeck.setStroke(UiHelper.dp(this, 1), Color.argb(72, 148, 163, 184));
-        musicInfoDeck.setBackground(glassDeck);
-        musicInfoDeck.setElevation(UiHelper.dp(this, 12));
-        musicInfoDeck.setPadding(UiHelper.dp(this, 18), UiHelper.dp(this, 14),
-                UiHelper.dp(this, 18), UiHelper.dp(this, 20));
-        LinearLayout.LayoutParams deckLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        deckLp.leftMargin = UiHelper.dp(this, 10);
-        deckLp.rightMargin = UiHelper.dp(this, 10);
-        deckLp.bottomMargin = UiHelper.dp(this, 8);
-        musicInfoDeck.setLayoutParams(deckLp);
+        musicInfoDeck.setBackgroundColor(musicAdaptiveDarkColor);
+        musicInfoDeck.setPadding(UiHelper.dp(this, 20), UiHelper.dp(this, 6),
+                UiHelper.dp(this, 20), UiHelper.dp(this, 24));
+        musicInfoDeck.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // Tier 1: Bold Track Title & Artist on left, circular Heart & Lyrics buttons on right
         LinearLayout metaRow = new LinearLayout(this);
@@ -1217,27 +1208,6 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicTitleTv.setEllipsize(TextUtils.TruncateAt.END);
         musicTitleTv.setContentDescription("Song title");
         musicTitleTv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-
-        musicQueuePositionTv = new TextView(this);
-        musicQueuePositionTv.setText("NOW PLAYING");
-        musicQueuePositionTv.setTextColor(UiHelper.ACCENT);
-        musicQueuePositionTv.setTextSize(9.5f);
-        musicQueuePositionTv.setTypeface(null, Typeface.BOLD);
-        musicQueuePositionTv.setLetterSpacing(0.08f);
-        musicQueuePositionTv.setMinHeight(UiHelper.dp(this, 36));
-        musicQueuePositionTv.setPadding(UiHelper.dp(this, 8), UiHelper.dp(this, 4),
-                UiHelper.dp(this, 8), UiHelper.dp(this, 4));
-        musicQueuePositionTv.setBackground(UiHelper.borderedRectPx(
-                this, UiHelper.withAlpha(UiHelper.ACCENT, 28), UiHelper.withAlpha(UiHelper.ACCENT, 70), 1, 10));
-        LinearLayout.LayoutParams qPosLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        qPosLp.bottomMargin = UiHelper.dp(this, 6);
-        musicQueuePositionTv.setLayoutParams(qPosLp);
-        musicQueuePositionTv.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { showQueueOverlay(); }
-        });
-        musicQueuePositionTv.setContentDescription("Open playback queue");
-        titleArtistCol.addView(musicQueuePositionTv);
         titleArtistCol.addView(musicTitleTv);
 
         musicArtistTv = new TextView(this);
@@ -1322,8 +1292,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicWaveSeekBar.setContentDescription("Music playback position");
         musicWaveSeekBar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         LinearLayout.LayoutParams mwLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 38));
-        mwLp.topMargin = UiHelper.dp(this, 14);
+                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 32));
+        mwLp.topMargin = UiHelper.dp(this, 12);
         musicWaveSeekBar.setLayoutParams(mwLp);
         musicInfoDeck.addView(musicWaveSeekBar);
 
@@ -1421,10 +1391,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicPlayPauseBtn.setTypeface(null, Typeface.BOLD);
         musicPlayPauseBtn.setGravity(Gravity.CENTER);
         musicPlayPauseBtn.setSingleLine(true);
-        musicPlayPauseBtn.setBackground(UiHelper.makeGradientCard(
-                this, UiHelper.ACCENT, Color.parseColor("#6366F1"),
-                UiHelper.withAlpha(Color.WHITE, 120), 1, 29));
-        musicPlayPauseBtn.setElevation(UiHelper.dp(this, 5));
+        musicPlayPauseBtn.setBackground(UiHelper.borderedRectPx(
+                this, Color.argb(38, 255, 255, 255), Color.argb(28, 255, 255, 255), 1, 29));
         LinearLayout.LayoutParams mppLp = new LinearLayout.LayoutParams(
                 0, UiHelper.dp(this, 58), 1f);
         mppLp.leftMargin = UiHelper.dp(this, 12);
@@ -1491,7 +1459,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicFxStudioBtn = makeUtilityCardBtn(GLYPH_EQ_SLIDERS);
         fxCard.addView(musicFxStudioBtn, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        musicFxActiveDot = makeUtilityDot(Color.parseColor("#FF8A3D"));
+        musicFxActiveDot = makeUtilityDot(Color.parseColor("#E6B89C"));
         fxCard.addView(musicFxActiveDot);
         fxCard.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -3150,11 +3118,20 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         tv.setGravity(Gravity.CENTER);
         tv.setBackground(UiHelper.borderedRectPx(
                 this, Color.argb(26, 255, 255, 255), Color.argb(20, 255, 255, 255), 1, 16));
-        Drawable g = new PlayerGlyphDrawable(this, glyph, 20, Color.parseColor("#E5DED8"));
-        g.setBounds(0, 0, g.getIntrinsicWidth(), g.getIntrinsicHeight());
-        tv.setCompoundDrawables(g, null, null, null);
+        setCenteredCardGlyph(tv, glyph, 20, Color.parseColor("#E5DED8"));
         tv.setPadding(0, 0, 0, 0);
         return tv;
+    }
+
+    private void setCenteredCardGlyph(TextView tv, int glyph, int sizeDp, int tintColor) {
+        if (tv == null) return;
+        Drawable g = new PlayerGlyphDrawable(this, glyph, sizeDp, tintColor);
+        g.setBounds(0, 0, g.getIntrinsicWidth(), g.getIntrinsicHeight());
+        tv.setCompoundDrawables(null, null, null, null);
+        SpannableStringBuilder ssb = new SpannableStringBuilder(" ");
+        ssb.setSpan(new ImageSpan(g, ImageSpan.ALIGN_CENTER), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        tv.setText(ssb);
+        tv.setGravity(Gravity.CENTER);
     }
 
     private View makeUtilityDot(int color) {
@@ -4288,10 +4265,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
         boolean shufOn = settings.isShuffle();
         if (shuffleBtn != null) {
-            Drawable shufIcon = new PlayerGlyphDrawable(this, GLYPH_SHUFFLE, 20,
+            setCenteredCardGlyph(shuffleBtn, GLYPH_SHUFFLE, 20,
                     shufOn ? Color.WHITE : Color.parseColor("#C2B8B0"));
-            shufIcon.setBounds(0, 0, shufIcon.getIntrinsicWidth(), shufIcon.getIntrinsicHeight());
-            shuffleBtn.setCompoundDrawables(shufIcon, null, null, null);
             shuffleBtn.setBackground(UiHelper.borderedRectPx(
                     this,
                     Color.argb(shufOn ? 46 : 26, 255, 255, 255),
@@ -4304,13 +4279,12 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         boolean fxActive = on || is8d || settings.isMusicVisualizerOverlayEnabled()
                 || Math.abs(currentPitch - 1.0f) > 0.02f;
         if (musicFxStudioBtn != null) {
-            Drawable fxIcon = new PlayerGlyphDrawable(this, GLYPH_EQ_SLIDERS, 20, Color.WHITE);
-            fxIcon.setBounds(0, 0, fxIcon.getIntrinsicWidth(), fxIcon.getIntrinsicHeight());
-            musicFxStudioBtn.setCompoundDrawables(fxIcon, null, null, null);
+            setCenteredCardGlyph(musicFxStudioBtn, GLYPH_EQ_SLIDERS, 20,
+                    fxActive ? Color.parseColor("#E6B89C") : Color.parseColor("#C2B8B0"));
             musicFxStudioBtn.setBackground(UiHelper.borderedRectPx(
                     this,
-                    Color.argb(fxActive ? 42 : 26, 255, 255, 255),
-                    Color.argb(fxActive ? 55 : 20, 255, 255, 255), 1, 16));
+                    fxActive ? Color.argb(42, 230, 155, 100) : Color.argb(26, 255, 255, 255),
+                    fxActive ? Color.argb(50, 230, 155, 100) : Color.argb(20, 255, 255, 255), 1, 16));
         }
         if (musicFxActiveDot != null) {
             musicFxActiveDot.setVisibility(fxActive ? View.VISIBLE : View.GONE);
@@ -4320,10 +4294,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         boolean repOff = SettingsStore.REPEAT_OFF.equals(rep);
         if (repeatBtn != null) {
             int repGlyph = SettingsStore.REPEAT_ONE.equals(rep) ? GLYPH_REPEAT_ONE : GLYPH_REPEAT;
-            Drawable repIcon = new PlayerGlyphDrawable(this, repGlyph, 20,
+            setCenteredCardGlyph(repeatBtn, repGlyph, 20,
                     repOff ? Color.parseColor("#C2B8B0") : Color.WHITE);
-            repIcon.setBounds(0, 0, repIcon.getIntrinsicWidth(), repIcon.getIntrinsicHeight());
-            repeatBtn.setCompoundDrawables(repIcon, null, null, null);
             repeatBtn.setBackground(UiHelper.borderedRectPx(
                     this,
                     Color.argb(repOff ? 26 : 46, 255, 255, 255),
@@ -7984,7 +7956,9 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             if (playing && isAttachedToWindow() && getVisibility() == View.VISIBLE) {
                 postInvalidateDelayed(33);
             }
-            drawVirtualPlayhead(canvas, padH + fraction * trackW, cy);
+            if (timelineStyle != 6) {
+                drawVirtualPlayhead(canvas, padH + fraction * trackW, cy);
+            }
         }
 
         private void drawVirtualPlayhead(Canvas canvas, float x, float y) {
