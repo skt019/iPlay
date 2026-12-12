@@ -1029,4 +1029,77 @@ public class UiHelper {
             dlg.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         }
     }
+
+    /** Crisp custom-drawn vector Settings cogwheel icon (replaces system ⚙ emoji cleanly). */
+    public static Drawable makeSettingsGearDrawable(Context ctx, int sizeDp, int color) {
+        return new SettingsGearDrawable(ctx, sizeDp, color);
+    }
+
+    private static final class SettingsGearDrawable extends Drawable {
+        private final int sizePx;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Path gearPath = new android.graphics.Path();
+
+        SettingsGearDrawable(Context ctx, int sizeDp, int color) {
+            float d = ctx.getResources().getDisplayMetrics().density;
+            this.sizePx = Math.round(sizeDp * d);
+            paint.setColor(color);
+            paint.setStyle(Paint.Style.FILL);
+            stroke.setColor(color);
+            stroke.setStyle(Paint.Style.STROKE);
+            stroke.setStrokeCap(Paint.Cap.ROUND);
+            stroke.setStrokeJoin(Paint.Join.ROUND);
+            stroke.setStrokeWidth(Math.max(2f, sizeDp * d * 0.13f));
+        }
+
+        @Override public int getIntrinsicWidth() { return sizePx; }
+        @Override public int getIntrinsicHeight() { return sizePx; }
+        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); stroke.setAlpha(alpha); }
+        @Override public void setColorFilter(ColorFilter cf) {
+            paint.setColorFilter(cf);
+            stroke.setColorFilter(cf);
+        }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+
+        @Override
+        public void draw(Canvas canvas) {
+            int w = getBounds().width() > 0 ? getBounds().width() : sizePx;
+            int h = getBounds().height() > 0 ? getBounds().height() : sizePx;
+            float cx = w * 0.5f;
+            float cy = h * 0.5f;
+            float u = Math.min(w, h) * 0.43f;
+
+            // Outer toothed ring
+            int teeth = 8;
+            float rOuter = u * 0.96f;
+            float rRoot = u * 0.68f;
+            gearPath.reset();
+            gearPath.setFillType(android.graphics.Path.FillType.EVEN_ODD);
+            double step = (Math.PI * 2.0) / teeth;
+            for (int i = 0; i < teeth; i++) {
+                double a0 = i * step - step * 0.24;
+                double a1 = i * step + step * 0.24;
+                double a2 = i * step + step * 0.38;
+                double a3 = (i + 1) * step - step * 0.38;
+                float x0 = cx + (float) (Math.cos(a0) * rOuter);
+                float y0 = cy + (float) (Math.sin(a0) * rOuter);
+                float x1 = cx + (float) (Math.cos(a1) * rOuter);
+                float y1 = cy + (float) (Math.sin(a1) * rOuter);
+                float x2 = cx + (float) (Math.cos(a2) * rRoot);
+                float y2 = cy + (float) (Math.sin(a2) * rRoot);
+                float x3 = cx + (float) (Math.cos(a3) * rRoot);
+                float y3 = cy + (float) (Math.sin(a3) * rRoot);
+                if (i == 0) gearPath.moveTo(x0, y0);
+                else gearPath.lineTo(x0, y0);
+                gearPath.lineTo(x1, y1);
+                gearPath.lineTo(x2, y2);
+                gearPath.lineTo(x3, y3);
+            }
+            gearPath.close();
+            // Center hole cutout
+            gearPath.addCircle(cx, cy, u * 0.34f, android.graphics.Path.Direction.CW);
+            canvas.drawPath(gearPath, paint);
+        }
+    }
 }

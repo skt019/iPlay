@@ -1,7 +1,5 @@
-v9.12.0:
-- Fixed 8-Mode Music Visualizer Style & Color Palettes: picking any mode, palette, or reactivity slider now activates live visuals immediately with boosted contrast over Hero artwork and an animated Vinyl Turntable platter
-- Hero Poster Music Player UI: full-bleed album art fading smoothly into an album-art-adaptive warm dark backdrop, Hero Capsule seekbar, live codec/bitrate pill, countdown timer toggle, wide Play/Pause capsule, and unified Sound & Studio Sheet
-- Side Screen Edge Gesture Bars: Video Player vertical Brightness (left edge) and Volume / 200% Boost (right edge) bars moved off center so the picture stays unobstructed
-- Advanced Video Player Tools: Crop Fill edge-to-edge screen mode, 1-tap +85s Intro Skip, Clear Voice dialogue boost, Blackout Audio Comfort Mode, and live Playback & Codec Stats dialog
-- Advanced Live IPTV Hub Tools: Recently Watched TV Channels strip, In-Player Live Channel Switcher (Search / Recent / Favourites), 1-tap Channel Favourite toggle, and instant Stream Reconnect
-- Auto-Synced What's New Dialog: in-app What's New notes now update automatically from each version's changelog
+v9.13.0:
+- Added Sound Lab (7 Real Spatial Audio Engines): Dolby Atmos Studio, DTS:X, Eclipsa Audio, Auro-3D, DTS Virtual, Sony 360 Reality Audio, and Apple Spatial Audio — each with live distinct DSP tuning curves across LibVLC 10-band EQ & Spatializer
+- Unified Audio Studio Architecture: Dolby Atmos Studio is now inside Sound Lab alongside live engine switching in Settings, Home Top Bar, 3-dot Menu, and Music Player FX Sheet
+- Custom Vector Settings Gear Icon: replaced text ⚙ symbols with a crisp custom-drawn Settings cogwheel button in the Top Bar, Menu, and Settings badges (and changed IPTV source pill to 🌐 URL)
+- Reorganized Settings Layout: Sound Lab placed at the top and Live IPTV options moved to the bottom below Updates

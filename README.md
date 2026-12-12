@@ -6,12 +6,12 @@
 
 <p align="center">
   <strong>No Track • No Ads • Pure Black AMOLED Video, Music &amp; Live IPTV Player</strong><br/>
-  Universal LibVLC + HW Playback • 1,600+ Indian Live IPTV Channels • 3D Wave Music Studio • Dolby Atmos 7.1 • Clean PiP • 🔒 4-Digit PIN Vault
+  Universal LibVLC + HW Playback • 1,600+ Indian Live IPTV Channels • 3D Wave Music Studio • Sound Lab (7 Spatial Audio Engines) • Clean PiP • 🔒 4-Digit PIN Vault
 </p>
 
 <p align="center">
   <a href="https://skt019.github.io/iPlay/"><strong>🌐 Official Website</strong></a> •
-  <a href="https://github.com/skt019/iPlay/releases/latest"><strong>⬇ Download v9.12.0 APK</strong></a> •
+  <a href="https://github.com/skt019/iPlay/releases/latest"><strong>⬇ Download v9.13.0 APK</strong></a> •
   <a href="https://github.com/skt019/iPlay/releases"><strong>All Releases</strong></a>
 </p>
 
@@ -29,7 +29,7 @@
 ## Download &amp; Open-Source App Stores
 
 <p align="center">
-  <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.12.0.apk"><img src="assets/badges/badge_apk.svg" alt="Download Direct APK v9.12.0" height="54" /></a>
+  <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.13.0.apk"><img src="assets/badges/badge_apk.svg" alt="Download Direct APK v9.13.0" height="54" /></a>
   <a href="https://github.com/skt019/iPlay/releases/latest"><img src="assets/badges/badge_github.svg" alt="Get it on GitHub Releases" height="54" /></a>
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.buddyapps.iplay%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fskt019%2FiPlay%22%2C%22author%22%3A%22skt019%22%2C%22name%22%3A%22iPlay%22%7D"><img src="assets/badges/badge_obtainium.png" alt="Get it on Obtainium" height="54" /></a>
   <a href="https://orionstore.pages.dev/"><img src="assets/badges/badge_orion.svg" alt="Get it on Orion Store" height="54" /></a>
@@ -38,7 +38,7 @@
 </p>
 
 - **Official Website:** [https://skt019.github.io/iPlay/](https://skt019.github.io/iPlay/)
-- **Direct Latest APK:** [iPlay-v9.12.0.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.12.0.apk)
+- **Direct Latest APK:** [iPlay-v9.13.0.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.13.0.apk)
 - **Releases Archive:** [GitHub Releases](https://github.com/skt019/iPlay/releases)
 - **Obtainium Config:** [`obtainium.json`](obtainium.json) · Source URL: `https://github.com/skt019/iPlay`
 - **License:** [MIT License](LICENSE)
@@ -47,8 +47,8 @@
 
 | Store / Platform | Status | Download / Listing Link |
 | :--- | :--- | :--- |
-| **Direct Signed APK** | ✅ Live (`v9.12.0`) | [iPlay-v9.12.0.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.12.0.apk) |
-| **GitHub Releases** | ✅ Live (`v9.12.0`) | [GitHub Releases](https://github.com/skt019/iPlay/releases/latest) |
+| **Direct Signed APK** | ✅ Live (`v9.13.0`) | [iPlay-v9.13.0.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.13.0.apk) |
+| **GitHub Releases** | ✅ Live (`v9.13.0`) | [GitHub Releases](https://github.com/skt019/iPlay/releases/latest) |
 | **Official Website** | ✅ Live | [skt019.github.io/iPlay](https://skt019.github.io/iPlay/) |
 | **Obtainium** | ✅ Auto-Update Live | [`obtainium.json`](obtainium.json) |
 | **Orion Store** | ✅ Catalog Listed (`id: iplay`) | [orionstore.pages.dev](https://orionstore.pages.dev/) |
@@ -59,13 +59,19 @@
 
 ---
 
-## What’s New in v9.12.0
+## What’s New in v9.13.0
 
-- **Fixed 8-Mode Music Visualizer Style & Color Palettes (v9.12.0):** Selecting any Visualizer Mode (*7.1 Orbit Stage, Neon Spectrum Halo, Pulse Rings, Vinyl Turntable, Aurora Mirror Bars, Atmos Galaxy Burst, Cyber Laser Crown, Waveform Tunnel*), Color Palette (*Atmos Cyan, Rainbow Prism, Sunset Gold, Emerald Matrix, Crimson Beat, Pure Platinum*), or reactivity slider now activates live visuals immediately over your artwork with high-contrast halo & spinning Vinyl platter.
-- **Hero Poster Music Player UI (v9.11.0–v9.12.0):** Full-bleed album artwork fading smoothly into an album-art-adaptive warm dark backdrop, new **Hero Capsule** seekbar (`7` styles total), live async bitrate/codec pill, countdown timer toggle, wide Play/Pause capsule, circular Heart & Lyrics buttons, and unified **Sound & Studio Control Sheet**.
-- **Side Screen Gesture OSDs + Advanced Video Tools:** Vertical Brightness (left screen edge) and Volume / `200%` Boost (right edge) bars keep center video clear; plus **Crop Fill** edge-to-edge mode, **1-tap `+85s` Intro Skip**, **Clear Voice dialogue boost**, **Blackout Audio Comfort Mode**, and **Live Video & Stream Stats**.
-- **Advanced Live IPTV Pro Hub:** **Recent TV Channels** quick-resume bar, **In-Player Live Channel Switcher** (Search / Recent / Favourites), **1-tap Channel Favourite** button, and instant **Stream Reconnect**.
-- **Auto-Synced What’s New & Crash Hardening:** In-app *What’s New* now reads each version’s live release notes automatically alongside hardened Android 12–16 background audio & memory protection.
+- **Sound Lab — 7 Live Spatial Audio Engines (`v9.13.0`):** Unified **Sound Lab** studio inside **Settings** (Section 1), Home header pill, and Music Player Control Sheet with real-time 10-band acoustic DSP signatures across Android 8–16:
+  - **Dolby Atmos Studio** (warm 7.1 overhead cinema & height elevation)
+  - **DTS:X** (punchy sub-bassslam, crisp cinema transients & dialog clarity)
+  - **Eclipsa Audio** (open-source IAMF balanced spatial studio curve)
+  - **Auro-3D** (3-layer natural concert hall vertical acoustic ambience)
+  - **DTS Virtual** (wide expanded headphone & phone speaker virtualization stage)
+  - **Sony 360 Reality Audio** (360° spherical vocal bloom & airy treble shimmer)
+  - **Apple Spatial Audio** (dynamic studio precision & crystalline instrument separation)
+- **Custom Vector Settings Cogwheel Icon:** Replaced plain `⚙` text glyphs across the Home top bar, 3-dot menu, Settings badge, and Player menus with a custom-drawn 8-tooth vector cogwheel icon (and changed the Live TV playlist URL pill to `🌐 URL`).
+- **Cleaner Reorganized Settings Layout:** **Sound Lab** sits right at the top of Settings, while **Live IPTV (India & Custom M3U)** moves neatly down to the bottom section of Settings (and lower in the 3-dot menu).
+- **Previously in v9.11.0–v9.12.0:** Fixed **8-Mode Music Visualizer Style & Color Palettes**, full-bleed **Hero Poster Music UI**, side-edge Brightness & Volume gesture OSDs, **Crop Fill**, `+85s` Intro Skip, **Recent TV Channels** bar, In-Player Live Switcher, and auto-synced *What’s New*.
 
 ---
 

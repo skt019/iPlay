@@ -952,6 +952,7 @@ public class MusicPlaybackService extends Service {
         if (atmosEngine != null) {
             atmosEngine.applyCurrentSettings();
             if (isPrepared && mediaPlayer != null) {
+                mediaPlayer.ensureSoundLabDspActive(atmosEngine);
                 atmosEngine.applySpeakerBalance(mediaPlayer);
             }
         }

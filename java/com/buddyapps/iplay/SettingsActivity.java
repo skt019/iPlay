@@ -136,65 +136,43 @@ public class SettingsActivity extends Activity {
     private void populateSettings() {
         contentList.removeAllViews();
 
-        // 1. UI & Themes
-        addSectionHeader("UI & Themes");
-        addActionRow("🎨 App Theme Studio",
-                "Current: " + settings.getTheme() + " • Visual wireframe theme cards (14 themes)",
+        // 1. Sound Lab (Dolby Atmos Studio, DTS:X, Eclipsa Audio, Auro-3D, DTS Virtual, Sony 360 Reality Audio, Apple Spatial Audio)
+        addSectionHeader("Sound Lab");
+        addActionRow("🎛 Sound Lab Engine",
+                "Active: " + atmosEngine.getSoundEngine() + " • Dolby Atmos, DTS:X, Eclipsa, Auro-3D, DTS Virtual, Sony 360, Apple Spatial",
                 new Runnable() {
-                    @Override public void run() { showThemeStudioDialog(); }
+                    @Override public void run() {
+                        DolbyDialogHelper.showSoundLabDialog(SettingsActivity.this, atmosEngine, 0, new Runnable() {
+                            @Override public void run() { populateSettings(); }
+                        });
+                    }
                 });
-        addChoiceRow("Player Timeline Slider",
-                SettingsStore.TIMELINE_STYLES[settings.getTimelineStyle()],
-                SettingsStore.TIMELINE_STYLES, new ChoiceCb() {
-                    @Override public void onPicked(int idx, String val) { settings.setTimelineStyle(idx); }
+        addChoiceRow("Select Spatial Audio Engine",
+                atmosEngine.getSoundEngine(),
+                DolbyAudioEngine.SOUND_LAB_ENGINES, new ChoiceCb() {
+                    @Override public void onPicked(int idx, String val) {
+                        atmosEngine.setSoundEngine(val);
+                        Toast.makeText(SettingsActivity.this, "🎛 Sound Lab: " + val + " Active", Toast.LENGTH_SHORT).show();
+                        populateSettings();
+                    }
                 });
-        addSwitchRow("Show Clock & Battery in Player",
-                "Display time and battery inside fullscreen player",
-                settings.isShowClockBattery(), new SwitchCb() {
-                    @Override public void onToggle(boolean on) { settings.setShowClockBattery(on); }
+        addActionRow("Dolby Atmos Studio (EQ & 7.1 Customizer)",
+                atmosEngine.getSystemSpatialStatus() + " • 5/10-Band EQ, Bass, Night Mode, 3D Reverb",
+                new Runnable() {
+                    @Override public void run() {
+                        DolbyDialogHelper.showDialog(SettingsActivity.this, atmosEngine, 0, new Runnable() {
+                            @Override public void run() { populateSettings(); }
+                        });
+                    }
                 });
-
-        // 2. Video Playback
-        addSectionHeader("Video Playback");
-        addChoiceRow("Auto-Rotation Mode", settings.getRotateMode(), SettingsStore.ROTATE_MODES, new ChoiceCb() {
-            @Override public void onPicked(int idx, String val) { settings.setRotateMode(val); }
-        });
-        final String[] aspectLabels = {"Auto Fit", "Full Screen (Stretch)", "16:9", "4:3"};
-        int curAspect = Math.max(0, Math.min(aspectLabels.length - 1, settings.getDefaultAspect()));
-        addChoiceRow("Default Aspect Ratio", aspectLabels[curAspect], aspectLabels, new ChoiceCb() {
-            @Override public void onPicked(int idx, String val) { settings.setDefaultAspect(idx); }
-        });
-        final String[] speedLabels = {"0.75x", "1.0x", "1.25x", "1.5x", "2.0x"};
-        final float[] speedVals = {0.75f, 1.0f, 1.25f, 1.5f, 2.0f};
-        addChoiceRow("Default Playback Speed", settings.getDefaultSpeed() + "x", speedLabels, new ChoiceCb() {
-            @Override public void onPicked(int idx, String val) { settings.setDefaultSpeed(speedVals[idx]); }
-        });
-        addSwitchRow("Resume Playback",
-                "Remember last played timestamp for videos",
-                settings.isResumeEnabled(), new SwitchCb() {
-                    @Override public void onToggle(boolean on) { settings.setResumeEnabled(on); }
-                });
-        addSwitchRow("Auto-Play Next Video / Song",
-                "Continue automatically to next item in folder or playlist",
-                settings.isAutoPlayNext(), new SwitchCb() {
-                    @Override public void onToggle(boolean on) { settings.setAutoPlayNext(on); }
-                });
-        addSwitchRow("Auto Pop-up Video (PiP)",
-                "Shrink playing video into a floating pop-up window when switching apps",
-                settings.isPipEnabled(), new SwitchCb() {
-                    @Override public void onToggle(boolean on) { settings.setPipEnabled(on); }
-                });
-
-        // 3. Audio, Music & Dolby Atmos
-        addSectionHeader("Audio, Music & Dolby Atmos");
-        addSwitchRow("Dolby Atmos 7.1 Surround",
-                "Enable 7.1 channel wide cinema virtual surround soundstage",
+        addSwitchRow("7.1 Virtual Surround Soundstage",
+                "Enable 7.1 channel wide spatial audio processing",
                 atmosEngine.isAtmos71Enabled(), new SwitchCb() {
                     @Override public void onToggle(boolean on) {
                         atmosEngine.setAtmos71Enabled(on);
                     }
                 });
-        addActionRow("Dolby Atmos 7.1 Speaker Setup",
+        addActionRow("7.1 Speaker Setup",
                 atmosEngine.getSpeakerSummary() + " • Configure FL/FR/C/LFE/SL/SR/RL/RR",
                 new Runnable() {
                     @Override public void run() {
@@ -232,15 +210,6 @@ public class SettingsActivity extends Activity {
                         settings.setPauseOnBluetoothDisconnect(on);
                     }
                 });
-        addActionRow("Dolby Atmos Studio",
-                atmosEngine.getSystemSpatialStatus() + " • EQ, Bass, Night Mode, 3D Reverb",
-                new Runnable() {
-                    @Override public void run() {
-                        DolbyDialogHelper.showDialog(SettingsActivity.this, atmosEngine, 0, new Runnable() {
-                            @Override public void run() { populateSettings(); }
-                        });
-                    }
-                });
         addChoiceRow("Preferred Audio Track Language", settings.getPreferredAudioLang(),
                 SettingsStore.AUDIO_LANGS, new ChoiceCb() {
                     @Override public void onPicked(int idx, String val) { settings.setPreferredAudioLang(val); }
@@ -267,6 +236,55 @@ public class SettingsActivity extends Activity {
                 "Play music and playlists in shuffled order",
                 settings.isShuffle(), new SwitchCb() {
                     @Override public void onToggle(boolean on) { settings.setShuffle(on); }
+                });
+
+        // 2. UI & Themes
+        addSectionHeader("UI & Themes");
+        addActionRow("🎨 App Theme Studio",
+                "Current: " + settings.getTheme() + " • Visual wireframe theme cards (14 themes)",
+                new Runnable() {
+                    @Override public void run() { showThemeStudioDialog(); }
+                });
+        addChoiceRow("Player Timeline Slider",
+                SettingsStore.TIMELINE_STYLES[settings.getTimelineStyle()],
+                SettingsStore.TIMELINE_STYLES, new ChoiceCb() {
+                    @Override public void onPicked(int idx, String val) { settings.setTimelineStyle(idx); }
+                });
+        addSwitchRow("Show Clock & Battery in Player",
+                "Display time and battery inside fullscreen player",
+                settings.isShowClockBattery(), new SwitchCb() {
+                    @Override public void onToggle(boolean on) { settings.setShowClockBattery(on); }
+                });
+
+        // 3. Video Playback
+        addSectionHeader("Video Playback");
+        addChoiceRow("Auto-Rotation Mode", settings.getRotateMode(), SettingsStore.ROTATE_MODES, new ChoiceCb() {
+            @Override public void onPicked(int idx, String val) { settings.setRotateMode(val); }
+        });
+        final String[] aspectLabels = {"Auto Fit", "Full Screen (Stretch)", "16:9", "4:3", "Crop Fill"};
+        int curAspect = Math.max(0, Math.min(aspectLabels.length - 1, settings.getDefaultAspect()));
+        addChoiceRow("Default Aspect Ratio", aspectLabels[curAspect], aspectLabels, new ChoiceCb() {
+            @Override public void onPicked(int idx, String val) { settings.setDefaultAspect(idx); }
+        });
+        final String[] speedLabels = {"0.75x", "1.0x", "1.25x", "1.5x", "2.0x"};
+        final float[] speedVals = {0.75f, 1.0f, 1.25f, 1.5f, 2.0f};
+        addChoiceRow("Default Playback Speed", settings.getDefaultSpeed() + "x", speedLabels, new ChoiceCb() {
+            @Override public void onPicked(int idx, String val) { settings.setDefaultSpeed(speedVals[idx]); }
+        });
+        addSwitchRow("Resume Playback",
+                "Remember last played timestamp for videos",
+                settings.isResumeEnabled(), new SwitchCb() {
+                    @Override public void onToggle(boolean on) { settings.setResumeEnabled(on); }
+                });
+        addSwitchRow("Auto-Play Next Video / Song",
+                "Continue automatically to next item in folder or playlist",
+                settings.isAutoPlayNext(), new SwitchCb() {
+                    @Override public void onToggle(boolean on) { settings.setAutoPlayNext(on); }
+                });
+        addSwitchRow("Auto Pop-up Video (PiP)",
+                "Shrink playing video into a floating pop-up window when switching apps",
+                settings.isPipEnabled(), new SwitchCb() {
+                    @Override public void onToggle(boolean on) { settings.setPipEnabled(on); }
                 });
 
         // 4. Gestures & Player Controls
@@ -356,7 +374,27 @@ public class SettingsActivity extends Activity {
                     }
                 });
 
-        // 6. Live IPTV (Indian Channels & Custom Editable M3U URLs)
+        // 6. App Updates (Direct GitHub Releases)
+        addSectionHeader("App Updates (GitHub)");
+        addSwitchRow("Auto Update Check (GitHub)",
+                "Automatically check skt019/iPlay on GitHub and show update popup when a new APK is published",
+                settings.isAutoUpdateEnabled(), new SwitchCb() {
+                    @Override public void onToggle(boolean on) {
+                        settings.setAutoUpdateEnabled(on);
+                        Toast.makeText(SettingsActivity.this,
+                                on ? "Auto Update Enabled" : "Auto Update Turned Off",
+                                Toast.LENGTH_SHORT).show();
+                    }
+                });
+        addActionRow("Check for Updates Now",
+                "Installed: v" + UpdateChecker.getInstalledVersionName(this) + " • Opens official download page in browser",
+                new Runnable() {
+                    @Override public void run() {
+                        UpdateChecker.checkForUpdates(SettingsActivity.this, true);
+                    }
+                });
+
+        // 7. Live IPTV (India & Custom M3U — Bottom Section)
         addSectionHeader("Live IPTV (India & Custom M3U)");
         String curIptvUrl = iptvStore.getPrimaryUrl();
         int iptvCount = iptvStore.getTotalChannelCount();
@@ -381,26 +419,6 @@ public class SettingsActivity extends Activity {
                     @Override public void run() {
                         iptvStore.restoreDefaultIndiaSource();
                         runIptvSyncInSettings();
-                    }
-                });
-
-        // 7. App Updates (Direct GitHub Releases)
-        addSectionHeader("App Updates (GitHub)");
-        addSwitchRow("Auto Update Check (GitHub)",
-                "Automatically check skt019/iPlay on GitHub and show update popup when a new APK is published",
-                settings.isAutoUpdateEnabled(), new SwitchCb() {
-                    @Override public void onToggle(boolean on) {
-                        settings.setAutoUpdateEnabled(on);
-                        Toast.makeText(SettingsActivity.this,
-                                on ? "Auto Update Enabled" : "Auto Update Turned Off",
-                                Toast.LENGTH_SHORT).show();
-                    }
-                });
-        addActionRow("Check for Updates Now",
-                "Installed: v" + UpdateChecker.getInstalledVersionName(this) + " • Opens official download page in browser",
-                new Runnable() {
-                    @Override public void run() {
-                        UpdateChecker.checkForUpdates(SettingsActivity.this, true);
                     }
                 });
 
@@ -872,7 +890,7 @@ public class SettingsActivity extends Activity {
 
     private void addRowColorBadge(LinearLayout card, String title) {
         String lo = title != null ? title.toLowerCase() : "";
-        String sym = "⚙";
+        String sym = null;
         String c1 = "#38BDF8", c2 = "#2563EB";
         if (lo.contains("music shar")) { sym = "🎧"; c1 = "#EC4899"; c2 = "#8B5CF6"; }
         else if (lo.contains("amoled") || lo.contains("dark black")) { sym = "🌑"; c1 = "#1E293B"; c2 = "#09090B"; }
@@ -880,7 +898,7 @@ public class SettingsActivity extends Activity {
         else if (lo.contains("clock") || lo.contains("battery")) { sym = "🕒"; c1 = "#06B6D4"; c2 = "#3B82F6"; }
         else if (lo.contains("rotat") || lo.contains("aspect") || lo.contains("pip") || lo.contains("speed")) { sym = "🎬"; c1 = "#0EA5E9"; c2 = "#6366F1"; }
         else if (lo.contains("resume") || lo.contains("auto-play")) { sym = "▶"; c1 = "#10B981"; c2 = "#059669"; }
-        else if (lo.contains("dolby") || lo.contains("atmos") || lo.contains("binaural") || lo.contains("speaker") || lo.contains("virtual") || lo.contains("mbc")) { sym = "🔊"; c1 = "#8B5CF6"; c2 = "#06B6D4"; }
+        else if (lo.contains("sound lab") || lo.contains("spatial audio") || lo.contains("dolby") || lo.contains("atmos") || lo.contains("binaural") || lo.contains("speaker") || lo.contains("virtual") || lo.contains("mbc")) { sym = "🔊"; c1 = "#8B5CF6"; c2 = "#06B6D4"; }
         else if (lo.contains("bluetooth") || lo.contains("background") || lo.contains("repeat") || lo.contains("audio")) { sym = "♫"; c1 = "#D946EF"; c2 = "#6366F1"; }
         else if (lo.contains("iptv")) { sym = "📺"; c1 = "#EF4444"; c2 = "#F97316"; }
         else if (lo.contains("private") || lo.contains("pin")) { sym = "🔒"; c1 = "#7C3AED"; c2 = "#4F46E5"; }
@@ -889,19 +907,31 @@ public class SettingsActivity extends Activity {
         else if (lo.contains("zero")) { sym = "🔋"; c1 = "#22C55E"; c2 = "#0D9488"; }
         else if (lo.contains("short") || lo.contains("subtitle")) { sym = "💬"; c1 = "#FBBF24"; c2 = "#EA580C"; }
 
+        LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
+                UiHelper.dp(this, 36), UiHelper.dp(this, 36));
+        bLp.rightMargin = UiHelper.dp(this, 12);
+        android.graphics.drawable.Drawable bg = UiHelper.makeGradientPill(
+                this,
+                android.graphics.Color.parseColor(c1),
+                android.graphics.Color.parseColor(c2),
+                UiHelper.withAlpha(android.graphics.Color.WHITE, 95), 11);
+
+        if (sym == null) {
+            android.widget.ImageView gearIv = new android.widget.ImageView(this);
+            gearIv.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+            gearIv.setImageDrawable(UiHelper.makeSettingsGearDrawable(this, 19, android.graphics.Color.WHITE));
+            gearIv.setBackground(bg);
+            gearIv.setLayoutParams(bLp);
+            card.addView(gearIv);
+            return;
+        }
+
         TextView badge = new TextView(this);
         badge.setText(sym);
         badge.setTextSize(15);
         badge.setTextColor(android.graphics.Color.WHITE);
         badge.setGravity(Gravity.CENTER);
-        badge.setBackground(UiHelper.makeGradientPill(
-                this,
-                android.graphics.Color.parseColor(c1),
-                android.graphics.Color.parseColor(c2),
-                UiHelper.withAlpha(android.graphics.Color.WHITE, 95), 11));
-        LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
-                UiHelper.dp(this, 36), UiHelper.dp(this, 36));
-        bLp.rightMargin = UiHelper.dp(this, 12);
+        badge.setBackground(bg);
         badge.setLayoutParams(bLp);
         card.addView(badge);
     }

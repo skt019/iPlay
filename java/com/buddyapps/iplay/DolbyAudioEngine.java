@@ -71,8 +71,37 @@ public class DolbyAudioEngine {
     private static final String KEY_BT_ATMOS = "atmos_bt_optimize";
     private static final String KEY_HEIGHT = "atmos_height_elev";
     private static final String KEY_STAGE_WIDTH = "atmos_stage_width";
+    private static final String KEY_SOUND_ENGINE = "sound_lab_engine";
     private static final int EFFECT_PRIORITY = 10;
     public static final String ASSET_PREFIX = "asset:///android_asset/";
+
+    public static final String ENGINE_DOLBY_ATMOS = "Dolby Atmos Studio";
+    public static final String ENGINE_DTS_X = "DTS:X";
+    public static final String ENGINE_ECLIPSA = "Eclipsa Audio";
+    public static final String ENGINE_AURO_3D = "Auro-3D";
+    public static final String ENGINE_DTS_VIRTUAL = "DTS Virtual";
+    public static final String ENGINE_SONY_360 = "Sony 360 Reality Audio";
+    public static final String ENGINE_APPLE_SPATIAL = "Apple Spatial Audio";
+
+    public static final String[] SOUND_LAB_ENGINES = {
+            ENGINE_DOLBY_ATMOS,
+            ENGINE_DTS_X,
+            ENGINE_ECLIPSA,
+            ENGINE_AURO_3D,
+            ENGINE_DTS_VIRTUAL,
+            ENGINE_SONY_360,
+            ENGINE_APPLE_SPATIAL
+    };
+
+    public static final String[] SOUND_LAB_SUBTITLES = {
+            "7.1.2 Cinema Surround • Deep Sub & Precision EQ Studio",
+            "Object-Based Precision Slam • Tight Bass & Transient Bite",
+            "Open Spatial 3D IAMF • Warm Natural Body & Wide Air",
+            "3-Tier Vertical Height • Concert Hall Overhead Reflections",
+            "Virtual:X Front Stage Expansion • Bold Speakers & Earbuds",
+            "Spherical 360° Vocal Stage • Airy Crystal Studio Sparkle",
+            "Silky Head-Stage Balance • Intimate Vocals & Warm Depth"
+    };
 
     public static void setMediaDataSource(Context ctx, MediaPlayer mp, String uriStr) throws java.io.IOException {
         if (uriStr != null && uriStr.startsWith(ASSET_PREFIX)) {
@@ -141,6 +170,171 @@ public class DolbyAudioEngine {
     public void setProfile(String profile) {
         prefs.edit().putString(KEY_PROFILE, profile).apply();
         applyCurrentSettings();
+    }
+
+    public String getSoundEngine() {
+        return prefs.getString(KEY_SOUND_ENGINE, ENGINE_DOLBY_ATMOS);
+    }
+
+    public String getShortEngineBadge() {
+        String e = getSoundEngine();
+        if (ENGINE_DTS_X.equals(e)) return "DTS:X";
+        if (ENGINE_ECLIPSA.equals(e)) return "Eclipsa";
+        if (ENGINE_AURO_3D.equals(e)) return "Auro-3D";
+        if (ENGINE_DTS_VIRTUAL.equals(e)) return "DTS:V";
+        if (ENGINE_SONY_360.equals(e)) return "Sony 360";
+        if (ENGINE_APPLE_SPATIAL.equals(e)) return "Spatial";
+        return isAtmos71Enabled() ? "Atmos 7.1" : "Atmos";
+    }
+
+    public boolean isCustomSoundLabEngine() {
+        return isAtmosEnabled() && !ENGINE_DOLBY_ATMOS.equals(getSoundEngine());
+    }
+
+    public static boolean shouldPreferVlcDsp(Context ctx) {
+        if (ctx == null) return false;
+        DolbyAudioEngine eng = new DolbyAudioEngine(ctx);
+        return eng.isAtmosEnabled();
+    }
+
+    public void setSoundEngine(String engine) {
+        if (engine == null || engine.isEmpty()) engine = ENGINE_DOLBY_ATMOS;
+        SharedPreferences.Editor ed = prefs.edit()
+                .putString(KEY_SOUND_ENGINE, engine)
+                .putBoolean(KEY_ENABLED, true)
+                .putBoolean(KEY_ATMOS_71, true);
+        if (ENGINE_DTS_X.equals(engine)) {
+            ed.putString(KEY_PROFILE, PROFILE_CINEMA71)
+                    .putInt(KEY_SURROUND, 920)
+                    .putInt(KEY_BASS, 760)
+                    .putInt(KEY_DIALOGUE, 660)
+                    .putInt(KEY_CLARITY, 840)
+                    .putInt(KEY_HEIGHT, 820)
+                    .putInt(KEY_STAGE_WIDTH, 860)
+                    .putInt(KEY_VIRTUAL_MODE, 1)
+                    .putInt(KEY_REVERB, 0);
+        } else if (ENGINE_ECLIPSA.equals(engine)) {
+            ed.putString(KEY_PROFILE, PROFILE_DYNAMIC)
+                    .putInt(KEY_SURROUND, 850)
+                    .putInt(KEY_BASS, 580)
+                    .putInt(KEY_DIALOGUE, 560)
+                    .putInt(KEY_CLARITY, 660)
+                    .putInt(KEY_HEIGHT, 840)
+                    .putInt(KEY_STAGE_WIDTH, 900)
+                    .putInt(KEY_VIRTUAL_MODE, 0)
+                    .putInt(KEY_REVERB, 1);
+        } else if (ENGINE_AURO_3D.equals(engine)) {
+            ed.putString(KEY_PROFILE, PROFILE_CONCERT)
+                    .putInt(KEY_SURROUND, 880)
+                    .putInt(KEY_BASS, 520)
+                    .putInt(KEY_DIALOGUE, 540)
+                    .putInt(KEY_CLARITY, 740)
+                    .putInt(KEY_HEIGHT, 980)
+                    .putInt(KEY_STAGE_WIDTH, 820)
+                    .putInt(KEY_VIRTUAL_MODE, 0)
+                    .putInt(KEY_REVERB, 2);
+        } else if (ENGINE_DTS_VIRTUAL.equals(engine)) {
+            ed.putString(KEY_PROFILE, PROFILE_GAMING)
+                    .putInt(KEY_SURROUND, 960)
+                    .putInt(KEY_BASS, 620)
+                    .putInt(KEY_DIALOGUE, 680)
+                    .putInt(KEY_CLARITY, 780)
+                    .putInt(KEY_HEIGHT, 760)
+                    .putInt(KEY_STAGE_WIDTH, 960)
+                    .putInt(KEY_VIRTUAL_MODE, 2)
+                    .putInt(KEY_REVERB, 0);
+        } else if (ENGINE_SONY_360.equals(engine)) {
+            ed.putString(KEY_PROFILE, PROFILE_MUSIC)
+                    .putInt(KEY_SURROUND, 950)
+                    .putInt(KEY_BASS, 560)
+                    .putInt(KEY_DIALOGUE, 600)
+                    .putInt(KEY_CLARITY, 940)
+                    .putInt(KEY_HEIGHT, 900)
+                    .putInt(KEY_STAGE_WIDTH, 940)
+                    .putInt(KEY_VIRTUAL_MODE, 1)
+                    .putInt(KEY_REVERB, 1);
+        } else if (ENGINE_APPLE_SPATIAL.equals(engine)) {
+            ed.putString(KEY_PROFILE, PROFILE_MUSIC)
+                    .putInt(KEY_SURROUND, 820)
+                    .putInt(KEY_BASS, 540)
+                    .putInt(KEY_DIALOGUE, 640)
+                    .putInt(KEY_CLARITY, 740)
+                    .putInt(KEY_HEIGHT, 780)
+                    .putInt(KEY_STAGE_WIDTH, 820)
+                    .putInt(KEY_VIRTUAL_MODE, 1)
+                    .putInt(KEY_REVERB, 1);
+        } else {
+            ed.putString(KEY_PROFILE, PROFILE_MOVIE)
+                    .putInt(KEY_SURROUND, 850)
+                    .putInt(KEY_BASS, 500)
+                    .putInt(KEY_DIALOGUE, 450)
+                    .putInt(KEY_CLARITY, 600)
+                    .putInt(KEY_HEIGHT, 650)
+                    .putInt(KEY_STAGE_WIDTH, 700)
+                    .putInt(KEY_VIRTUAL_MODE, 0)
+                    .putInt(KEY_REVERB, 0);
+        }
+        ed.apply();
+        applyCurrentSettings();
+    }
+
+    /** Per-engine acoustic EQ shaping (dB) so all 7 Sound Lab engines produce distinct audible sound. */
+    public float getEngineBandDeltaDb(float hz) {
+        String eng = getSoundEngine();
+        if (ENGINE_DTS_X.equals(eng)) {
+            if (hz <= 80f) return 2.8f;
+            if (hz <= 200f) return 0.6f;
+            if (hz <= 700f) return -0.8f;
+            if (hz <= 4200f) return 2.2f;
+            return 2.0f;
+        }
+        if (ENGINE_ECLIPSA.equals(eng)) {
+            if (hz <= 90f) return 0.8f;
+            if (hz <= 300f) return 2.4f;
+            if (hz <= 1500f) return 1.5f;
+            if (hz <= 5000f) return 0.9f;
+            return 1.8f;
+        }
+        if (ENGINE_AURO_3D.equals(eng)) {
+            if (hz <= 100f) return 0.4f;
+            if (hz <= 450f) return 1.6f;
+            if (hz <= 2200f) return 2.6f;
+            if (hz <= 6000f) return 1.8f;
+            return 2.8f;
+        }
+        if (ENGINE_DTS_VIRTUAL.equals(eng)) {
+            if (hz <= 90f) return 1.4f;
+            if (hz <= 320f) return -1.8f;
+            if (hz <= 1800f) return 2.0f;
+            if (hz <= 5500f) return 3.2f;
+            return 1.6f;
+        }
+        if (ENGINE_SONY_360.equals(eng)) {
+            if (hz <= 80f) return 1.2f;
+            if (hz <= 350f) return -1.2f;
+            if (hz <= 2500f) return 1.8f;
+            if (hz <= 6500f) return 2.4f;
+            return 3.8f;
+        }
+        if (ENGINE_APPLE_SPATIAL.equals(eng)) {
+            if (hz <= 110f) return 2.0f;
+            if (hz <= 350f) return 1.2f;
+            if (hz <= 1800f) return 1.4f;
+            if (hz <= 4800f) return 2.1f;
+            return 0.8f;
+        }
+        return 0f;
+    }
+
+    public float getEnginePreampOffsetDb() {
+        String eng = getSoundEngine();
+        if (ENGINE_DTS_X.equals(eng)) return 1.4f;
+        if (ENGINE_DTS_VIRTUAL.equals(eng)) return 1.6f;
+        if (ENGINE_SONY_360.equals(eng)) return 1.0f;
+        if (ENGINE_AURO_3D.equals(eng)) return 0.9f;
+        if (ENGINE_ECLIPSA.equals(eng)) return 0.7f;
+        if (ENGINE_APPLE_SPATIAL.equals(eng)) return 1.1f;
+        return 0.5f;
     }
 
     public int getSurroundStrength() { return prefs.getInt(KEY_SURROUND, 850); }
@@ -478,8 +672,8 @@ public class DolbyAudioEngine {
     }
 
     public String getSystemSpatialStatus() {
-        String ch = isAtmos71Enabled() ? " 7.1" : "";
-        String base = isAtmosEnabled() ? "Atmos" + ch + " ON (" + getProfile() + ")" : "Atmos Bypass";
+        String badge = getShortEngineBadge();
+        String base = isAtmosEnabled() ? badge + " ON (" + getProfile() + ")" : "Sound Lab Bypass";
         OutputRouteInfo route = getActiveOutputRoute();
         String routeTag = route.isBluetooth
                 ? " • 🎧 " + route.deviceName
@@ -782,6 +976,7 @@ public class DolbyAudioEngine {
                 if (centerHz <= 150) targetMb -= 260;
                 else if (centerHz >= 600 && centerHz <= 3500) targetMb += 200;
             }
+            targetMb += Math.round(getEngineBandDeltaDb(centerHz) * 100f * btScale);
             short clamped = (short) Math.max(min, Math.min(max, targetMb));
             eq.setBandLevel(b, clamped);
         }

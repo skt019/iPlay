@@ -2179,7 +2179,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 : (abLoopEndMs < 0 ? "🔁  A-B Loop (Set Point B)" : "🔁  Clear A-B Loop");
         menu.getMenu().add(0, 8, 8, abLabel);
         menu.getMenu().add(0, 4, 9, "⏱  Sleep Timer" + (stopAfterCurrentTrack ? " (End of Track)" : (sleepMinutes > 0 ? " (" + sleepMinutes + "m)" : "")));
-        menu.getMenu().add(0, 5, 10, "⚙  Player Settings");
+        menu.getMenu().add(0, 5, 10, "Player Settings");
         menu.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
             @Override
             public boolean onMenuItemClick(MenuItem item) {
@@ -3292,6 +3292,61 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
         HorizontalScrollView eqScroll = new HorizontalScrollView(this);
         eqScroll.setHorizontalScrollBarEnabled(false);
+        TextView labLbl = new TextView(this);
+        labLbl.setText("Sound Lab (Spatial Audio Engines)");
+        labLbl.setTextColor(UiHelper.TEXT_SECONDARY);
+        labLbl.setTextSize(11.5f);
+        labLbl.setTypeface(null, Typeface.BOLD);
+        LinearLayout.LayoutParams sllLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sllLp.topMargin = UiHelper.dp(this, 10);
+        sllLp.bottomMargin = UiHelper.dp(this, 6);
+        labLbl.setLayoutParams(sllLp);
+        box.addView(labLbl);
+
+        HorizontalScrollView labScroll = new HorizontalScrollView(this);
+        labScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout labRow = new LinearLayout(this);
+        labRow.setOrientation(LinearLayout.HORIZONTAL);
+        final TextView[] labPills = new TextView[DolbyAudioEngine.SOUND_LAB_ENGINES.length];
+        for (int i = 0; i < DolbyAudioEngine.SOUND_LAB_ENGINES.length; i++) {
+            final int li = i;
+            final String engName = DolbyAudioEngine.SOUND_LAB_ENGINES[i];
+            boolean sel = eng.isAtmosEnabled() && engName.equals(eng.getSoundEngine());
+            TextView pill = UiHelper.makePill(this, engName, sel);
+            pill.setTextSize(11);
+            pill.setPadding(UiHelper.dp(this, 12), UiHelper.dp(this, 7),
+                    UiHelper.dp(this, 12), UiHelper.dp(this, 7));
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (i > 0) plp.leftMargin = UiHelper.dp(this, 6);
+            pill.setLayoutParams(plp);
+            labPills[i] = pill;
+            pill.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    eng.setSoundEngine(engName);
+                    UniversalPlayer ap = activePlayer();
+                    if (ap != null && activePrepared()) {
+                        ap.ensureSoundLabDspActive(eng);
+                    }
+                    refreshHeaderState();
+                    for (int k = 0; k < labPills.length; k++) {
+                        boolean onPill = (k == li);
+                        labPills[k].setTextColor(onPill
+                                ? (UiHelper.isLightTheme(PlayerActivity.this) ? 0xFFFFFFFF : UiHelper.BG_DARK)
+                                : UiHelper.TEXT_SECONDARY);
+                        labPills[k].setBackground(onPill
+                                ? UiHelper.roundRectPx(PlayerActivity.this, UiHelper.ACCENT, 18)
+                                : UiHelper.borderedRectPx(PlayerActivity.this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 18));
+                    }
+                    showHud("🎛 Sound Lab: " + engName);
+                }
+            });
+            labRow.addView(pill);
+        }
+        labScroll.addView(labRow);
+        box.addView(labScroll);
+
         LinearLayout eqRow = new LinearLayout(this);
         eqRow.setOrientation(LinearLayout.HORIZONTAL);
         final String[] eqNames = {"Dolby Movie", "Deep Bass", "Clear Vocal", "Live Concert", "Flat"};
@@ -3455,7 +3510,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
         // Studio Action Rows
         String[] actTitles = {
-                "⚡  Full Dolby Atmos & 10-Band EQ Studio",
+                "🎛  Open Full Sound Lab (7 Engines)",
+                "⚡  Dolby Atmos Studio & EQ",
                 "🎚  Mood, Tempo Speed & Pitch Studio",
                 "🌊  8-Mode Visualizer Style & Colors",
                 "🎨  25 HD Studio Covers",
@@ -3480,11 +3536,21 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             rowTv.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     dlg.dismiss();
-                    if (aIdx == 0) showAtmosOverlay();
-                    else if (aIdx == 1) showMoodSpeedPitchDialog();
-                    else if (aIdx == 2) showVisualizerStudioDialog();
-                    else if (aIdx == 3) showStudioCoverGalleryDialog();
-                    else if (aIdx == 4) showQueueOverlay();
+                    if (aIdx == 0) {
+                        UniversalPlayer mp = activePlayer();
+                        int sid = (mp != null && activePrepared()) ? mp.getAudioSessionId() : 0;
+                        DolbyDialogHelper.showSoundLabDialog(PlayerActivity.this, activeAtmosEngine(), sid, new Runnable() {
+                            @Override public void run() {
+                                UniversalPlayer ap = activePlayer();
+                                if (ap != null && activePrepared()) ap.ensureSoundLabDspActive(activeAtmosEngine());
+                                refreshHeaderState();
+                            }
+                        });
+                    } else if (aIdx == 1) showAtmosOverlay();
+                    else if (aIdx == 2) showMoodSpeedPitchDialog();
+                    else if (aIdx == 3) showVisualizerStudioDialog();
+                    else if (aIdx == 4) showStudioCoverGalleryDialog();
+                    else if (aIdx == 5) showQueueOverlay();
                     else showSleepTimerDialog();
                 }
             });
@@ -4106,8 +4172,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         }
         DolbyAudioEngine eng = activeAtmosEngine();
         boolean on = eng.isAtmosEnabled();
-        String ch = eng.isAtmos71Enabled() ? " 7.1" : "";
-        atmosBadgeTv.setText(on ? "Atmos" + ch + " · " + eng.getProfile() : "Atmos OFF");
+        atmosBadgeTv.setText(on ? eng.getShortEngineBadge() + " · " + eng.getProfile() : "Sound Lab OFF");
         eng.applySpeakerBalance(activePlayer());
         if (on) {
             int endCol = UiHelper.blendColor(UiHelper.ACCENT, UiHelper.PURPLE, 0.45f);

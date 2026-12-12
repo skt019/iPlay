@@ -511,7 +511,7 @@ public class MainActivity extends Activity {
         atmosPillTv.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                DolbyDialogHelper.showDialog(MainActivity.this, atmosEngine, 0, new Runnable() {
+                DolbyDialogHelper.showSoundLabDialog(MainActivity.this, atmosEngine, 0, new Runnable() {
                     @Override public void run() { refreshAtmosPill(); }
                 });
             }
@@ -546,6 +546,26 @@ public class MainActivity extends Activity {
             }
         });
         topBar.addView(refreshBtn);
+
+        ImageView settingsTopBtn = new ImageView(this);
+        settingsTopBtn.setScaleType(ImageView.ScaleType.CENTER);
+        settingsTopBtn.setImageDrawable(UiHelper.makeSettingsGearDrawable(this, 18, Color.parseColor("#38BDF8")));
+        settingsTopBtn.setBackground(UiHelper.makeGradientCard(
+                this,
+                UiHelper.blendColor(UiHelper.BG_ELEVATED, Color.parseColor("#0284C7"), 0.22f),
+                UiHelper.BG_ELEVATED,
+                UiHelper.withAlpha(Color.parseColor("#38BDF8"), 120), 1, 18));
+        LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(
+                UiHelper.dp(this, 34), UiHelper.dp(this, 34));
+        stLp.leftMargin = UiHelper.dp(this, 6);
+        settingsTopBtn.setLayoutParams(stLp);
+        settingsTopBtn.setElevation(UiHelper.dp(this, 2));
+        settingsTopBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, SettingsActivity.class));
+            }
+        });
+        topBar.addView(settingsTopBtn);
 
         final TextView moreBtn = new TextView(this);
         moreBtn.setText("⋮");
@@ -1234,43 +1254,43 @@ public class MainActivity extends Activity {
         popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         popup.setElevation(UiHelper.dp(this, 8));
 
-        addMenuRow(card, "🌐 Play Stream / IPTV URL", new Runnable() {
-            @Override public void run() {
-                popup.dismiss();
-                openStreamUrlDialog();
-            }
-        });
-        addMenuRow(card, "⚙  Settings", new Runnable() {
+        addMenuRowWithIcon(card, UiHelper.makeSettingsGearDrawable(this, 16, UiHelper.ACCENT), "Settings", new Runnable() {
             @Override public void run() {
                 popup.dismiss();
                 startActivity(new Intent(MainActivity.this, SettingsActivity.class));
             }
         });
-        addMenuRow(card, "⚡ Dolby Atmos Studio", new Runnable() {
+        addMenuRow(card, "🎛  Sound Lab (Atmos • DTS:X • 360°)", new Runnable() {
             @Override public void run() {
                 popup.dismiss();
-                DolbyDialogHelper.showDialog(MainActivity.this, atmosEngine, 0, new Runnable() {
+                DolbyDialogHelper.showSoundLabDialog(MainActivity.this, atmosEngine, 0, new Runnable() {
                     @Override public void run() { refreshAtmosPill(); }
                 });
             }
         });
-        addMenuRow(card, "🎨 Change Theme", new Runnable() {
+        addMenuRow(card, "🎨  Change Theme", new Runnable() {
             @Override public void run() {
                 popup.dismiss();
                 showQuickThemePicker();
             }
         });
-        addMenuRow(card, "📊 Library Stats", new Runnable() {
+        addMenuRow(card, "📊  Library Stats", new Runnable() {
             @Override public void run() {
                 popup.dismiss();
                 showLibraryStatsDialog();
             }
         });
-        addMenuRow(card, "🔄 Rescan Videos & Music", new Runnable() {
+        addMenuRow(card, "🔄  Rescan Videos & Music", new Runnable() {
             @Override public void run() {
                 popup.dismiss();
                 reloadLibraryAsync(true);
                 Toast.makeText(MainActivity.this, "Rescanning phone storage…", Toast.LENGTH_SHORT).show();
+            }
+        });
+        addMenuRow(card, "🌐  Play Stream / IPTV URL", new Runnable() {
+            @Override public void run() {
+                popup.dismiss();
+                openStreamUrlDialog();
             }
         });
         addMenuRow(card, "✨ What's New", new Runnable() {
@@ -1347,6 +1367,31 @@ public class MainActivity extends Activity {
         parent.addView(tv);
     }
 
+    private void addMenuRowWithIcon(LinearLayout parent, android.graphics.drawable.Drawable icon, String label, final Runnable action) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(UiHelper.dp(this, 14), UiHelper.dp(this, 10),
+                UiHelper.dp(this, 14), UiHelper.dp(this, 10));
+        ImageView iv = new ImageView(this);
+        iv.setImageDrawable(icon);
+        LinearLayout.LayoutParams iLp = new LinearLayout.LayoutParams(
+                UiHelper.dp(this, 18), UiHelper.dp(this, 18));
+        iLp.rightMargin = UiHelper.dp(this, 10);
+        iv.setLayoutParams(iLp);
+        row.addView(iv);
+        TextView tv = new TextView(this);
+        tv.setText(label);
+        tv.setTextSize(14);
+        tv.setTypeface(null, Typeface.BOLD);
+        tv.setTextColor(UiHelper.TEXT_PRIMARY);
+        row.addView(tv);
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { action.run(); }
+        });
+        parent.addView(row);
+    }
+
     private void openContactEmail() {
         try {
             Intent email = new Intent(Intent.ACTION_SENDTO);
@@ -1409,8 +1454,8 @@ public class MainActivity extends Activity {
 
     private void refreshAtmosPill() {
         boolean on = atmosEngine.isAtmosEnabled();
-        String ch = atmosEngine.isAtmos71Enabled() ? " 7.1" : "";
-        atmosPillTv.setText(on ? "Atmos" + ch + " · " + atmosEngine.getProfile() : "Atmos OFF");
+        String badge = atmosEngine.getShortEngineBadge();
+        atmosPillTv.setText(on ? badge + " · " + atmosEngine.getProfile() : "Sound Lab OFF");
         if (on) {
             int endCol = UiHelper.blendColor(UiHelper.ACCENT, UiHelper.PURPLE, 0.45f);
             atmosPillTv.setTextColor(UiHelper.contrastTextOn(UiHelper.blendColor(UiHelper.ACCENT, endCol, 0.5f)));
@@ -2046,7 +2091,7 @@ public class MainActivity extends Activity {
             });
             bar.addView(syncBtn);
 
-            TextView srcBtn = UiHelper.makePill(this, "⚙", false);
+            TextView srcBtn = UiHelper.makePill(this, "🌐 URL", false);
             srcBtn.setTextSize(10.5f);
             LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -2762,7 +2807,7 @@ public class MainActivity extends Activity {
                 rowType = GRID_IPTV_CHANNEL;
             }
             if (iptvStore.getSourceUrls().isEmpty() && iptvStore.getTotalChannelCount() == 0) {
-                emptyTv.setText("No IPTV source. Tap ⚙ to add an M3U URL, or Sync to load channels.");
+                emptyTv.setText("No IPTV source. Tap 🌐 URL to add an M3U URL, or Sync to load channels.");
             } else if (liveCategoriesHome) {
                 emptyTv.setText("No categories yet. Tap 🔄 Sync to load Live TV channels.");
             } else {

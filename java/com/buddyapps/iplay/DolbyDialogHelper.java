@@ -62,7 +62,7 @@ public class DolbyDialogHelper {
         titleBox.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView title = new TextView(activity);
-        title.setText("Dolby Atmos Studio");
+        title.setText("🎛 " + engine.getSoundEngine());
         title.setTextSize(17);
         title.setTypeface(null, Typeface.BOLD);
         title.setTextColor(UiHelper.TEXT_PRIMARY);
@@ -74,6 +74,20 @@ public class DolbyDialogHelper {
         statusTv.setTextColor(UiHelper.ACCENT);
         titleBox.addView(statusTv);
         header.addView(titleBox);
+
+        TextView labChip = UiHelper.makePill(activity, "Sound Lab", false);
+        labChip.setTextSize(10.5f);
+        LinearLayout.LayoutParams lcLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lcLp.rightMargin = UiHelper.dp(activity, 8);
+        labChip.setLayoutParams(lcLp);
+        labChip.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (onClose != null) onClose.run();
+                showSoundLabDialog(activity, engine, audioSessionId, onStateChanged);
+            }
+        });
+        header.addView(labChip);
 
         Switch masterSwitch = new Switch(activity);
         masterSwitch.setChecked(engine.isAtmosEnabled());
@@ -730,6 +744,197 @@ public class DolbyDialogHelper {
         AlertDialog dlg = new AlertDialog.Builder(activity)
                 .setView(panel)
                 .create();
+        holder[0] = dlg;
+        dlg.show();
+        if (dlg.getWindow() != null) {
+            dlg.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        }
+    }
+
+    /** Unified Sound Lab: Dolby Atmos Studio, DTS:X, Eclipsa Audio, Auro-3D, DTS Virtual, Sony 360 Reality Audio, Apple Spatial Audio. */
+    public static void showSoundLabDialog(
+            final Activity activity,
+            final DolbyAudioEngine engine,
+            final int sessionId,
+            final Runnable onChanged) {
+        final AlertDialog[] holder = new AlertDialog[1];
+        ScrollView sv = new ScrollView(activity);
+        sv.setBackground(UiHelper.borderedRectPx(
+                activity, UiHelper.BG_MODAL, UiHelper.ACCENT_DIM, 1, 20));
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = UiHelper.dp(activity, 16);
+        box.setPadding(pad, pad, pad, pad);
+        sv.addView(box);
+
+        LinearLayout hdrRow = new LinearLayout(activity);
+        hdrRow.setOrientation(LinearLayout.HORIZONTAL);
+        hdrRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        LinearLayout tCol = new LinearLayout(activity);
+        tCol.setOrientation(LinearLayout.VERTICAL);
+        tCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView head = new TextView(activity);
+        head.setText("🎛 Sound Lab");
+        head.setTextColor(UiHelper.TEXT_PRIMARY);
+        head.setTextSize(18);
+        head.setTypeface(null, Typeface.BOLD);
+        tCol.addView(head);
+
+        final TextView subTv = new TextView(activity);
+        subTv.setText("Active: " + engine.getSoundEngine() + " • " + engine.getActiveOutputRoute().shortBadge);
+        subTv.setTextColor(UiHelper.ACCENT);
+        subTv.setTextSize(11.5f);
+        tCol.addView(subTv);
+        hdrRow.addView(tCol);
+
+        Switch masterSw = new Switch(activity);
+        masterSw.setChecked(engine.isAtmosEnabled());
+        masterSw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(CompoundButton b, boolean checked) {
+                engine.setAtmosEnabled(checked);
+                subTv.setText((checked ? "Active: " + engine.getSoundEngine() : "Sound Lab Bypass")
+                        + " • " + engine.getActiveOutputRoute().shortBadge);
+                if (onChanged != null) onChanged.run();
+            }
+        });
+        hdrRow.addView(masterSw);
+        box.addView(hdrRow);
+
+        TextView tip = new TextView(activity);
+        tip.setText("Tap any spatial audio architecture to activate its live acoustic tuning & DSP soundstage:");
+        tip.setTextColor(UiHelper.TEXT_SECONDARY);
+        tip.setTextSize(11.5f);
+        LinearLayout.LayoutParams tpLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tpLp.topMargin = UiHelper.dp(activity, 6);
+        tpLp.bottomMargin = UiHelper.dp(activity, 10);
+        tip.setLayoutParams(tpLp);
+        box.addView(tip);
+
+        final String[] engines = DolbyAudioEngine.SOUND_LAB_ENGINES;
+        final String[] descs = DolbyAudioEngine.SOUND_LAB_SUBTITLES;
+        final String[] icons = {"🎧", "🎬", "🌐", "🏛", "🔊", "🔮", "🎵"};
+        final LinearLayout[] cards = new LinearLayout[engines.length];
+        final TextView[] checks = new TextView[engines.length];
+
+        final Runnable syncCards = new Runnable() {
+            @Override public void run() {
+                String active = engine.getSoundEngine();
+                for (int i = 0; i < cards.length; i++) {
+                    boolean sel = engines[i].equals(active) && engine.isAtmosEnabled();
+                    cards[i].setBackground(UiHelper.borderedRectPx(
+                            activity,
+                            sel ? UiHelper.blendColor(UiHelper.BG_ELEVATED, UiHelper.ACCENT, 0.16f) : UiHelper.BG_ELEVATED,
+                            sel ? UiHelper.ACCENT : UiHelper.BORDER_SUBTLE,
+                            sel ? 2 : 1, 14));
+                    checks[i].setText(sel ? "✓ ACTIVE" : "Select");
+                    checks[i].setTextColor(sel ? UiHelper.ACCENT : UiHelper.TEXT_SECONDARY);
+                }
+            }
+        };
+
+        for (int i = 0; i < engines.length; i++) {
+            final int idx = i;
+            LinearLayout card = new LinearLayout(activity);
+            card.setOrientation(LinearLayout.HORIZONTAL);
+            card.setGravity(Gravity.CENTER_VERTICAL);
+            int cp = UiHelper.dp(activity, 12);
+            card.setPadding(cp, UiHelper.dp(activity, 10), cp, UiHelper.dp(activity, 10));
+            LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            cLp.bottomMargin = UiHelper.dp(activity, 7);
+            card.setLayoutParams(cLp);
+
+            TextView ico = new TextView(activity);
+            ico.setText(icons[i]);
+            ico.setTextSize(19);
+            ico.setGravity(Gravity.CENTER);
+            ico.setLayoutParams(new LinearLayout.LayoutParams(UiHelper.dp(activity, 34), UiHelper.dp(activity, 34)));
+            card.addView(ico);
+
+            LinearLayout cCol = new LinearLayout(activity);
+            cCol.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams ccLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            ccLp.leftMargin = UiHelper.dp(activity, 8);
+            ccLp.rightMargin = UiHelper.dp(activity, 8);
+            cCol.setLayoutParams(ccLp);
+
+            TextView cTitle = new TextView(activity);
+            cTitle.setText(engines[i]);
+            cTitle.setTextColor(UiHelper.TEXT_PRIMARY);
+            cTitle.setTextSize(14);
+            cTitle.setTypeface(null, Typeface.BOLD);
+            cCol.addView(cTitle);
+
+            TextView cSub = new TextView(activity);
+            cSub.setText(descs[i]);
+            cSub.setTextColor(UiHelper.TEXT_SECONDARY);
+            cSub.setTextSize(11);
+            cCol.addView(cSub);
+            card.addView(cCol);
+
+            TextView stTv = new TextView(activity);
+            stTv.setTextSize(10.5f);
+            stTv.setTypeface(null, Typeface.BOLD);
+            card.addView(stTv);
+
+            cards[i] = card;
+            checks[i] = stTv;
+            card.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    engine.setSoundEngine(engines[idx]);
+                    subTv.setText("Active: " + engines[idx] + " • " + engine.getActiveOutputRoute().shortBadge);
+                    syncCards.run();
+                    if (onChanged != null) onChanged.run();
+                    Toast.makeText(activity, "🎛 Sound Lab: " + engines[idx] + " Activated", Toast.LENGTH_SHORT).show();
+                }
+            });
+            box.addView(card);
+        }
+        syncCards.run();
+
+        LinearLayout actRow = new LinearLayout(activity);
+        actRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams arLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        arLp.topMargin = UiHelper.dp(activity, 8);
+        actRow.setLayoutParams(arLp);
+
+        Button eqBtn = new Button(activity);
+        eqBtn.setText("Customize EQ & 7.1 ›");
+        eqBtn.setAllCaps(false);
+        eqBtn.setTextSize(12);
+        eqBtn.setTextColor(UiHelper.TEXT_PRIMARY);
+        eqBtn.setBackground(UiHelper.borderedRectPx(
+                activity, UiHelper.BG_ELEVATED, UiHelper.ACCENT_DIM, 1, 12));
+        eqBtn.setLayoutParams(new LinearLayout.LayoutParams(0, UiHelper.dp(activity, 42), 1.4f));
+        eqBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (holder[0] != null) holder[0].dismiss();
+                showDialog(activity, engine, sessionId, onChanged);
+            }
+        });
+        actRow.addView(eqBtn);
+
+        Button doneBtn = new Button(activity);
+        doneBtn.setText("Done");
+        doneBtn.setAllCaps(false);
+        doneBtn.setTextSize(12);
+        doneBtn.setTypeface(null, Typeface.BOLD);
+        doneBtn.setTextColor(UiHelper.isLightTheme(activity) ? 0xFFFFFFFF : UiHelper.BG_DARK);
+        doneBtn.setBackground(UiHelper.roundRectPx(activity, UiHelper.ACCENT, 12));
+        LinearLayout.LayoutParams dbLp = new LinearLayout.LayoutParams(0, UiHelper.dp(activity, 42), 1f);
+        dbLp.leftMargin = UiHelper.dp(activity, 8);
+        doneBtn.setLayoutParams(dbLp);
+        doneBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { if (holder[0] != null) holder[0].dismiss(); }
+        });
+        actRow.addView(doneBtn);
+        box.addView(actRow);
+
+        AlertDialog dlg = new AlertDialog.Builder(activity).setView(sv).create();
         holder[0] = dlg;
         dlg.show();
         if (dlg.getWindow() != null) {

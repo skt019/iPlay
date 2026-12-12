@@ -584,6 +584,18 @@ public class UniversalPlayer {
             if (!probed.isEmpty()) ext = probed;
         }
         if (FORCE_VLC_EXTS.contains(ext)) return true;
+        SettingsStore st = new SettingsStore(appCtx);
+        DolbyAudioEngine eng = new DolbyAudioEngine(appCtx);
+        if (audioOnly && Build.VERSION.SDK_INT >= 31 && eng.isAtmosEnabled()
+                && !st.isSpatial8dEnabled()
+                && Math.abs(st.getAudioPitch() - 1.0f) < 0.02f
+                && isVlcAvailable(appCtx)) {
+            return true;
+        }
+        if (!audioOnly && Build.VERSION.SDK_INT >= 31 && eng.isCustomSoundLabEngine()
+                && isVlcAvailable(appCtx)) {
+            return true;
+        }
         if (PROBE_VLC_EXTS.contains(ext)) {
             return hasUnsupportedTrackInMediaExtractor(uriStr);
         }
@@ -1141,6 +1153,19 @@ public class UniversalPlayer {
         } catch (Throwable ignored) {}
     }
 
+    public void ensureSoundLabDspActive(DolbyAudioEngine eng) {
+        if (released || eng == null) return;
+        if (usingVlc) {
+            applyDolbyToVlcIfNeeded(eng);
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 31 && eng.isAtmosEnabled()
+                && !eng.isSpatial8dMode() && Math.abs(currentPitch - 1.0f) < 0.02f
+                && !isHttpStream(currentUriStr) && isVlcAvailable(appCtx)) {
+            switchDecoderMode(DECODER_SW);
+        }
+    }
+
     /** Sync Dolby Atmos EQ / Bass / Clarity / Dialogue / Night profile into LibVLC's 10-band Equalizer. */
     public void applyDolbyToVlcIfNeeded(DolbyAudioEngine eng) {
         if (!usingVlc || vlcMp == null || eng == null || released) return;
@@ -1170,7 +1195,9 @@ public class UniversalPlayer {
             float surroundAirDeltaDb = ((surroundScale - 0.75f) * 5.4f + (heightScale - 0.5f) * 3.0f) * btScale;
             boolean night = eng.isNightMode();
             int volBoost = eng.getVolumeBoostPct();
-            float preampDb = Math.max(-4f, Math.min(8f, (volBoost - 100) * 0.14f + (night ? 3.5f : 0f) + (widthScale - 0.7f) * 1.6f));
+            float preampDb = Math.max(-4f, Math.min(8f,
+                    (volBoost - 100) * 0.14f + (night ? 3.5f : 0f)
+                            + (widthScale - 0.7f) * 1.6f + eng.getEnginePreampOffsetDb()));
             eq.setPreAmp(preampDb);
 
             int bands = org.videolan.libvlc.MediaPlayer.Equalizer.getBandCount();
@@ -1200,6 +1227,9 @@ public class UniversalPlayer {
                 if (night) {
                     if (hz <= 180f) db -= 3.2f;
                     else if (hz >= 600f && hz <= 3500f) db += 2.2f;
+                }
+                if (!DolbyAudioEngine.PROFILE_CUSTOM.equals(prof)) {
+                    db += eng.getEngineBandDeltaDb(hz) * btScale;
                 }
                 eq.setAmp(b, Math.max(-12f, Math.min(12f, db)));
             }
