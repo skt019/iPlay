@@ -1,8 +1,3 @@
-• Music Player UI: Restored the full-bleed Hero Poster artwork with seamless bottom gradient fade, adaptive dark backdrop, clean title/artist header with Favourite & Lyrics buttons, Hero Capsule seekbar with Audio bitrate/codec pill, translucent frosted Pause/Prev/Next controls, and warm-accented Sound & Studio utility row.
-• IPTV: Faster stream startup, Live Guide and Favourites, a verified 1,708-channel lineup, in-player search/recent/favourite switching, swipe-up Similar Channels, one-tap reconnect, and smarter retry/recovery.
-• Library: 1/2/3/4-column layouts across tabs, pinch-to-zoom with saved per-tab choices, and smoother scrolling.
-• Visualizer & tuning: 8 visualizer styles, 6 palettes and beat reactivity; tempo/pitch controls with Lo-Fi, Vaporwave, Slowed+Reverb, Nightcore, Deep Vocal and Gym Boost presets.
-• Spatial audio: Seven Sound Lab engines with dedicated studios, distinct EQ and software spatial effects; Dolby height/stage controls and DTS:X Pro-inspired virtual speaker visualization.
-• Video: Side-edge brightness/volume gestures, Crop Fill, intro skip, Clear Voice, Blackout Audio Comfort Mode, playback/codec stats and clean Picture-in-Picture.
-• Themes & settings: Pure-black AMOLED, theme previews, eight organized settings hubs, video enhancement/resume, visualizer options, startup-tab selection and cache cleaner.
-• Stability & Performance: VLC/video-surface and OGG/OGA/Opus playback fixes, instant indexed library load with background rescan, and compressed bundled audio test.
+• DTS:X Pro Virtual Speaker Stage: Replaced the static white diagram in DTS:X Pro Studio with an interactive dark-theme 3-ring live virtual speaker field (LFE1/LFE2, orange ear-level ring, blue height ring, green overhead ring & 0h center) that animates with your active mode and sliders.
+• Music Player UI: Full-bleed Hero Poster artwork with seamless bottom gradient fade, adaptive dark backdrop, clean title/artist header, Hero Capsule seekbar, frosted Pause/Prev/Next controls, and centered utility row.
+• IPTV, Video & Sound Lab: 7 Sound Lab engines, 1,708 verified IPTV channels, Crop Fill, Blackout Mode, side-edge brightness/volume gestures, and playback stability fixes.

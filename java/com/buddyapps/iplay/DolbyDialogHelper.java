@@ -10,7 +10,9 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.RadialGradient;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
@@ -973,32 +975,6 @@ public class DolbyDialogHelper {
      * 3) 5 Engine-specific Studio Modes
      * 4) Engine-tailored acoustic controls & live sliders
      */
-    private static Bitmap loadDtsxProGraphic(Activity activity) {
-        BitmapFactory.Options bounds = new BitmapFactory.Options();
-        bounds.inJustDecodeBounds = true;
-        try (InputStream input = activity.getAssets().open("studios/dtsx_pro_speaker_layout.jpg")) {
-            BitmapFactory.decodeStream(input, null, bounds);
-        } catch (IOException e) {
-            Log.e("iPlaySoundLab", "Unable to read DTS:X Pro speaker graphic", e);
-            return null;
-        }
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
-
-        int sampleSize = 1;
-        while (bounds.outWidth / sampleSize > 900 || bounds.outHeight / sampleSize > 650) {
-            sampleSize *= 2;
-        }
-        BitmapFactory.Options decode = new BitmapFactory.Options();
-        decode.inSampleSize = sampleSize;
-        decode.inPreferredConfig = Bitmap.Config.RGB_565;
-        try (InputStream input = activity.getAssets().open("studios/dtsx_pro_speaker_layout.jpg")) {
-            return BitmapFactory.decodeStream(input, null, decode);
-        } catch (IOException e) {
-            Log.e("iPlaySoundLab", "Unable to decode DTS:X Pro speaker graphic", e);
-            return null;
-        }
-    }
-
     public static void showEngineStudioDialog(
             final Activity activity,
             final DolbyAudioEngine engine,
@@ -1082,36 +1058,25 @@ public class DolbyDialogHelper {
         tagLine.setLayoutParams(tlLp);
         box.addView(tagLine);
 
+        final DtsxProVirtualStageView[] dtsxStageHolder = {null};
         if (DolbyAudioEngine.ENGINE_DTS_X.equals(spec.name)) {
-            ImageView layoutGraphic = new ImageView(activity);
-            Bitmap graphic = loadDtsxProGraphic(activity);
-            if (graphic != null) {
-                layoutGraphic.setImageBitmap(graphic);
-                layoutGraphic.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                layoutGraphic.setAdjustViewBounds(true);
-                layoutGraphic.setBackground(UiHelper.borderedRectPx(
-                        activity, 0xFF10131B, UiHelper.withAlpha(spec.accentColor, 100), 1, 12));
-                layoutGraphic.setPadding(UiHelper.dp(activity, 4), UiHelper.dp(activity, 4),
-                        UiHelper.dp(activity, 4), UiHelper.dp(activity, 4));
-                LinearLayout.LayoutParams graphicLp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(activity, 144));
-                graphicLp.topMargin = UiHelper.dp(activity, 10);
-                layoutGraphic.setLayoutParams(graphicLp);
-                box.addView(layoutGraphic);
-            } else {
-                TextView graphicError = new TextView(activity);
-                graphicError.setText("DTS:X Pro speaker layout graphic could not be loaded.");
-                graphicError.setTextColor(UiHelper.TEXT_SECONDARY);
-                graphicError.setTextSize(10.5f);
-                box.addView(graphicError);
-            }
+            DtsxProVirtualStageView stageView = new DtsxProVirtualStageView(activity, engine);
+            stageView.setBackground(UiHelper.borderedRectPx(
+                    activity, 0xFF0A0E17, UiHelper.withAlpha(spec.accentColor, 110), 1, 14));
+            LinearLayout.LayoutParams stageLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(activity, 250));
+            stageLp.topMargin = UiHelper.dp(activity, 10);
+            stageView.setLayoutParams(stageLp);
+            dtsxStageHolder[0] = stageView;
+            box.addView(stageView);
+
             TextView graphicNote = new TextView(activity);
-            graphicNote.setText("Music shows an animated virtual speaker focus. Stereo tracks do not expose real per-speaker channel activity.");
+            graphicNote.setText("Live 3-ring DTS:X Pro virtual speaker stage — reacts to your active tuning mode & sliders. Tap any speaker to inspect.");
             graphicNote.setTextColor(UiHelper.TEXT_SECONDARY);
             graphicNote.setTextSize(10f);
             LinearLayout.LayoutParams noteLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            noteLp.topMargin = UiHelper.dp(activity, 4);
+            noteLp.topMargin = UiHelper.dp(activity, 5);
             graphicNote.setLayoutParams(noteLp);
             box.addView(graphicNote);
         }
@@ -1230,6 +1195,9 @@ public class DolbyDialogHelper {
                         modeDescTv.setText("✓ " + spec.modeNames[i] + ": " + spec.modeDescs[i]);
                     }
                 }
+                if (dtsxStageHolder[0] != null) {
+                    dtsxStageHolder[0].invalidate();
+                }
             }
         };
 
@@ -1288,6 +1256,8 @@ public class DolbyDialogHelper {
                 if (!engine.isAtmosEnabled() || !spec.name.equals(engine.getSoundEngine())) {
                     engine.applyEngineMode(spec.name, chosenMode[0]);
                     syncTopBannerAndModes.run();
+                } else if (dtsxStageHolder[0] != null) {
+                    dtsxStageHolder[0].invalidate();
                 }
                 if (onChanged != null) onChanged.run();
             }
@@ -2764,6 +2734,287 @@ public class DolbyDialogHelper {
 
             if (surroundOn && isAttachedToWindow()) {
                 postInvalidateDelayed(36);
+            }
+        }
+    }
+
+    /**
+     * Interactive dark-theme 3-ring DTS:X Pro virtual speaker field matching the 30.2-style
+     * layout (LFE1/LFE2 + outer orange ear-level ring + middle blue height ring + inner green
+     * overhead ring + center 0h listener) with live sound-reactive virtual waves.
+     */
+    private static final class DtsxProVirtualStageView extends View {
+        private static final class Node {
+            final String code;
+            final String role;
+            final int tier; // 0=LFE, 1=outer orange, 2=inner-front orange, 3=blue height, 4=green top, 5=center 0h
+            final float angleDeg;
+            final float radiusFrac;
+            float x;
+            float y;
+
+            Node(String code, String role, int tier, float angleDeg, float radiusFrac) {
+                this.code = code;
+                this.role = role;
+                this.tier = tier;
+                this.angleDeg = angleDeg;
+                this.radiusFrac = radiusFrac;
+            }
+        }
+
+        private static final Node[] NODES = {
+                // Subwoofers (top corners)
+                new Node("LFE1", "Left Sub-Bass LFE", 0, -135f, 1.18f),
+                new Node("LFE2", "Right Sub-Bass LFE", 0, -45f, 1.18f),
+                // Outer Orange Ear-Level Ring (14 channels)
+                new Node("C", "Center Vocal", 1, -90f, 1.0f),
+                new Node("Rc", "Right Center", 1, -67f, 1.0f),
+                new Node("R", "Front Right", 1, -43f, 1.0f),
+                new Node("Rw", "Right Wide", 1, -18f, 1.0f),
+                new Node("Rss", "Right Side Surround", 1, 4f, 1.0f),
+                new Node("Rs", "Right Surround", 1, 28f, 1.0f),
+                new Node("Rsr", "Right Surround Rear", 1, 56f, 1.0f),
+                new Node("Cs", "Center Surround Rear", 1, 90f, 1.0f),
+                new Node("Lsr", "Left Surround Rear", 1, 124f, 1.0f),
+                new Node("Ls", "Left Surround", 1, 152f, 1.0f),
+                new Node("Lss", "Left Side Surround", 1, 176f, 1.0f),
+                new Node("Lw", "Left Wide", 1, -162f, 1.0f),
+                new Node("L", "Front Left", 1, -137f, 1.0f),
+                new Node("Lc", "Left Center", 1, -113f, 1.0f),
+                // Inner-Front Ear-Level (Lb, Cb, Rb)
+                new Node("Lb", "Left Back-Front", 2, -124f, 0.80f),
+                new Node("Cb", "Center Boom", 2, -90f, 0.80f),
+                new Node("Rb", "Right Back-Front", 2, -56f, 0.80f),
+                // Middle Blue Height Ring (8 channels)
+                new Node("Ch", "Center Height", 3, -90f, 0.61f),
+                new Node("Rh", "Right Front Height", 3, -42f, 0.61f),
+                new Node("Rhs", "Right Height Side", 3, 0f, 0.61f),
+                new Node("Rhr", "Right Height Rear", 3, 46f, 0.61f),
+                new Node("Chr", "Center Height Rear", 3, 90f, 0.61f),
+                new Node("Lhr", "Left Height Rear", 3, 134f, 0.61f),
+                new Node("Lhs", "Left Height Side", 3, 180f, 0.61f),
+                new Node("Lh", "Left Front Height", 3, -138f, 0.61f),
+                // Inner Green Overhead Ring (4 channels + 0h center)
+                new Node("Ltf", "Left Top Front", 4, -135f, 0.30f),
+                new Node("Rtf", "Right Top Front", 4, -45f, 0.30f),
+                new Node("Rtr", "Right Top Rear", 4, 45f, 0.30f),
+                new Node("Ltr", "Left Top Rear", 4, 135f, 0.30f),
+                new Node("0h", "Overhead Zenith", 5, 0f, 0f)
+        };
+
+        private final DolbyAudioEngine engine;
+        private final float d;
+        private final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint wavePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint badgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF boxRect = new RectF();
+        private final RectF arcRect = new RectF();
+        private float animPhase = 0f;
+        private int tappedIndex = -1;
+
+        DtsxProVirtualStageView(Context ctx, DolbyAudioEngine engine) {
+            super(ctx);
+            this.engine = engine;
+            this.d = ctx.getResources().getDisplayMetrics().density;
+            ringPaint.setStyle(Paint.Style.STROKE);
+            wavePaint.setStyle(Paint.Style.STROKE);
+            wavePaint.setStrokeCap(Paint.Cap.ROUND);
+            textPaint.setTextAlign(Paint.Align.CENTER);
+            textPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        }
+
+        private float dp(float v) { return v * d; }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent event) {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                float tx = event.getX();
+                float ty = event.getY();
+                int best = -1;
+                float bestDist = dp(24f);
+                for (int i = 0; i < NODES.length; i++) {
+                    float dist = (float) Math.hypot(tx - NODES[i].x, ty - NODES[i].y);
+                    if (dist < bestDist) {
+                        bestDist = dist;
+                        best = i;
+                    }
+                }
+                tappedIndex = (best == tappedIndex) ? -1 : best;
+                invalidate();
+                return true;
+            }
+            return super.onTouchEvent(event);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float w = getWidth();
+            float h = getHeight();
+            if (w <= 0 || h <= 0) return;
+
+            boolean isActive = engine.isAtmosEnabled()
+                    && DolbyAudioEngine.ENGINE_DTS_X.equals(engine.getSoundEngine());
+            if (isActive) {
+                animPhase = (animPhase + 0.085f) % 628.318f;
+            }
+
+            float upmix = 0.35f + 0.65f * (engine.getSurroundStrength() / 1000f);
+            float lfe = 0.35f + 0.65f * (engine.getBassStrength() / 1000f);
+            float dialog = 0.35f + 0.65f * (engine.getDialogueBoost() / 1000f);
+            float clarity = 0.35f + 0.65f * (engine.getCrystalClarity() / 1000f);
+            String mode = engine.getSelectedEngineMode(DolbyAudioEngine.ENGINE_DTS_X);
+
+            float cx = w * 0.5f;
+            float cy = h * 0.465f;
+            float outerR = Math.min(w * 0.39f, h * 0.385f);
+
+            int orange = Color.parseColor("#F97316");
+            int blue = Color.parseColor("#3B82F6");
+            int green = Color.parseColor("#22C55E");
+            int teal = Color.parseColor("#14B8A6");
+
+            // Subtle ambient dark stage glow
+            glowPaint.setStyle(Paint.Style.FILL);
+            glowPaint.setShader(new RadialGradient(
+                    cx, cy, outerR * 1.35f,
+                    new int[]{
+                            Color.argb(isActive ? 75 : 28, 249, 115, 22),
+                            Color.argb(isActive ? 34 : 12, 59, 130, 246),
+                            Color.TRANSPARENT
+                    },
+                    new float[]{0f, 0.58f, 1f},
+                    Shader.TileMode.CLAMP));
+            canvas.drawCircle(cx, cy, outerR * 1.35f, glowPaint);
+            glowPaint.setShader(null);
+
+            // 3 Concentric Ring Tracks
+            ringPaint.setStrokeWidth(dp(1.4f));
+            ringPaint.setColor(Color.argb(isActive ? 175 : 70, 249, 115, 22));
+            canvas.drawCircle(cx, cy, outerR, ringPaint);
+
+            ringPaint.setStrokeWidth(dp(1.1f));
+            ringPaint.setColor(Color.argb(isActive ? 155 : 60, 59, 130, 246));
+            canvas.drawCircle(cx, cy, outerR * 0.61f, ringPaint);
+
+            ringPaint.setStrokeWidth(dp(1.0f));
+            ringPaint.setColor(Color.argb(isActive ? 145 : 55, 34, 197, 94));
+            canvas.drawCircle(cx, cy, outerR * 0.30f, ringPaint);
+
+            // Expanding virtual sound pulse ring from center when active
+            if (isActive) {
+                float pFrac = (animPhase * 0.28f) % 1.0f;
+                ringPaint.setStrokeWidth(dp(1.6f));
+                ringPaint.setColor(Color.argb(Math.round((1f - pFrac) * 95 * upmix), 251, 146, 60));
+                canvas.drawCircle(cx, cy, outerR * (0.16f + pFrac * 0.86f), ringPaint);
+            }
+
+            // Compute active sweep focus
+            int sweepIdx = isActive ? ((int) (animPhase * 1.4f) % (NODES.length - 1)) : -1;
+            int focusIdx = (tappedIndex >= 0) ? tappedIndex : sweepIdx;
+
+            for (int i = 0; i < NODES.length; i++) {
+                Node n = NODES[i];
+                if (n.tier == 0) {
+                    n.x = cx + (i == 0 ? -outerR * 1.10f : outerR * 1.10f);
+                    n.y = cy - outerR * 0.84f;
+                } else if (n.tier == 5) {
+                    n.x = cx;
+                    n.y = cy;
+                } else {
+                    double rad = Math.toRadians(n.angleDeg);
+                    n.x = cx + (float) Math.cos(rad) * outerR * n.radiusFrac;
+                    n.y = cy + (float) Math.sin(rad) * outerR * n.radiusFrac;
+                }
+
+                int baseCol = (n.tier == 0) ? teal
+                        : (n.tier <= 2 ? orange : (n.tier == 3 ? blue : green));
+
+                float tierBoost = (n.tier == 0) ? lfe
+                        : ((n.tier == 1 || n.tier == 2)
+                                ? ("C".equals(n.code) || "Cb".equals(n.code) ? dialog : upmix)
+                                : (n.tier == 3 ? ("Ch".equals(n.code) ? dialog : upmix) : clarity));
+
+                float pulse = isActive
+                        ? 0.45f + 0.55f * Math.max(0f, (float) Math.sin(animPhase * 2.4f - i * 0.42f))
+                        : 0.25f;
+                boolean focused = (i == focusIdx);
+                float energy = isActive ? Math.min(1f, (0.35f + 0.65f * pulse) * tierBoost) : 0.25f;
+
+                // Sound wave beam & traveling arcs toward center seat (skip center 0h)
+                if (n.tier != 5 && isActive && (focused || pulse > 0.62f)) {
+                    float dx = cx - n.x;
+                    float dy = cy - n.y;
+                    float dist = Math.max(1f, (float) Math.hypot(dx, dy));
+                    float aimDeg = (float) Math.toDegrees(Math.atan2(dy, dx));
+                    wavePaint.setStrokeWidth(dp(focused ? 1.5f : 0.9f));
+                    wavePaint.setColor(Color.argb(Math.round((focused ? 150 : 65) * energy),
+                            Color.red(baseCol), Color.green(baseCol), Color.blue(baseCol)));
+                    canvas.drawLine(n.x, n.y, cx - (dx / dist) * dp(12f), cy - (dy / dist) * dp(12f), wavePaint);
+
+                    if (focused) {
+                        for (int wv = 0; wv < 2; wv++) {
+                            float t = ((animPhase * 0.48f) + wv * 0.5f) % 1.0f;
+                            float travel = dp(10f) + t * Math.max(dp(12f), dist - dp(24f));
+                            float waveR = dp(6f + t * 10f);
+                            float wx = n.x + (dx / dist) * travel;
+                            float wy = n.y + (dy / dist) * travel;
+                            wavePaint.setStrokeWidth(dp(1.8f));
+                            wavePaint.setColor(Color.argb(Math.round((1f - t) * 210),
+                                    Color.red(baseCol), Color.green(baseCol), Color.blue(baseCol)));
+                            arcRect.set(wx - waveR, wy - waveR, wx + waveR, wy + waveR);
+                            canvas.drawArc(arcRect, aimDeg - 32f, 64f, false, wavePaint);
+                        }
+                    }
+                }
+
+                // Glow halo behind active/focused speaker badge
+                if (isActive && (focused || energy > 0.65f)) {
+                    glowPaint.setStyle(Paint.Style.FILL);
+                    glowPaint.setColor(Color.argb(focused ? 115 : Math.round(50 * energy),
+                            Color.red(baseCol), Color.green(baseCol), Color.blue(baseCol)));
+                    canvas.drawCircle(n.x, n.y, dp(focused ? 14f : 10f), glowPaint);
+                }
+
+                // Speaker badge square/pill
+                float halfW = dp(n.tier == 0 ? 15f : (n.code.length() >= 3 ? 11.5f : 9.5f));
+                float halfH = dp(n.tier == 0 ? 9.5f : 7.5f);
+                boxRect.set(n.x - halfW, n.y - halfH, n.x + halfW, n.y + halfH);
+
+                badgePaint.setStyle(Paint.Style.FILL);
+                int fillAlpha = isActive ? Math.round(165 + 90 * energy) : 95;
+                badgePaint.setColor(Color.argb(fillAlpha,
+                        Color.red(baseCol), Color.green(baseCol), Color.blue(baseCol)));
+                canvas.drawRoundRect(boxRect, dp(3f), dp(3f), badgePaint);
+
+                if (focused && isActive) {
+                    ringPaint.setStrokeWidth(dp(1.4f));
+                    ringPaint.setColor(Color.WHITE);
+                    canvas.drawRoundRect(boxRect, dp(3f), dp(3f), ringPaint);
+                }
+
+                textPaint.setTextSize(dp(n.tier == 0 ? 7.5f : 6.8f));
+                textPaint.setColor(isActive ? Color.WHITE : Color.argb(180, 226, 232, 240));
+                canvas.drawText(n.code, n.x, n.y + dp(2.4f), textPaint);
+            }
+
+            // Bottom live status caption inside stage
+            textPaint.setTextSize(dp(8.8f));
+            if (isActive && focusIdx >= 0 && focusIdx < NODES.length) {
+                Node fn = NODES[focusIdx];
+                String prefix = (tappedIndex >= 0) ? "LOCKED" : "VIRTUAL";
+                textPaint.setColor(Color.parseColor("#FDBA74"));
+                canvas.drawText(prefix + " • " + fn.code + " (" + fn.role + ") • " + mode,
+                        cx, h - dp(8f), textPaint);
+            } else {
+                textPaint.setColor(Color.parseColor("#94A3B8"));
+                canvas.drawText("DTS:X PRO OFF • TAP ACTIVATE BELOW", cx, h - dp(8f), textPaint);
+            }
+
+            if (isActive && isAttachedToWindow()) {
+                postInvalidateDelayed(33);
             }
         }
     }

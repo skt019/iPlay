@@ -7610,90 +7610,127 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
         private void drawDtsxProSpeakerField(Canvas canvas, float cx, float cy, float artRadius,
                                              float w, float h) {
-            float rx = Math.min(w * 0.44f, artRadius * 1.95f);
-            float ry = Math.min(h * 0.41f, artRadius * 1.72f);
+            float rx = Math.min(w * 0.43f, artRadius * 1.92f);
+            float ry = Math.min(h * 0.40f, artRadius * 1.68f);
             int orange = Color.parseColor("#F97316");
-            int cyan = Color.parseColor("#38BDF8");
-            int green = Color.parseColor("#34D399");
+            int blue = Color.parseColor("#3B82F6");
+            int green = Color.parseColor("#22C55E");
+            int teal = Color.parseColor("#14B8A6");
             float breathe = playing ? (float) Math.sin(phase * 2.1f) : 0f;
-            int activeNode = playing ? ((int) (phase * 1.35f) % 14) : -1;
+
+            String[] outer = {"C", "Rc", "R", "Rw", "Rss", "Rs", "Rsr", "Cs", "Lsr", "Ls", "Lss", "Lw", "L", "Lc"};
+            String[] height = {"Ch", "Rh", "Rhs", "Rhr", "Chr", "Lhr", "Lhs", "Lh"};
+            String[] top = {"Ltf", "Rtf", "Rtr", "Ltr"};
+            String[] lfe = {"LFE1", "LFE2"};
+            int totalNodes = outer.length + height.length + top.length + lfe.length;
+            int activeNode = playing ? ((int) (phase * 1.55f) % totalNodes) : -1;
 
             ringPaint.setStyle(Paint.Style.STROKE);
-            ringPaint.setStrokeWidth(dp(1.7f));
+            ringPaint.setStrokeWidth(dp(1.6f));
             ringPaint.setColor(Color.argb(playing ? 190 : 100,
                     Color.red(orange), Color.green(orange), Color.blue(orange)));
             ovalRect.set(cx - rx, cy - ry, cx + rx, cy + ry);
             canvas.drawOval(ovalRect, ringPaint);
             ringPaint.setStrokeWidth(dp(1.1f));
             ringPaint.setColor(Color.argb(playing ? 165 : 78,
-                    Color.red(cyan), Color.green(cyan), Color.blue(cyan)));
-            ovalRect.set(cx - rx * 0.66f, cy - ry * 0.66f,
-                    cx + rx * 0.66f, cy + ry * 0.66f);
+                    Color.red(blue), Color.green(blue), Color.blue(blue)));
+            ovalRect.set(cx - rx * 0.62f, cy - ry * 0.62f,
+                    cx + rx * 0.62f, cy + ry * 0.62f);
             canvas.drawOval(ovalRect, ringPaint);
-            ringPaint.setColor(Color.argb(playing ? 145 : 65,
+            ringPaint.setColor(Color.argb(playing ? 150 : 65,
                     Color.red(green), Color.green(green), Color.blue(green)));
-            ovalRect.set(cx - rx * 0.34f, cy - ry * 0.34f,
-                    cx + rx * 0.34f, cy + ry * 0.34f);
+            ovalRect.set(cx - rx * 0.31f, cy - ry * 0.31f,
+                    cx + rx * 0.31f, cy + ry * 0.31f);
             canvas.drawOval(ovalRect, ringPaint);
 
-            String[] outer = {"L", "Lc", "C", "Rc", "R", "Rs", "Rrs", "Lrs", "Ls", "Lss"};
-            labelPaint.setTextSize(dp(7.5f));
+            String activeName = "";
+            labelPaint.setTextSize(dp(6.8f));
             for (int i = 0; i < outer.length; i++) {
                 double a = -Math.PI * 0.5 + Math.PI * 2.0 * i / outer.length;
                 float nx = cx + (float) Math.cos(a) * rx;
                 float ny = cy + (float) Math.sin(a) * ry;
-                float pulse = playing ? 0.62f + 0.38f * (float) Math.sin(phase * 2.4f + i) : 0.46f;
+                float pulse = playing ? 0.58f + 0.42f * (float) Math.sin(phase * 2.5f + i * 0.6f) : 0.42f;
                 boolean active = activeNode == i;
-                beamPaint.setStrokeWidth(dp(1.0f));
-                beamPaint.setColor(Color.argb(active ? 245 : Math.round(100 + 90 * pulse),
+                if (active) activeName = outer[i];
+                beamPaint.setStrokeWidth(dp(active ? 1.4f : 0.9f));
+                beamPaint.setColor(Color.argb(active ? 245 : Math.round(95 + 85 * pulse),
                         Color.red(orange), Color.green(orange), Color.blue(orange)));
                 canvas.drawLine(cx, cy, nx, ny, beamPaint);
                 if (active) {
-                    nodePaint.setColor(Color.argb(100, 255, 255, 255));
-                    canvas.drawCircle(nx, ny, dp(7f + Math.max(0f, breathe) * 2f), nodePaint);
+                    nodePaint.setColor(Color.argb(110, 255, 255, 255));
+                    canvas.drawCircle(nx, ny, dp(7.5f + Math.max(0f, breathe) * 2f), nodePaint);
                 }
                 nodePaint.setColor(active ? Color.WHITE
                         : Color.argb(220, Color.red(orange), Color.green(orange), Color.blue(orange)));
-                canvas.drawCircle(nx, ny, dp((active ? 4.5f : 3.2f) + Math.max(0f, breathe) * 1.3f), nodePaint);
+                canvas.drawCircle(nx, ny, dp((active ? 4.4f : 3.0f) + Math.max(0f, breathe) * 1.1f), nodePaint);
                 labelPaint.setColor(active ? Color.WHITE : Color.argb(230, 255, 247, 237));
-                canvas.drawText(outer[i], nx, ny - dp(6f), labelPaint);
+                canvas.drawText(outer[i], nx, ny - dp(5.5f), labelPaint);
             }
 
-            String[] height = {"Lh", "Ch", "Rh", "Oh"};
-            labelPaint.setTextSize(dp(7f));
+            labelPaint.setTextSize(dp(6.5f));
             for (int i = 0; i < height.length; i++) {
-                double a = -Math.PI * 0.75 + Math.PI * 2.0 * i / height.length;
-                float nx = cx + (float) Math.cos(a) * rx * 0.66f;
-                float ny = cy + (float) Math.sin(a) * ry * 0.66f;
-                boolean active = activeNode == 10 + i;
-                beamPaint.setStrokeWidth(dp(0.9f));
-                beamPaint.setColor(Color.argb(active ? 250 : 165,
-                        Color.red(cyan), Color.green(cyan), Color.blue(cyan)));
+                double a = -Math.PI * 0.5 + Math.PI * 2.0 * i / height.length;
+                float nx = cx + (float) Math.cos(a) * rx * 0.62f;
+                float ny = cy + (float) Math.sin(a) * ry * 0.62f;
+                int idx = outer.length + i;
+                boolean active = activeNode == idx;
+                if (active) activeName = height[i];
+                beamPaint.setStrokeWidth(dp(active ? 1.3f : 0.85f));
+                beamPaint.setColor(Color.argb(active ? 250 : 155,
+                        Color.red(blue), Color.green(blue), Color.blue(blue)));
                 canvas.drawLine(cx, cy, nx, ny, beamPaint);
                 if (active) {
                     nodePaint.setColor(Color.argb(105, 255, 255, 255));
-                    canvas.drawCircle(nx, ny, dp(7f), nodePaint);
+                    canvas.drawCircle(nx, ny, dp(6.8f), nodePaint);
                 }
                 nodePaint.setColor(active ? Color.WHITE
-                        : Color.argb(235, Color.red(cyan), Color.green(cyan), Color.blue(cyan)));
-                canvas.drawCircle(nx, ny, dp(active ? 4.4f : 3.1f), nodePaint);
-                labelPaint.setColor(active ? Color.WHITE : Color.LTGRAY);
-                canvas.drawText(height[i], nx, ny - dp(5.5f), labelPaint);
+                        : Color.argb(235, Color.red(blue), Color.green(blue), Color.blue(blue)));
+                canvas.drawCircle(nx, ny, dp(active ? 4.2f : 2.9f), nodePaint);
+                labelPaint.setColor(active ? Color.WHITE : Color.parseColor("#BFDBFE"));
+                canvas.drawText(height[i], nx, ny - dp(5f), labelPaint);
             }
 
-            nodePaint.setColor(Color.argb(230, Color.red(green), Color.green(green), Color.blue(green)));
-            canvas.drawCircle(cx, cy, dp(9f + Math.max(0f, breathe) * 2f), nodePaint);
+            for (int i = 0; i < top.length; i++) {
+                double a = -Math.PI * 0.75 + Math.PI * 0.5 * i;
+                float nx = cx + (float) Math.cos(a) * rx * 0.31f;
+                float ny = cy + (float) Math.sin(a) * ry * 0.31f;
+                int idx = outer.length + height.length + i;
+                boolean active = activeNode == idx;
+                if (active) activeName = top[i];
+                if (active) {
+                    nodePaint.setColor(Color.argb(110, 255, 255, 255));
+                    canvas.drawCircle(nx, ny, dp(6.5f), nodePaint);
+                }
+                nodePaint.setColor(active ? Color.WHITE
+                        : Color.argb(235, Color.red(green), Color.green(green), Color.blue(green)));
+                canvas.drawCircle(nx, ny, dp(active ? 4.0f : 2.8f), nodePaint);
+                labelPaint.setColor(active ? Color.WHITE : Color.parseColor("#BBF7D0"));
+                canvas.drawText(top[i], nx, ny - dp(4.5f), labelPaint);
+            }
+
+            for (int i = 0; i < lfe.length; i++) {
+                float nx = cx + (i == 0 ? -rx * 0.96f : rx * 0.96f);
+                float ny = cy - ry * 0.86f;
+                int idx = outer.length + height.length + top.length + i;
+                boolean active = activeNode == idx;
+                if (active) activeName = lfe[i];
+                nodePaint.setColor(active ? Color.WHITE : teal);
+                canvas.drawCircle(nx, ny, dp(active ? 5.2f : 3.8f + Math.max(0f, breathe) * 1.2f), nodePaint);
+                labelPaint.setColor(active ? Color.WHITE : Color.parseColor("#99F6E4"));
+                canvas.drawText(lfe[i], nx, ny - dp(6f), labelPaint);
+            }
+
+            nodePaint.setColor(Color.argb(235, Color.red(green), Color.green(green), Color.blue(green)));
+            canvas.drawCircle(cx, cy, dp(8.5f + Math.max(0f, breathe) * 1.8f), nodePaint);
             labelPaint.setTextSize(dp(6.5f));
             labelPaint.setColor(Color.rgb(4, 25, 20));
-            canvas.drawText("YOU", cx, cy + dp(2.5f), labelPaint);
+            canvas.drawText("0h", cx, cy + dp(2.4f), labelPaint);
             labelPaint.setTextSize(dp(8f));
             labelPaint.setColor(Color.WHITE);
-            String[] speakerNames = {"L", "Lc", "C", "Rc", "R", "Rs", "Rrs", "Lrs", "Ls", "Lss",
-                    "Lh", "Ch", "Rh", "Oh"};
             String activeText = playing
-                    ? "VIRTUAL • " + speakerNames[activeNode]
+                    ? "VIRTUAL • " + activeName
                     : "PAUSED • VIRTUAL STAGE";
-            canvas.drawText(activeText, cx, cy + ry + dp(15f), labelPaint);
+            canvas.drawText(activeText, cx, cy + ry + dp(14f), labelPaint);
             labelPaint.setTextSize(dp(10.5f));
         }
     }
