@@ -18,9 +18,9 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.Collections;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.Locale;
-import java.util.Set;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -31,8 +31,10 @@ import java.util.concurrent.Executors;
 public final class IptvLogoLoader {
 
     private static final int MAX_DIM_PX = 180;
+    private static final long FAILED_URL_RETRY_MS = 60_000L;
     private static final LruCache<String, Bitmap> MEM_CACHE = new LruCache<String, Bitmap>(180);
-    private static final Set<String> FAILED_URLS = Collections.synchronizedSet(new HashSet<String>());
+    private static final Map<String, Long> FAILED_URLS =
+            Collections.synchronizedMap(new HashMap<String, Long>());
     private static final ExecutorService POOL = Executors.newFixedThreadPool(4);
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static volatile boolean flinging = false;
@@ -75,19 +77,19 @@ public final class IptvLogoLoader {
         iv.setImageDrawable(null);
         iv.setVisibility(View.GONE);
         monoTv.setVisibility(View.VISIBLE);
-        if (flinging || FAILED_URLS.contains(cleanUrl)) return;
+        if (flinging || isInFailureBackoff(cleanUrl)) return;
 
         final Context appCtx = ctx.getApplicationContext();
         POOL.execute(new Runnable() {
             @Override
             public void run() {
-                if (flinging || !cleanUrl.equals(iv.getTag()) || FAILED_URLS.contains(cleanUrl)) return;
+                if (flinging || !cleanUrl.equals(iv.getTag())) return;
                 final Bitmap bmp = fetchOrLoadCachedBitmap(appCtx, cleanUrl);
                 if (bmp != null) {
                     MEM_CACHE.put(cleanUrl, bmp);
+                    FAILED_URLS.remove(cleanUrl);
                 } else {
-                    if (FAILED_URLS.size() > 500) FAILED_URLS.clear();
-                    FAILED_URLS.add(cleanUrl);
+                    rememberFailure(cleanUrl);
                 }
                 MAIN.post(new Runnable() {
                     @Override
@@ -103,6 +105,27 @@ public final class IptvLogoLoader {
                 });
             }
         });
+    }
+
+    private static boolean isInFailureBackoff(String url) {
+        Long failedAt = FAILED_URLS.get(url);
+        if (failedAt == null) return false;
+        if (System.currentTimeMillis() - failedAt < FAILED_URL_RETRY_MS) return true;
+        FAILED_URLS.remove(url);
+        return false;
+    }
+
+    private static void rememberFailure(String url) {
+        synchronized (FAILED_URLS) {
+            long now = System.currentTimeMillis();
+            if (FAILED_URLS.size() > 500) {
+                java.util.Iterator<Map.Entry<String, Long>> it = FAILED_URLS.entrySet().iterator();
+                while (it.hasNext()) {
+                    if (now - it.next().getValue() >= FAILED_URL_RETRY_MS) it.remove();
+                }
+            }
+            FAILED_URLS.put(url, now);
+        }
     }
 
     private static String buildMonogram(String name) {

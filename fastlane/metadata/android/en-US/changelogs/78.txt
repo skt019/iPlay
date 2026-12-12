@@ -1,0 +1,4 @@
+iPlay Pro v9.19.0
+
+• Added opt-in offline AI live captions and SRT export for video, using the device's on-device speech service.
+• Improved IPTV browsing with larger touch targets, a clearer 2-column default, and automatic retries for failed channel logos.

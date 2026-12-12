@@ -521,6 +521,7 @@ public class MainActivity extends Activity {
 
         TextView refreshBtn = new TextView(this);
         refreshBtn.setText("↻");
+        refreshBtn.setContentDescription("Rescan videos and music");
         refreshBtn.setTextSize(17);
         refreshBtn.setTypeface(null, Typeface.BOLD);
         refreshBtn.setTextColor(Color.parseColor("#38BDF8"));
@@ -531,7 +532,7 @@ public class MainActivity extends Activity {
                 UiHelper.BG_ELEVATED,
                 UiHelper.withAlpha(Color.parseColor("#38BDF8"), 120), 1, 18));
         LinearLayout.LayoutParams rbLp = new LinearLayout.LayoutParams(
-                UiHelper.dp(this, 34), UiHelper.dp(this, 34));
+                UiHelper.dp(this, 44), UiHelper.dp(this, 44));
         rbLp.leftMargin = UiHelper.dp(this, 6);
         refreshBtn.setLayoutParams(rbLp);
         refreshBtn.setElevation(UiHelper.dp(this, 2));
@@ -551,13 +552,14 @@ public class MainActivity extends Activity {
         ImageView settingsTopBtn = new ImageView(this);
         settingsTopBtn.setScaleType(ImageView.ScaleType.CENTER);
         settingsTopBtn.setImageDrawable(UiHelper.makeSettingsGearDrawable(this, 18, Color.parseColor("#38BDF8")));
+        settingsTopBtn.setContentDescription("Open settings");
         settingsTopBtn.setBackground(UiHelper.makeGradientCard(
                 this,
                 UiHelper.blendColor(UiHelper.BG_ELEVATED, Color.parseColor("#0284C7"), 0.22f),
                 UiHelper.BG_ELEVATED,
                 UiHelper.withAlpha(Color.parseColor("#38BDF8"), 120), 1, 18));
         LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(
-                UiHelper.dp(this, 34), UiHelper.dp(this, 34));
+                UiHelper.dp(this, 44), UiHelper.dp(this, 44));
         stLp.leftMargin = UiHelper.dp(this, 6);
         stLp.rightMargin = UiHelper.dp(this, 4);
         settingsTopBtn.setLayoutParams(stLp);
@@ -1538,6 +1540,13 @@ public class MainActivity extends Activity {
 
     private void rebuildSubHeader() {
         subHeaderBox.removeAllViews();
+        if (searchEt != null) {
+            if (activeTab == TAB_MUSIC) searchEt.setHint("Search songs, artists, or albums…");
+            else if (activeTab == TAB_IPTV) searchEt.setHint("Search channels or groups…");
+            else if (activeTab == TAB_FOLDERS) searchEt.setHint("Search folders or media…");
+            else if (activeTab == TAB_PLAYLISTS) searchEt.setHint("Search playlists or media…");
+            else searchEt.setHint("Search videos, music, or folders…");
+        }
 
         if (activeTab == TAB_RECENT) {
             LinearLayout chips = new LinearLayout(this);
@@ -1764,6 +1773,8 @@ public class MainActivity extends Activity {
                     final IptvStore.Channel rc = recentChs.get(i);
                     TextView pill = UiHelper.makePill(this, "📡 " + rc.name, false);
                     pill.setTextSize(11);
+                    pill.setMinHeight(UiHelper.dp(this, 44));
+                    pill.setContentDescription("Play recent channel " + rc.name);
                     LinearLayout.LayoutParams rpLp = new LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                     if (i > 0) rpLp.leftMargin = UiHelper.dp(this, 5);
@@ -1887,6 +1898,7 @@ public class MainActivity extends Activity {
             mrLp.topMargin = UiHelper.dp(this, 8);
             modeRow.setLayoutParams(mrLp);
             TextView liveTab = UiHelper.makePill(this, "📺 Live", !iptvFavOnly);
+            liveTab.setMinHeight(UiHelper.dp(this, 44));
             LinearLayout.LayoutParams lmLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             lmLp.rightMargin = UiHelper.dp(this, 6);
             liveTab.setLayoutParams(lmLp);
@@ -1905,6 +1917,7 @@ public class MainActivity extends Activity {
 
             String favTabLabel = favCount > 0 ? ("★ Favourite (" + favCount + ")") : "★ Favourite";
             TextView favTab = UiHelper.makePill(this, favTabLabel, iptvFavOnly);
+            favTab.setMinHeight(UiHelper.dp(this, 44));
             LinearLayout.LayoutParams fmLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             favTab.setLayoutParams(fmLp);
             favTab.setGravity(Gravity.CENTER);
@@ -1948,6 +1961,7 @@ public class MainActivity extends Activity {
                             : ("All".equals(cName) ? "📺 All Channels" : (categoryEmoji(cName) + " " + cName));
                     TextView p = UiHelper.makePill(this, lbl, selected);
                     p.setTextSize(11);
+                    p.setMinHeight(UiHelper.dp(this, 44));
                     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                     if (i > 0) lp.leftMargin = UiHelper.dp(this, 6);
@@ -2002,6 +2016,7 @@ public class MainActivity extends Activity {
             boolean workOnly = iptvStore.isWorkingOnlyFilter();
             TextView workChip = UiHelper.makePill(this, workOnly ? "✓ Working" : "All Streams", workOnly);
             workChip.setTextSize(10.5f);
+            workChip.setMinHeight(UiHelper.dp(this, 44));
             workChip.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     iptvStore.setWorkingOnlyFilter(!iptvStore.isWorkingOnlyFilter());
@@ -2024,6 +2039,7 @@ public class MainActivity extends Activity {
 
             TextView verifyBtn = UiHelper.makePill(this, "⚡ Verify", false);
             verifyBtn.setTextSize(10.5f);
+            verifyBtn.setMinHeight(UiHelper.dp(this, 44));
             verifyBtn.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { verifyIptvChannelsAsync(); }
             });
@@ -2031,6 +2047,7 @@ public class MainActivity extends Activity {
 
             TextView syncBtn = UiHelper.makePill(this, "🔄 Sync", true);
             syncBtn.setTextSize(10.5f);
+            syncBtn.setMinHeight(UiHelper.dp(this, 44));
             LinearLayout.LayoutParams syLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             syLp.leftMargin = UiHelper.dp(this, 5);
@@ -2042,6 +2059,7 @@ public class MainActivity extends Activity {
 
             TextView srcBtn = UiHelper.makePill(this, "🌐 URL", false);
             srcBtn.setTextSize(10.5f);
+            srcBtn.setMinHeight(UiHelper.dp(this, 44));
             LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             sLp.leftMargin = UiHelper.dp(this, 5);
@@ -2512,7 +2530,7 @@ public class MainActivity extends Activity {
     }
 
     private int getDefaultColumnsForTab(int tab) {
-        if (tab == TAB_IPTV) return 3;
+        if (tab == TAB_IPTV) return 2;
         return 2;
     }
 
@@ -3900,6 +3918,7 @@ public class MainActivity extends Activity {
             TextView liveBadge;
             TextView groupBadge;
             TextView starBtn;
+            TextView menuBtn;
             IptvStore.Channel boundChannel;
             int lastLiveState = -99;
         }
@@ -3953,6 +3972,7 @@ public class MainActivity extends Activity {
             });
 
             TextView menuBtn = new TextView(MainActivity.this);
+            h.menuBtn = menuBtn;
             menuBtn.setText("⋮");
             menuBtn.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
@@ -3982,18 +4002,20 @@ public class MainActivity extends Activity {
                 menuBtn.setGravity(Gravity.CENTER);
                 menuBtn.setBackground(UiHelper.roundRectPx(MainActivity.this, Color.argb(145, 0, 0, 0), 10));
                 FrameLayout.LayoutParams mbLp = new FrameLayout.LayoutParams(
-                        UiHelper.dp(MainActivity.this, 20), UiHelper.dp(MainActivity.this, 20),
+                        UiHelper.dp(MainActivity.this, 44), UiHelper.dp(MainActivity.this, 44),
                         Gravity.TOP | Gravity.START);
-                mbLp.setMargins(UiHelper.dp(MainActivity.this, 3), UiHelper.dp(MainActivity.this, 3), 0, 0);
+                mbLp.setMargins(UiHelper.dp(MainActivity.this, 2), UiHelper.dp(MainActivity.this, 2), 0, 0);
                 menuBtn.setLayoutParams(mbLp);
+                menuBtn.setContentDescription("More channel options");
                 if (cols <= 3) h.logoTile.addView(menuBtn);
 
                 h.starBtn.setTextSize(13);
                 h.starBtn.setBackground(UiHelper.roundRectPx(MainActivity.this, Color.argb(145, 0, 0, 0), 10));
                 FrameLayout.LayoutParams sbLp = new FrameLayout.LayoutParams(
-                        UiHelper.dp(MainActivity.this, 22), UiHelper.dp(MainActivity.this, 22),
+                        UiHelper.dp(MainActivity.this, cols >= 4 ? 36 : 44),
+                        UiHelper.dp(MainActivity.this, cols >= 4 ? 36 : 44),
                         Gravity.TOP | Gravity.END);
-                sbLp.setMargins(0, UiHelper.dp(MainActivity.this, 3), UiHelper.dp(MainActivity.this, 3), 0);
+                sbLp.setMargins(0, UiHelper.dp(MainActivity.this, 2), UiHelper.dp(MainActivity.this, 2), 0);
                 h.starBtn.setLayoutParams(sbLp);
                 h.logoTile.addView(h.starBtn);
 
@@ -4076,6 +4098,8 @@ public class MainActivity extends Activity {
                 h.card.addView(col);
 
                 h.starBtn.setTextSize(22);
+                h.starBtn.setMinWidth(UiHelper.dp(MainActivity.this, 44));
+                h.starBtn.setMinHeight(UiHelper.dp(MainActivity.this, 44));
                 h.starBtn.setPadding(UiHelper.dp(MainActivity.this, 10), UiHelper.dp(MainActivity.this, 6),
                         UiHelper.dp(MainActivity.this, 6), UiHelper.dp(MainActivity.this, 6));
                 h.card.addView(h.starBtn);
@@ -4092,6 +4116,7 @@ public class MainActivity extends Activity {
                     if (h.boundChannel != null) playIptvChannel(h.boundChannel);
                 }
             });
+            h.card.setFocusable(true);
             h.card.setOnLongClickListener(new View.OnLongClickListener() {
                 @Override public boolean onLongClick(View v) {
                     if (h.boundChannel != null) showIptvChannelMenu(h.boundChannel);
@@ -4116,6 +4141,12 @@ public class MainActivity extends Activity {
                 h.boundChannel = ch;
                 IptvLogoLoader.loadLogo(MainActivity.this, ch.name, ch.logo, h.logoIv, h.logoMono);
                 h.nameTv.setText(ch.name);
+                String channelGroup = ch.group != null && !ch.group.isEmpty() ? ch.group : "Live TV";
+                h.card.setContentDescription("Play " + ch.name + ", " + channelGroup + " channel");
+                h.starBtn.setContentDescription(ch.isFavourite
+                        ? "Remove " + ch.name + " from favourites"
+                        : "Add " + ch.name + " to favourites");
+                if (h.menuBtn != null) h.menuBtn.setContentDescription("More options for " + ch.name);
                 if (cols == 1) {
                     h.favBadge.setVisibility(ch.isFavourite ? View.VISIBLE : View.GONE);
                 }

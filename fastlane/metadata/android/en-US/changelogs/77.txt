@@ -1,0 +1,3 @@
+iPlay Pro v9.18.0
+
+• Refreshed music and video player controls with clearer playback status and more accessible touch controls.

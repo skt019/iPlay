@@ -156,6 +156,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private ImageView musicArtIv;
     private TextView musicTitleTv;
     private TextView musicArtistTv;
+    private TextView musicQueuePositionTv;
+    private TextView musicStageStatusTv;
     private TextView musicOutputBadgeTv;
     private TextView musicFavBtn;
     private TextView topFavBtn;
@@ -432,7 +434,6 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             handler.postDelayed(this, 500);
         }
     };
-
     private final MusicPlaybackService.Listener serviceListener = new MusicPlaybackService.Listener() {
         @Override
         public void onTrackChanged(int index) {
@@ -1097,10 +1098,58 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicStageFrame.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
+        GradientDrawable artGlow = new GradientDrawable();
+        artGlow.setShape(GradientDrawable.OVAL);
+        artGlow.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        artGlow.setGradientRadius(UiHelper.dp(this, 178));
+        artGlow.setGradientCenter(0.5f, 0.5f);
+        artGlow.setColors(new int[]{
+                Color.argb(108, 88, 88, 255),
+                Color.argb(46, 34, 211, 238),
+                Color.TRANSPARENT
+        });
+        View musicArtGlow = new View(this);
+        musicArtGlow.setBackground(artGlow);
+        FrameLayout.LayoutParams glowLp = new FrameLayout.LayoutParams(
+                UiHelper.dp(this, 340), UiHelper.dp(this, 340), Gravity.CENTER);
+        musicStageFrame.addView(musicArtGlow, glowLp);
+
+        musicStageStatusTv = new TextView(this);
+        musicStageStatusTv.setText("●  MUSIC STUDIO  /  LIVE WAVEFORM");
+        musicStageStatusTv.setTextColor(Color.parseColor("#D7E5FF"));
+        musicStageStatusTv.setTextSize(10);
+        musicStageStatusTv.setTypeface(null, Typeface.BOLD);
+        musicStageStatusTv.setLetterSpacing(0.09f);
+        musicStageStatusTv.setGravity(Gravity.CENTER);
+        musicStageStatusTv.setPadding(UiHelper.dp(this, 15), UiHelper.dp(this, 9),
+                UiHelper.dp(this, 15), UiHelper.dp(this, 9));
+        musicStageStatusTv.setBackground(UiHelper.borderedRectPx(
+                this, Color.argb(170, 15, 20, 34), Color.argb(96, 148, 163, 184), 1, 18));
+        musicStageStatusTv.setContentDescription("Music studio live visualizer status");
+        FrameLayout.LayoutParams stageStatusLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        stageStatusLp.topMargin = UiHelper.dp(this, 4);
+        musicStageFrame.addView(musicStageStatusTv, stageStatusLp);
+
         musicCenterArtCard = new FrameLayout(this);
-        musicCenterArtCard.setLayoutParams(new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        musicCenterArtCard.setBackgroundColor(Color.parseColor("#140D0A"));
+        FrameLayout.LayoutParams artCardLp = new FrameLayout.LayoutParams(
+                UiHelper.dp(this, 250), UiHelper.dp(this, 250), Gravity.CENTER);
+        musicCenterArtCard.setLayoutParams(artCardLp);
+        GradientDrawable artCardBg = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{Color.parseColor("#27243B"), Color.parseColor("#090B12")});
+        artCardBg.setCornerRadius(UiHelper.dp(this, 28));
+        artCardBg.setStroke(UiHelper.dp(this, 1), Color.argb(160, 226, 232, 255));
+        musicCenterArtCard.setBackground(artCardBg);
+        musicCenterArtCard.setElevation(UiHelper.dp(this, 22));
+        musicCenterArtCard.setClipToOutline(true);
+        musicCenterArtCard.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View view, Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(),
+                        UiHelper.dp(PlayerActivity.this, 28));
+            }
+        });
 
         musicCenterFallbackIv = new ImageView(this);
         musicCenterFallbackIv.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -1143,12 +1192,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 return true;
             }
         });
-        musicStageFrame.addView(musicCenterArtCard);
-
         // Tall bottom fade scrim melting Hero Artwork seamlessly into Info Deck
         musicBottomScrim = new View(this);
         FrameLayout.LayoutParams scrimLp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 148), Gravity.BOTTOM);
+                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 72), Gravity.BOTTOM);
         musicBottomScrim.setLayoutParams(scrimLp);
         musicBottomScrim.setBackground(new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
@@ -1159,6 +1206,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                         musicAdaptiveDarkColor
                 }));
         musicStageFrame.addView(musicBottomScrim);
+        musicStageFrame.addView(musicCenterArtCard);
 
         // Optional 8-mode live visualizer overlay above hero artwork (toggled via tap or FX sheet)
         musicVirtualView = new MusicVirtualEffectView(this);
@@ -1175,17 +1223,23 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicBgPlayBtn = null;
         musicAtmosChipTv = null;
         musicUpNextTv = null;
+        musicQueuePositionTv = null;
 
         musicBodyCol.addView(musicStageFrame);
 
         // Seamless Adaptive Bottom Deck (Title/Artist + Action Circles + Hero Seekbar + Quality + Capsule Controls + Utility Trio)
         musicInfoDeck = new LinearLayout(this);
         musicInfoDeck.setOrientation(LinearLayout.VERTICAL);
-        musicInfoDeck.setBackgroundColor(musicAdaptiveDarkColor);
-        musicInfoDeck.setPadding(UiHelper.dp(this, 20), UiHelper.dp(this, 6),
-                UiHelper.dp(this, 20), UiHelper.dp(this, 24));
-        musicInfoDeck.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        applyMusicGlassDeckBackground(musicAdaptiveDarkColor);
+        musicInfoDeck.setElevation(UiHelper.dp(this, 12));
+        musicInfoDeck.setPadding(UiHelper.dp(this, 18), UiHelper.dp(this, 14),
+                UiHelper.dp(this, 18), UiHelper.dp(this, 20));
+        LinearLayout.LayoutParams deckLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        deckLp.leftMargin = UiHelper.dp(this, 10);
+        deckLp.rightMargin = UiHelper.dp(this, 10);
+        deckLp.bottomMargin = UiHelper.dp(this, 8);
+        musicInfoDeck.setLayoutParams(deckLp);
 
         // Tier 1: Bold Track Title & Artist on left, circular Heart & Lyrics buttons on right
         LinearLayout metaRow = new LinearLayout(this);
@@ -1200,11 +1254,34 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
         musicTitleTv = new TextView(this);
         musicTitleTv.setTextColor(Color.WHITE);
-        musicTitleTv.setTextSize(22);
+        musicTitleTv.setTextSize(25);
         musicTitleTv.setTypeface(null, Typeface.BOLD);
         musicTitleTv.setGravity(Gravity.START);
         musicTitleTv.setMaxLines(2);
         musicTitleTv.setEllipsize(TextUtils.TruncateAt.END);
+        musicTitleTv.setContentDescription("Song title");
+        musicTitleTv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+
+        musicQueuePositionTv = new TextView(this);
+        musicQueuePositionTv.setText("NOW PLAYING");
+        musicQueuePositionTv.setTextColor(UiHelper.ACCENT);
+        musicQueuePositionTv.setTextSize(9.5f);
+        musicQueuePositionTv.setTypeface(null, Typeface.BOLD);
+        musicQueuePositionTv.setLetterSpacing(0.08f);
+        musicQueuePositionTv.setMinHeight(UiHelper.dp(this, 32));
+        musicQueuePositionTv.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 3),
+                UiHelper.dp(this, 10), UiHelper.dp(this, 3));
+        musicQueuePositionTv.setBackground(UiHelper.borderedRectPx(
+                this, UiHelper.withAlpha(UiHelper.ACCENT, 28), UiHelper.withAlpha(UiHelper.ACCENT, 70), 1, 10));
+        LinearLayout.LayoutParams qPosLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        qPosLp.bottomMargin = UiHelper.dp(this, 6);
+        musicQueuePositionTv.setLayoutParams(qPosLp);
+        musicQueuePositionTv.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showQueueOverlay(); }
+        });
+        musicQueuePositionTv.setContentDescription("Open playback queue");
+        titleArtistCol.addView(musicQueuePositionTv);
         titleArtistCol.addView(musicTitleTv);
 
         musicArtistTv = new TextView(this);
@@ -1213,6 +1290,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicArtistTv.setGravity(Gravity.START);
         musicArtistTv.setSingleLine(true);
         musicArtistTv.setEllipsize(TextUtils.TruncateAt.END);
+        musicArtistTv.setContentDescription("Artist");
         LinearLayout.LayoutParams maLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         maLp.topMargin = UiHelper.dp(this, 3);
@@ -1221,6 +1299,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         metaRow.addView(titleArtistCol);
 
         musicFavBtn = makeHeroActionCircleBtn(GLYPH_HEART, 44, Color.WHITE);
+        musicFavBtn.setContentDescription("Add song to favourites");
         musicFavBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
@@ -1231,6 +1310,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         metaRow.addView(musicFavBtn);
 
         musicLyricsQuickBtn = makeHeroActionCircleBtn(GLYPH_QUOTES, 44, Color.WHITE);
+        musicLyricsQuickBtn.setContentDescription("Open lyrics and audio details");
         LinearLayout.LayoutParams lqLp = (LinearLayout.LayoutParams) musicLyricsQuickBtn.getLayoutParams();
         lqLp.leftMargin = UiHelper.dp(this, 10);
         musicLyricsQuickBtn.setLayoutParams(lqLp);
@@ -1283,8 +1363,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 updateProgress();
             }
         });
+        musicWaveSeekBar.setContentDescription("Music playback position");
+        musicWaveSeekBar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         LinearLayout.LayoutParams mwLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 32));
+                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 58));
         mwLp.topMargin = UiHelper.dp(this, 12);
         musicWaveSeekBar.setLayoutParams(mwLp);
         musicInfoDeck.addView(musicWaveSeekBar);
@@ -1303,6 +1385,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicCurrentTimeTv.setTextSize(11.5f);
         musicCurrentTimeTv.setMinWidth(UiHelper.dp(this, 46));
         musicCurrentTimeTv.setGravity(Gravity.START);
+        musicCurrentTimeTv.setContentDescription("Elapsed time");
         timeCodecRow.addView(musicCurrentTimeTv);
 
         View tSpacerL = new View(this);
@@ -1330,6 +1413,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 showLyricsAndCodecDialog();
             }
         });
+        musicCodecPillTv.setContentDescription("Audio quality and codec details");
         attachPressFeedback(musicCodecPillTv);
         timeCodecRow.addView(musicCodecPillTv);
 
@@ -1343,6 +1427,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicTotalTimeTv.setTextSize(11.5f);
         musicTotalTimeTv.setGravity(Gravity.END);
         musicTotalTimeTv.setMinWidth(UiHelper.dp(this, 46));
+        musicTotalTimeTv.setContentDescription("Toggle remaining time and total duration");
         musicTotalTimeTv.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 musicShowRemaining = !musicShowRemaining;
@@ -1362,6 +1447,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicTransportRow.setLayoutParams(mtDeckLp);
 
         mPrevBtn = makeHeroActionCircleBtn(GLYPH_PREV, 58, Color.WHITE);
+        mPrevBtn.setContentDescription("Play previous track");
         mPrevBtn.setBackground(UiHelper.borderedRectPx(
                 this, Color.argb(26, 255, 255, 255), Color.argb(22, 255, 255, 255), 1, 29));
         mPrevBtn.setOnClickListener(new View.OnClickListener() {
@@ -1379,8 +1465,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicPlayPauseBtn.setTypeface(null, Typeface.BOLD);
         musicPlayPauseBtn.setGravity(Gravity.CENTER);
         musicPlayPauseBtn.setSingleLine(true);
-        musicPlayPauseBtn.setBackground(UiHelper.borderedRectPx(
-                this, Color.argb(38, 255, 255, 255), Color.argb(28, 255, 255, 255), 1, 29));
+        musicPlayPauseBtn.setBackground(UiHelper.makeGradientCard(
+                this, UiHelper.ACCENT, Color.parseColor("#6366F1"),
+                UiHelper.withAlpha(Color.WHITE, 120), 1, 29));
+        musicPlayPauseBtn.setElevation(UiHelper.dp(this, 5));
         LinearLayout.LayoutParams mppLp = new LinearLayout.LayoutParams(
                 0, UiHelper.dp(this, 58), 1f);
         mppLp.leftMargin = UiHelper.dp(this, 12);
@@ -1393,9 +1481,11 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             }
         });
         attachPressFeedback(musicPlayPauseBtn);
+        musicPlayPauseBtn.setContentDescription("Play or pause");
         musicTransportRow.addView(musicPlayPauseBtn);
 
         mNextBtn = makeHeroActionCircleBtn(GLYPH_NEXT, 58, Color.WHITE);
+        mNextBtn.setContentDescription("Play next track");
         mNextBtn.setBackground(UiHelper.borderedRectPx(
                 this, Color.argb(26, 255, 255, 255), Color.argb(22, 255, 255, 255), 1, 29));
         mNextBtn.setOnClickListener(new View.OnClickListener() {
@@ -1432,6 +1522,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 showHud("Shuffle " + (settings.isShuffle() ? "ON" : "OFF"));
             }
         });
+        shufCard.setContentDescription("Toggle shuffle");
+        shufCard.setFocusable(true);
         attachPressFeedback(shufCard);
         bottomUtilityRow.addView(shufCard);
 
@@ -1451,6 +1543,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 showMusicStudioControlSheet();
             }
         });
+        fxCard.setContentDescription("Open music sound effects and visualizer");
+        fxCard.setFocusable(true);
         attachPressFeedback(fxCard);
         bottomUtilityRow.addView(fxCard);
 
@@ -1467,6 +1561,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 cycleRepeatMode();
             }
         });
+        repCard.setContentDescription("Change repeat mode");
+        repCard.setFocusable(true);
         attachPressFeedback(repCard);
         bottomUtilityRow.addView(repCard);
 
@@ -1590,26 +1686,31 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             @Override public void onClick(View v) { enterVideoPipMode(); }
         });
         topBar.addView(pipBtn);
+        pipBtn.setContentDescription("Enter picture-in-picture");
 
         topFavBtn = makeTopIconBtn(GLYPH_STAR_OUTLINE, Color.parseColor("#FBBF24"));
+        topFavBtn.setContentDescription("Toggle favourite");
         topFavBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { toggleCurrentFavourite(); }
         });
         topBar.addView(topFavBtn);
 
         sleepBtn = makeTopIconBtn(GLYPH_SLEEP, Color.parseColor("#C084FC"));
+        sleepBtn.setContentDescription("Set sleep timer");
         sleepBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showSleepTimerDialog(); }
         });
         topBar.addView(sleepBtn);
 
         TextView queueBtn = makeTopIconBtn(GLYPH_QUEUE, Color.parseColor("#34D399"));
+        queueBtn.setContentDescription("Open playback queue");
         queueBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showQueueOverlay(); }
         });
         topBar.addView(queueBtn);
 
         moreTopBtn = makeTopIconBtn(GLYPH_MORE, Color.parseColor("#F472B6"));
+        moreTopBtn.setContentDescription("More player options");
         moreTopBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showPlayerMoreMenu(v); }
         });
@@ -1712,6 +1813,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         centerControls.setLayoutParams(ccLp);
 
         TextView vPrevBtn = makeCircleIconBtn(GLYPH_PREV, 48, false);
+        vPrevBtn.setContentDescription("Play previous video");
         vPrevBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { playPrev(); }
         });
@@ -1725,9 +1827,11 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         rwBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { seekBy(-settings.getSeekStepSec() * 1000); }
         });
+        rwBtn.setContentDescription("Rewind " + step + " seconds");
         centerControls.addView(rwBtn);
 
         playPauseCenterBtn = makeCircleIconBtn(GLYPH_PAUSE, 68, true);
+        playPauseCenterBtn.setContentDescription("Play or pause video");
         LinearLayout.LayoutParams ppLp = (LinearLayout.LayoutParams) playPauseCenterBtn.getLayoutParams();
         ppLp.leftMargin = UiHelper.dp(this, 16);
         ppLp.rightMargin = UiHelper.dp(this, 16);
@@ -1744,9 +1848,11 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         ffBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { seekBy(settings.getSeekStepSec() * 1000); }
         });
+        ffBtn.setContentDescription("Forward " + step + " seconds");
         centerControls.addView(ffBtn);
 
         TextView vNextBtn = makeCircleIconBtn(GLYPH_NEXT, 48, false);
+        vNextBtn.setContentDescription("Play next video");
         vNextBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { playNext(true); }
         });
@@ -1857,6 +1963,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         seekRow.addView(currentTimeTv);
 
         seekBar = new SeekBar(this);
+        seekBar.setContentDescription("Video playback position");
+        currentTimeTv.setContentDescription("Elapsed video time");
         LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         sbLp.leftMargin = UiHelper.dp(this, 8);
@@ -1902,6 +2010,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         totalTimeTv.setText("0:00");
         totalTimeTv.setTextColor(Color.parseColor("#CBD5E1"));
         totalTimeTv.setTextSize(12);
+        totalTimeTv.setContentDescription("Toggle remaining time and total duration");
         totalTimeTv.setPadding(UiHelper.dp(this, 4), UiHelper.dp(this, 2),
                 UiHelper.dp(this, 4), UiHelper.dp(this, 2));
         totalTimeTv.setOnClickListener(new View.OnClickListener() {
@@ -1943,36 +2052,42 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         btnRow.setLayoutParams(brLp);
 
         TextView lockActionBtn = makePremiumBottomAction(GLYPH_LOCK, "Lock", Color.parseColor("#FBBF24"));
+        lockActionBtn.setContentDescription("Lock player controls");
         lockActionBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { setScreenLocked(true); }
         });
         btnRow.addView(lockActionBtn);
 
         TextView rotateActionBtn = makePremiumBottomAction(GLYPH_ROTATE, "Rotate", Color.parseColor("#38BDF8"));
+        rotateActionBtn.setContentDescription("Change screen orientation");
         rotateActionBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { cycleOrientation(); }
         });
         btnRow.addView(rotateActionBtn);
 
         audioTrackBtn = makePremiumBottomAction(GLYPH_AUDIO, "Audio", Color.parseColor("#C084FC"));
+        audioTrackBtn.setContentDescription("Select audio track");
         audioTrackBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showAudioAndSubtitleDialog(); }
         });
         btnRow.addView(audioTrackBtn);
 
         subBtn = makePremiumBottomAction(GLYPH_SUB, "CC", Color.parseColor("#34D399"));
+        subBtn.setContentDescription("Select subtitles or load a subtitle file");
         subBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showSubtitleTrackDialog(); }
         });
         btnRow.addView(subBtn);
 
         speedBtn = makePremiumBottomAction(GLYPH_SPEED, SPEEDS[speedIndex] + "x", Color.parseColor("#FB923C"));
+        speedBtn.setContentDescription("Change playback speed");
         speedBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showVideoSpeedSheet(); }
         });
         btnRow.addView(speedBtn);
 
         enhanceBtn = makePremiumBottomAction(GLYPH_ENHANCE, "HD", Color.parseColor("#F472B6"));
+        enhanceBtn.setContentDescription("Open video enhancement settings");
         enhanceBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showVideoEnhanceOverlay(); }
         });
@@ -3174,7 +3289,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicAdaptiveDarkColor = darkTone;
         if (musicCardView != null) musicCardView.setBackgroundColor(darkTone);
         if (musicStageFrame != null) musicStageFrame.setBackgroundColor(darkTone);
-        if (musicInfoDeck != null) musicInfoDeck.setBackgroundColor(darkTone);
+        if (musicInfoDeck != null) applyMusicGlassDeckBackground(darkTone);
         if (musicBottomScrim != null) {
             musicBottomScrim.setBackground(new GradientDrawable(
                     GradientDrawable.Orientation.TOP_BOTTOM,
@@ -3185,6 +3300,19 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                             darkTone
                     }));
         }
+    }
+
+    private void applyMusicGlassDeckBackground(int albumTone) {
+        int tint = UiHelper.blendColor(Color.parseColor("#121827"), albumTone, 0.18f);
+        GradientDrawable glassDeck = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{
+                        UiHelper.withAlpha(tint, 238),
+                        Color.argb(250, 5, 7, 12)
+                });
+        glassDeck.setCornerRadius(UiHelper.dp(this, 24));
+        glassDeck.setStroke(UiHelper.dp(this, 1), Color.argb(100, 148, 163, 184));
+        musicInfoDeck.setBackground(glassDeck);
     }
 
     private void probeMusicCodecBadgeAsync(final String uriStr) {
@@ -3675,6 +3803,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         tv.setTypeface(null, Typeface.BOLD);
         tv.setSingleLine(true);
         tv.setGravity(Gravity.CENTER);
+        tv.setMinHeight(UiHelper.dp(this, 48));
         tv.setCompoundDrawablePadding(UiHelper.dp(this, 3));
         tv.setPadding(UiHelper.dp(this, 2), UiHelper.dp(this, 6),
                 UiHelper.dp(this, 2), UiHelper.dp(this, 6));
@@ -3747,6 +3876,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         tv.setTextSize(11);
         tv.setTypeface(null, Typeface.BOLD);
         tv.setSingleLine(true);
+        tv.setMinHeight(UiHelper.dp(this, 44));
         tv.setPadding(UiHelper.dp(this, 11), UiHelper.dp(this, 6),
                 UiHelper.dp(this, 11), UiHelper.dp(this, 6));
         tv.setBackground(UiHelper.borderedRectPx(
@@ -3755,6 +3885,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.rightMargin = UiHelper.dp(this, 7);
         tv.setLayoutParams(lp);
+        tv.setContentDescription(label);
         tv.setOnClickListener(click);
         return tv;
     }
@@ -4185,6 +4316,11 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         if (currentIndex >= 0 && currentIndex < queueTitles.size()) {
             titleTv.setText(queueTitles.get(currentIndex));
             queueCountTv.setText((currentIndex + 1) + " / " + queueUris.size());
+            if (musicQueuePositionTv != null) {
+                musicQueuePositionTv.setText("NOW PLAYING  •  " + (currentIndex + 1) + " OF " + queueUris.size());
+                musicQueuePositionTv.setContentDescription(
+                        "Track " + (currentIndex + 1) + " of " + queueUris.size() + " in queue. Open playback queue.");
+            }
         }
         DolbyAudioEngine eng = activeAtmosEngine();
         boolean on = eng.isAtmosEnabled();
@@ -4348,10 +4484,12 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             musicFavBtn.setText("");
             setButtonGlyph(musicFavBtn, fav ? GLYPH_HEART_FILLED : GLYPH_HEART, 18,
                     fav ? Color.parseColor("#FF4D6D") : Color.WHITE);
+            musicFavBtn.setContentDescription(fav ? "Remove song from favourites" : "Add song to favourites");
         }
         if (topFavBtn != null) {
             setButtonGlyph(topFavBtn, fav ? GLYPH_STAR_FILLED : GLYPH_STAR_OUTLINE, 18,
                     fav ? UiHelper.AMBER : Color.WHITE);
+            topFavBtn.setContentDescription(fav ? "Remove from favourites" : "Add to favourites");
         }
     }
 
@@ -4423,7 +4561,9 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             String safeArtist = (currentIndex >= 0 && currentIndex < queueArtists.size())
                     ? queueArtists.get(currentIndex) : "";
             musicTitleTv.setText(safeTitle);
+            musicTitleTv.setContentDescription("Song: " + safeTitle);
             musicArtistTv.setText(safeArtist);
+            musicArtistTv.setContentDescription("Artist: " + safeArtist);
             refreshFavIcon();
             if (musicStageFrame != null) {
                 boolean tallEnough = getResources().getConfiguration().screenHeightDp >= 420;
@@ -5781,6 +5921,11 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             SpannableStringBuilder ssb = new SpannableStringBuilder("  " + (playing ? "Pause" : "Play"));
             ssb.setSpan(new ImageSpan(pGlyph, ImageSpan.ALIGN_CENTER), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             musicPlayPauseBtn.setText(ssb);
+            musicPlayPauseBtn.setContentDescription(playing ? "Pause music" : "Play music");
+        }
+        if (musicStageStatusTv != null) {
+            musicStageStatusTv.setText((playing ? "●  PLAYING" : "○  PAUSED")
+                    + "  /  LIVE WAVEFORM");
         }
 
         boolean keepScreen = isForeground && playing && (!isCurrentAudio() || settings.isKeepScreenAwakeInMusic());

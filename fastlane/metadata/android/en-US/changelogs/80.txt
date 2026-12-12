@@ -1,0 +1,4 @@
+iPlay Pro v10.02.0
+
+• Redesigned the music player with a prominent centered album-art stage, adaptive dark glass controls, and a larger scrubbable animated waveform.
+• Existing playback controls, queue, effects, and visualizer styles remain available.
