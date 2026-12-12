@@ -68,6 +68,7 @@
 - **Music Player:** Dark glassmorphism deck and live, scrubbable waveform; existing playback and visualizer controls remain available.
 - **IPTV Browsing:** Clearer 2-column default, larger touch targets, and temporary retries for unavailable channel logos.
 - **Subtitles:** Removed AI live captions; embedded and external subtitle support remains available.
+- **App Updates Settings:** Removed the Website and GitHub shortcut rows.
 
 - **Cleaner Sound Lab Settings (`v9.15.1`):** Removed the extra "Browse & Compare All 7 Engines" row in `SOUND LAB` so it opens straight into all **7 spatial engines**.
 - **Effective & Distinct Sound Lab DSP (`v9.15.0`):** Every one of the 7 engines (*Dolby Atmos Studio, DTS:X, Eclipsa Audio, Auro-3D, DTS Virtual, Sony 360 Reality Audio, Apple Spatial Audio*) runs its own unmistakable **10-band acoustic signature curve** (`-6dB` to `+12dB`, synced identically with the drawn studio curve graph) plus live **LibVLC `headphone` binaural & `stereo_widen` hall spatializers** across Music & Video.

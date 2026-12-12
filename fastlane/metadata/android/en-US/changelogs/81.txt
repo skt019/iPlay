@@ -1,0 +1,4 @@
+iPlay Pro v10.01.0
+
+• Removed the Official Website and GitHub Repository shortcuts from App Updates settings.
+• Retained the existing update checker and What's New entries.

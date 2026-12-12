@@ -660,24 +660,6 @@ public class SettingsActivity extends Activity {
                     new Runnable() {
                         @Override public void run() { showWhatsNewDialogInSettings(); }
                     });
-            addActionRow("🌐 Official Website (skt019.github.io/iPlay)",
-                    "Open iPlay website with direct APK & store links",
-                    new Runnable() {
-                        @Override public void run() {
-                            try {
-                                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://skt019.github.io/iPlay/")));
-                            } catch (Throwable ignored) {}
-                        }
-                    });
-            addActionRow("🚀 GitHub Repository & Releases",
-                    "github.com/skt019/iPlay • Open-source MIT code & APK archive",
-                    new Runnable() {
-                        @Override public void run() {
-                            try {
-                                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/skt019/iPlay/releases")));
-                            } catch (Throwable ignored) {}
-                        }
-                    });
         }
     }
 
