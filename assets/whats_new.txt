@@ -1,4 +1,4 @@
-iPlay Pro v9.17.3
+iPlay Pro v9.17.4
 
-• Reworked the supplied Santosh Thakur GIF to remove its background and center Gemini mark, preserving the original animated name lettering with a red heart.
-• The signature now blends into the app and website backgrounds instead of using a black rectangle.
+• Improved playback stability for VLC video output and OGG audio.
+• Fixed music seeking during track preparation and added a subtle animated timeline playhead.

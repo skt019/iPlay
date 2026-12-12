@@ -6,9 +6,9 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
+import android.graphics.BitmapFactory;
 import android.graphics.Insets;
 import android.graphics.LinearGradient;
-import android.graphics.Movie;
 import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
@@ -18,16 +18,17 @@ import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.os.Build;
-import android.os.SystemClock;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import android.text.style.CharacterStyle;
 import android.text.style.ForegroundColorSpan;
+import android.text.style.ImageSpan;
 import android.text.style.RelativeSizeSpan;
 import android.text.style.UpdateAppearance;
 import android.util.TypedValue;
@@ -43,8 +44,6 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import java.io.IOException;
-import java.io.InputStream;
 
 /**
  * Dynamic theme colors, rounded drawables, and system-bar inset helpers.
@@ -409,53 +408,43 @@ public class UiHelper {
         tv.setText(styled);
     }
 
-    public static View makeDeveloperGifView(Context ctx, int widthDp, int heightDp) {
-        Movie movie = null;
-        try (InputStream in = ctx.getAssets().open("branding/santosh_thakur_dark.gif")) {
-            movie = Movie.decodeStream(in);
-        } catch (IOException ignored) {
-        }
-        return new DeveloperGifView(ctx, movie, dp(ctx, widthDp), dp(ctx, heightDp));
-    }
-
-    private static final class DeveloperGifView extends View {
-        private final Movie movie;
-        private final int widthPx;
-        private final int heightPx;
-        private long animationStartMs;
-
-        DeveloperGifView(Context context, Movie movie, int widthPx, int heightPx) {
-            super(context);
-            this.movie = movie;
-            this.widthPx = widthPx;
-            this.heightPx = heightPx;
-            setBackgroundColor(Color.TRANSPARENT);
-            setContentDescription("Santosh ❤️ Thakur");
-        }
-
-        @Override
-        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            setMeasuredDimension(widthPx, heightPx);
-        }
-
-        @Override
-        protected void onDraw(Canvas canvas) {
-            super.onDraw(canvas);
-            if (movie == null || movie.width() <= 0 || movie.height() <= 0) return;
-            int duration = Math.max(1, movie.duration());
-            movie.setTime((int) ((SystemClock.uptimeMillis() - animationStartMs) % duration));
-            int save = canvas.save();
-            canvas.scale(getWidth() / (float) movie.width(), getHeight() / (float) movie.height());
-            movie.draw(canvas, 0f, 0f);
-            canvas.restoreToCount(save);
-            if (isShown()) postInvalidateDelayed(50);
-        }
-
-        @Override
-        protected void onAttachedToWindow() {
-            super.onAttachedToWindow();
-            animationStartMs = SystemClock.uptimeMillis();
-            invalidate();
+    public static void applyRainbowDevNameWithMark(Context ctx, TextView tv, int markSizeDp) {
+        if (ctx == null || tv == null) return;
+        try {
+            try (java.io.InputStream in = ctx.getAssets().open("branding/santosh_mark.png")) {
+                android.graphics.Bitmap bitmap = BitmapFactory.decodeStream(in);
+                if (bitmap == null) {
+                    applyRainbowHeartDevName(tv);
+                    return;
+                }
+                String text = "Santosh ◉ Thakur";
+                SpannableString styled = new SpannableString(text);
+                final int[] rainbow = {
+                        Color.parseColor("#EF4444"), Color.parseColor("#F59E0B"),
+                        Color.parseColor("#84CC16"), Color.parseColor("#06B6D4"),
+                        Color.parseColor("#3B82F6"), Color.parseColor("#A855F7")
+                };
+                for (final String name : new String[]{"Santosh", "Thakur"}) {
+                    int start = text.indexOf(name);
+                    styled.setSpan(new CharacterStyle() {
+                        @Override public void updateDrawState(TextPaint paint) {
+                            paint.setFakeBoldText(true);
+                            paint.setShader(new LinearGradient(
+                                    0f, 0f, Math.max(100f, paint.measureText(name)), 0f,
+                                    rainbow, null, Shader.TileMode.CLAMP));
+                        }
+                    }, start, start + name.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
+                int iconIndex = text.indexOf("◉");
+                BitmapDrawable mark = new BitmapDrawable(ctx.getResources(), bitmap);
+                int size = dp(ctx, markSizeDp);
+                mark.setBounds(0, 0, size, size);
+                styled.setSpan(new ImageSpan(mark, ImageSpan.ALIGN_CENTER),
+                        iconIndex, iconIndex + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                tv.setText(styled);
+            }
+        } catch (java.io.IOException e) {
+            applyRainbowHeartDevName(tv);
         }
     }
 

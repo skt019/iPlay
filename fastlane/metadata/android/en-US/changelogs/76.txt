@@ -1,0 +1,4 @@
+iPlay Pro v9.17.4
+
+• Improved playback stability for VLC video output and OGG audio.
+• Fixed music seeking during track preparation and added a subtle animated timeline playhead.

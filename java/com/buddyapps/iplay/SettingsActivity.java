@@ -707,16 +707,14 @@ public class SettingsActivity extends Activity {
         devRow.addView(footLogoIv);
 
         TextView devTv = new TextView(this);
-        devTv.setText("iPlay v" + UpdateChecker.getInstalledVersionName(this) + "  •  Developer:");
         devTv.setTextSize(10.8f);
         devTv.setTypeface(null, Typeface.BOLD);
         devTv.setTextColor(UiHelper.TEXT_SECONDARY);
+        UiHelper.applyDarkRainbowDevText(
+                devTv,
+                "iPlay v" + UpdateChecker.getInstalledVersionName(this) + "  •  Developer: Santosh Thakur",
+                "Santosh Thakur");
         devRow.addView(devTv);
-        View devGif = UiHelper.makeDeveloperGifView(this, 102, 20);
-        LinearLayout.LayoutParams devGifLp = new LinearLayout.LayoutParams(
-                UiHelper.dp(this, 102), UiHelper.dp(this, 20));
-        devGifLp.leftMargin = UiHelper.dp(this, 3);
-        devRow.addView(devGif, devGifLp);
         footer.addView(devRow);
 
         TextView contactTv = new TextView(this);
