@@ -12,7 +12,9 @@ import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
+import android.provider.DocumentsContract;
 import android.provider.MediaStore;
+import android.provider.OpenableColumns;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -21,6 +23,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -91,12 +94,30 @@ public class MediaRepository {
         return AUDIO_EXTS.contains(getExtensionLower(nameOrUri));
     }
 
+    public static boolean hasAllFilesAccess(Context context) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            return Environment.isExternalStorageManager();
+        }
+        return true;
+    }
+
     public static LibraryData loadLibrary(Context context, boolean showShortClips) {
         LibraryData data = new LibraryData();
         Set<String> seenPaths = new HashSet<>();
+        Set<String> seenUris = new HashSet<>();
         loadVideos(context, data, showShortClips, seenPaths);
         loadMusic(context, data, showShortClips, seenPaths);
         loadAdditionalMediaFormats(context, data, showShortClips, seenPaths);
+        if (hasAllFilesAccess(context)) {
+            scanDirectStorageExoticMedia(data, seenPaths);
+        }
+        for (VideoItem item : data.allVideos) {
+            if (item.uriString != null) seenUris.add(item.uriString);
+        }
+        for (VideoItem item : data.allMusic) {
+            if (item.uriString != null) seenUris.add(item.uriString);
+        }
+        loadSafFoldersAndPickedFiles(context, data, seenUris);
         finalizeLibraryLists(data);
         return data;
     }
@@ -402,6 +423,238 @@ public class MediaRepository {
         } finally {
             if (cursor != null) cursor.close();
         }
+    }
+
+    /** Direct filesystem walk (when All-Files Access or legacy storage is available) for .rmvb, .rm, .vob, etc. skipped by MediaStore. */
+    private static void scanDirectStorageExoticMedia(LibraryData data, Set<String> seenPaths) {
+        Set<File> roots = new LinkedHashSet<>();
+        File primary = Environment.getExternalStorageDirectory();
+        if (primary != null && primary.exists() && primary.isDirectory()) {
+            roots.add(primary);
+        }
+        File storageDir = new File("/storage");
+        File[] volumes = storageDir.listFiles();
+        if (volumes != null) {
+            for (File vol : volumes) {
+                if (vol == null || !vol.isDirectory()) continue;
+                String n = vol.getName();
+                if ("emulated".equalsIgnoreCase(n) || "self".equalsIgnoreCase(n) || n.startsWith(".")) continue;
+                if (vol.canRead()) roots.add(vol);
+            }
+        }
+        for (File root : roots) {
+            walkExoticMediaDir(root, data, seenPaths, 0);
+        }
+    }
+
+    private static void walkExoticMediaDir(File dir, LibraryData data, Set<String> seenPaths, int depth) {
+        if (dir == null || depth > 6 || data.allVideos.size() + data.allMusic.size() > 8000) return;
+        File[] children = dir.listFiles();
+        if (children == null) return;
+        for (File f : children) {
+            if (f == null) continue;
+            String name = f.getName();
+            if (name == null || name.isEmpty() || name.startsWith(".")) continue;
+            if (f.isDirectory()) {
+                String path = f.getAbsolutePath();
+                if (path.endsWith("/Android") || path.contains("/Android/data") || path.contains("/Android/obb")) {
+                    continue;
+                }
+                walkExoticMediaDir(f, data, seenPaths, depth + 1);
+                continue;
+            }
+            if (!f.isFile() || !f.canRead()) continue;
+            long size = f.length();
+            if (size <= 0L) continue;
+            String absPath = f.getAbsolutePath();
+            if (seenPaths.contains(absPath)) continue;
+            if (absPath.contains("/.trashed") || absPath.contains("/Notifications/")
+                    || absPath.contains("/Ringtones/") || absPath.contains("/Alarms/")) {
+                continue;
+            }
+            boolean isVid = isKnownVideoExtension(name);
+            boolean isAud = !isVid && isKnownAudioExtension(name);
+            if (!isVid && !isAud) continue;
+
+            VideoItem item = new VideoItem();
+            item.id = 0L;
+            item.isAudio = isAud;
+            item.uriString = Uri.fromFile(f).toString();
+            item.displayName = name;
+            item.title = stripExtension(name);
+            if (isAud) {
+                item.artist = "Audio Track";
+                item.album = deriveFolderName(deriveFolderPath(absPath, null));
+            }
+            item.durationMs = 0L;
+            item.sizeBytes = size;
+            long modSec = f.lastModified() / 1000L;
+            item.dateAddedSec = modSec;
+            item.dateModifiedSec = modSec;
+            item.mimeType = isAud ? "audio/*" : "video/*";
+            item.path = absPath;
+
+            String folderPath = deriveFolderPath(absPath, null);
+            item.folderPath = folderPath;
+            item.folderName = deriveFolderName(folderPath);
+            item.bucketId = folderPath;
+
+            if (isAud) {
+                data.allMusic.add(item);
+            } else {
+                data.allVideos.add(item);
+            }
+            data.byUri.put(item.uriString, item);
+            seenPaths.add(absPath);
+        }
+    }
+
+    /** Loads any persisted SAF folders and manually picked files (works on Android 11+ even without All-Files Access). */
+    private static void loadSafFoldersAndPickedFiles(Context context, LibraryData data, Set<String> seenUris) {
+        SettingsStore st = new SettingsStore(context);
+        ContentResolver cr = context.getContentResolver();
+        for (String treeStr : st.getSafFolderUris()) {
+            try {
+                Uri treeUri = Uri.parse(treeStr);
+                String rootDocId = DocumentsContract.getTreeDocumentId(treeUri);
+                String folderName = deriveSafFolderName(rootDocId);
+                walkSafTree(cr, treeUri, rootDocId, folderName, treeStr, data, seenUris, 0);
+            } catch (Throwable ignored) {}
+        }
+        for (String docStr : st.getPickedMediaUris()) {
+            if (seenUris.contains(docStr)) continue;
+            try {
+                Uri docUri = Uri.parse(docStr);
+                String[] meta = queryOpenableMeta(cr, docUri);
+                String name = meta[0];
+                if (name == null || name.isEmpty()) name = docUri.getLastPathSegment();
+                if (name == null || name.isEmpty()) continue;
+                boolean isVid = isKnownVideoExtension(name);
+                boolean isAud = !isVid && isKnownAudioExtension(name);
+                if (!isVid && !isAud) continue;
+                long size = 0L;
+                try { size = Long.parseLong(meta[1]); } catch (Throwable ignored) {}
+                VideoItem item = new VideoItem();
+                item.id = 0L;
+                item.isAudio = isAud;
+                item.uriString = docStr;
+                item.displayName = name;
+                item.title = stripExtension(name);
+                item.sizeBytes = size;
+                item.mimeType = isAud ? "audio/*" : "video/*";
+                item.path = name;
+                item.folderPath = "Picked Files";
+                item.folderName = "Picked Files";
+                item.bucketId = "saf_picked_files";
+                if (isAud) {
+                    item.artist = "Audio Track";
+                    item.album = "Picked Files";
+                    data.allMusic.add(item);
+                } else {
+                    data.allVideos.add(item);
+                }
+                data.byUri.put(item.uriString, item);
+                seenUris.add(docStr);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    private static void walkSafTree(
+            ContentResolver cr, Uri treeUri, String parentDocId,
+            String folderName, String folderBucket,
+            LibraryData data, Set<String> seenUris, int depth) {
+        if (depth > 3 || data.allVideos.size() + data.allMusic.size() > 8000) return;
+        Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId);
+        String[] cols = {
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
+                DocumentsContract.Document.COLUMN_SIZE,
+                DocumentsContract.Document.COLUMN_LAST_MODIFIED
+        };
+        Cursor c = null;
+        try {
+            c = cr.query(childrenUri, cols, null, null, null);
+            if (c == null) return;
+            int iId = c.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID);
+            int iName = c.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME);
+            int iMime = c.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE);
+            int iSize = c.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE);
+            int iMod = c.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED);
+            while (c.moveToNext()) {
+                String docId = iId >= 0 ? c.getString(iId) : null;
+                String name = iName >= 0 ? c.getString(iName) : null;
+                String mime = iMime >= 0 ? c.getString(iMime) : null;
+                if (docId == null || name == null || name.startsWith(".")) continue;
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+                    walkSafTree(cr, treeUri, docId, name, folderBucket + "/" + docId, data, seenUris, depth + 1);
+                    continue;
+                }
+                boolean isVid = isKnownVideoExtension(name);
+                boolean isAud = !isVid && isKnownAudioExtension(name);
+                if (!isVid && !isAud) continue;
+                Uri docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId);
+                String uriStr = docUri.toString();
+                if (seenUris.contains(uriStr)) continue;
+                long size = iSize >= 0 ? c.getLong(iSize) : 0L;
+                long modSec = iMod >= 0 ? (c.getLong(iMod) / 1000L) : 0L;
+
+                VideoItem item = new VideoItem();
+                item.id = 0L;
+                item.isAudio = isAud;
+                item.uriString = uriStr;
+                item.displayName = name;
+                item.title = stripExtension(name);
+                item.sizeBytes = size;
+                item.dateAddedSec = modSec;
+                item.dateModifiedSec = modSec;
+                item.mimeType = (mime != null && !mime.isEmpty()) ? mime : (isAud ? "audio/*" : "video/*");
+                item.path = folderName + "/" + name;
+                item.folderPath = folderBucket;
+                item.folderName = folderName;
+                item.bucketId = folderBucket;
+                if (isAud) {
+                    item.artist = "Audio Track";
+                    item.album = folderName;
+                    data.allMusic.add(item);
+                } else {
+                    data.allVideos.add(item);
+                }
+                data.byUri.put(uriStr, item);
+                seenUris.add(uriStr);
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (c != null) try { c.close(); } catch (Throwable ignored) {}
+        }
+    }
+
+    private static String deriveSafFolderName(String docId) {
+        if (docId == null || docId.isEmpty()) return "Added Folder";
+        int colon = docId.lastIndexOf(':');
+        String tail = colon >= 0 ? docId.substring(colon + 1) : docId;
+        int slash = tail.lastIndexOf('/');
+        String name = (slash >= 0 && slash < tail.length() - 1) ? tail.substring(slash + 1) : tail;
+        return name.isEmpty() ? "Added Folder" : name;
+    }
+
+    private static String[] queryOpenableMeta(ContentResolver cr, Uri uri) {
+        String name = "";
+        String size = "0";
+        Cursor c = null;
+        try {
+            c = cr.query(uri, new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE}, null, null, null);
+            if (c != null && c.moveToFirst()) {
+                int in = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                int is = c.getColumnIndex(OpenableColumns.SIZE);
+                if (in >= 0 && c.getString(in) != null) name = c.getString(in);
+                if (is >= 0) size = String.valueOf(c.getLong(is));
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (c != null) try { c.close(); } catch (Throwable ignored) {}
+        }
+        return new String[]{name, size};
     }
 
     private static void finalizeLibraryLists(LibraryData data) {

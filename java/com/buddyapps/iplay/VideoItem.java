@@ -54,7 +54,14 @@ public class VideoItem implements Serializable {
         if (minDim >= 720 || maxDim >= 1280) return "720p";
         if (minDim >= 480) return "480p";
         if (minDim > 0) return minDim + "p";
-        return "";
+        return getFormatBadge();
+    }
+
+    public String getFormatBadge() {
+        String ext = MediaRepository.getExtensionLower(
+                (displayName != null && !displayName.isEmpty()) ? displayName : uriString);
+        if (ext.startsWith(".")) ext = ext.substring(1);
+        return ext.isEmpty() ? "" : ext.toUpperCase(java.util.Locale.US);
     }
 
     public static String formatDuration(long ms) {

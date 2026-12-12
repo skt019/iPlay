@@ -373,4 +373,56 @@ public class SettingsStore {
         posCache.clear();
         posPrefs.edit().clear().apply();
     }
+
+    public java.util.List<String> getSafFolderUris() {
+        return readStringList("saf_folder_uris");
+    }
+
+    public void addSafFolderUri(String uri) {
+        addUniqueToStringList("saf_folder_uris", uri);
+    }
+
+    public void removeSafFolderUri(String uri) {
+        if (uri == null) return;
+        java.util.List<String> cur = getSafFolderUris();
+        if (cur.remove(uri)) {
+            writeStringList("saf_folder_uris", cur);
+        }
+    }
+
+    public java.util.List<String> getPickedMediaUris() {
+        return readStringList("picked_media_uris");
+    }
+
+    public void addPickedMediaUri(String uri) {
+        addUniqueToStringList("picked_media_uris", uri);
+    }
+
+    private java.util.List<String> readStringList(String key) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        String raw = prefs.getString(key, "[]");
+        try {
+            org.json.JSONArray arr = new org.json.JSONArray(raw);
+            for (int i = 0; i < arr.length(); i++) {
+                String s = arr.optString(i, "");
+                if (!s.isEmpty()) out.add(s);
+            }
+        } catch (Exception ignored) {}
+        return out;
+    }
+
+    private void addUniqueToStringList(String key, String val) {
+        if (val == null || val.isEmpty()) return;
+        java.util.List<String> cur = readStringList(key);
+        if (!cur.contains(val)) {
+            cur.add(val);
+            writeStringList(key, cur);
+        }
+    }
+
+    private void writeStringList(String key, java.util.List<String> list) {
+        org.json.JSONArray arr = new org.json.JSONArray();
+        for (String s : list) arr.put(s);
+        prefs.edit().putString(key, arr.toString()).apply();
+    }
 }

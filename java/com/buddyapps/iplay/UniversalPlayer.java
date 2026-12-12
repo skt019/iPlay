@@ -244,14 +244,18 @@ public class UniversalPlayer {
 
     public String getShortEngineBadge() {
         if (usingVlc) {
-            return decoderMode == DECODER_SW ? "SW" : "HW+";
+            boolean sw = decoderMode == DECODER_SW || vlcSwTried
+                    || (decoderMode == DECODER_AUTO && isLegacySoftwareVideo(currentUriStr));
+            return sw ? "SW" : "HW+";
         }
         return "HW";
     }
 
     public String getEngineLabel() {
         if (usingVlc) {
-            return decoderMode == DECODER_SW ? "Universal LibVLC SW" : "Universal LibVLC HW+";
+            boolean sw = decoderMode == DECODER_SW || vlcSwTried
+                    || (decoderMode == DECODER_AUTO && isLegacySoftwareVideo(currentUriStr));
+            return sw ? "Universal LibVLC SW" : "Universal LibVLC HW+";
         }
         return "Android HW MediaPlayer";
     }
@@ -503,7 +507,8 @@ public class UniversalPlayer {
         String lo = uriStr.toLowerCase(Locale.US);
         // Raw transport/legacy containers & non-HTTP schemas need LibVLC first
         if (lo.startsWith("rtsp://") || lo.startsWith("rtmp://") || lo.startsWith("udp://")) return true;
-        if (lo.endsWith(".ts") || lo.endsWith(".flv") || lo.endsWith(".mkv") || lo.endsWith(".avi")) return true;
+        if (lo.endsWith(".ts") || lo.endsWith(".flv") || lo.endsWith(".mkv") || lo.endsWith(".avi")
+                || lo.endsWith(".rmvb") || lo.endsWith(".rm")) return true;
         // For HLS (.m3u8) & IPTV streams, Android native HW MediaPlayer starts in <1s vs 2.5s+ VLC prebuffer!
         return false;
     }
@@ -684,6 +689,13 @@ public class UniversalPlayer {
             return hasUnsupportedTrackInMediaExtractor(uriStr);
         }
         return false;
+    }
+
+    private boolean isLegacySoftwareVideo(String uriStr) {
+        if (audioOnly || uriStr == null || uriStr.isEmpty()) return false;
+        String ext = MediaRepository.getExtensionLower(uriStr);
+        if (ext.isEmpty()) ext = queryDisplayNameExt(uriStr);
+        return ".rmvb".equals(ext) || ".rm".equals(ext);
     }
 
     private boolean isOggAudioSource(String uriStr) {
@@ -944,11 +956,18 @@ public class UniversalPlayer {
                     media.addOption(":preferred-resolution=" + preferredQualityHeight);
                 }
             }
+            boolean legacySw = isLegacySoftwareVideo(uriStr);
             if (audioOnly) {
                 media.setHWDecoderEnabled(false, false);
                 media.addOption(":no-video");
-            } else if (decoderMode == DECODER_SW || vlcSwTried) {
+            } else if (decoderMode == DECODER_SW || vlcSwTried || (legacySw && decoderMode != DECODER_HW)) {
                 media.setHWDecoderEnabled(false, false);
+                if (legacySw) {
+                    media.addOption(":file-caching=650");
+                    media.addOption(":clock-jitter=0");
+                    media.addOption(":clock-synchro=0");
+                    media.addOption(":avcodec-fast");
+                }
             } else {
                 media.setHWDecoderEnabled(true, false);
             }
@@ -1032,7 +1051,15 @@ public class UniversalPlayer {
                                 if (released) return;
                                 mainHandler.removeCallbacks(vlcStallWatchdog);
                                 releaseWakeLock();
-                                handleStreamStageFailure("Cannot play this channel/stream");
+                                if (!isHttpStream(currentUriStr) && !prepared && !vlcSwTried
+                                        && !audioOnly && decoderMode == DECODER_AUTO) {
+                                    vlcSwTried = true;
+                                    startVlc(currentUriStr);
+                                    return;
+                                }
+                                handleStreamStageFailure(isHttpStream(currentUriStr)
+                                        ? "Cannot play this channel/stream"
+                                        : "Cannot decode this video file");
                             }
                         });
                     }
@@ -1050,7 +1077,13 @@ public class UniversalPlayer {
         } catch (Throwable t) {
             mainHandler.removeCallbacks(vlcStallWatchdog);
             releaseWakeLock();
-            handleStreamStageFailure("Error opening stream: " + t.getMessage());
+            if (!isHttpStream(currentUriStr) && !prepared && !vlcSwTried
+                    && !audioOnly && decoderMode == DECODER_AUTO) {
+                vlcSwTried = true;
+                startVlc(currentUriStr);
+                return;
+            }
+            handleStreamStageFailure("Error opening media: " + t.getMessage());
         }
     }
 

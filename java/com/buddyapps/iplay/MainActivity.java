@@ -73,6 +73,8 @@ public class MainActivity extends Activity {
     private static final int REQ_MEDIA_PERM = 2001;
     private static final int REQ_DELETE_MEDIA = 2002;
     private static final int REQ_HIDE_TO_PRIVATE = 2003;
+    private static final int REQ_PICK_VIDEO_FILE = 2004;
+    private static final int REQ_PICK_SAF_FOLDER = 2005;
 
     private static final int TAB_RECENT = 0;
     private static final int TAB_FOLDERS = 1;
@@ -138,6 +140,7 @@ public class MainActivity extends Activity {
     private String searchQuery = "";
     private String appliedTheme = "";
     private boolean hasLoadedLibrary = false;
+    private boolean lastAllFilesGranted = false;
     private boolean welcomeShownThisLaunch = false;
     private boolean welcomeFinished = false;
 
@@ -375,6 +378,11 @@ public class MainActivity extends Activity {
         refreshAtmosPill();
         MusicPlaybackService.setMiniBarListener(miniBarUpdateRunnable);
         updateMiniPlayerBar();
+        boolean allFilesNow = MediaRepository.hasAllFilesAccess(this);
+        if (allFilesNow != lastAllFilesGranted) {
+            lastAllFilesGranted = allFilesNow;
+            MediaRepository.markLibraryDirty();
+        }
         if (hasAnyMediaPermission() && (!hasLoadedLibrary || MediaRepository.consumeLibraryDirty())) {
             reloadLibraryAsync(false);
         } else if (activeTab == TAB_PLAYLISTS) {
@@ -1245,6 +1253,12 @@ public class MainActivity extends Activity {
                 Toast.makeText(MainActivity.this, "Rescanning phone storage…", Toast.LENGTH_SHORT).show();
             }
         });
+        addMenuRow(card, "📂  Open Video File (.rmvb…)", new Runnable() {
+            @Override public void run() {
+                popup.dismiss();
+                openDocumentPickerForVideo();
+            }
+        });
         addMenuRow(card, "🌐  Play Stream / IPTV URL", new Runnable() {
             @Override public void run() {
                 popup.dismiss();
@@ -1591,13 +1605,25 @@ public class MainActivity extends Activity {
                     }
                 });
             } else {
+                boolean allFiles = MediaRepository.hasAllFilesAccess(this);
                 addProHeroCard("📁",
                         "Video Folders • " + library.folders.size(),
                         library.allVideos.size() + " videos organized by device folders",
                         UiHelper.withAlpha(UiHelper.ACCENT, UiHelper.isLightTheme(this) ? 35 : 46),
                         UiHelper.withAlpha(UiHelper.PURPLE, UiHelper.isLightTheme(this) ? 28 : 34),
                         UiHelper.ACCENT,
-                        null, null, null, null);
+                        "📂 Add Folder", new Runnable() {
+                            @Override public void run() { openSafFolderPicker(); }
+                        },
+                        allFiles ? "📄 Open File" : "🔓 .rmvb Access", new Runnable() {
+                            @Override public void run() {
+                                if (MediaRepository.hasAllFilesAccess(MainActivity.this)) {
+                                    openDocumentPickerForVideo();
+                                } else {
+                                    requestAllFilesAccess();
+                                }
+                            }
+                        });
                 LinearLayout chips = new LinearLayout(this);
                 chips.setOrientation(LinearLayout.HORIZONTAL);
                 LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
@@ -2140,6 +2166,9 @@ public class MainActivity extends Activity {
             }
             subHeaderBox.addView(chips);
             addPlayAllStrip("All Videos", getFilteredAllVideos());
+            if (Build.VERSION.SDK_INT >= 30 && !MediaRepository.hasAllFilesAccess(this)) {
+                addLegacyFormatAccessStrip();
+            }
         }
     }
 
@@ -2982,7 +3011,134 @@ public class MainActivity extends Activity {
                 pendingPrivateVaultCopies.clear();
                 Toast.makeText(this, "Cancelled — video kept visible on phone", Toast.LENGTH_SHORT).show();
             }
+        } else if (requestCode == REQ_PICK_VIDEO_FILE && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            Uri uri = data.getData();
+            try {
+                getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (Throwable ignored) {}
+            settings.addPickedMediaUri(uri.toString());
+            MediaRepository.markLibraryDirty();
+            reloadLibraryAsync(false);
+            String title = resolvePickedDisplayName(uri);
+            VideoItem item = new VideoItem();
+            item.uriString = uri.toString();
+            item.displayName = title;
+            item.title = title;
+            item.isAudio = MediaRepository.isKnownAudioExtension(title);
+            openPlayer(Collections.singletonList(item), 0);
+        } else if (requestCode == REQ_PICK_SAF_FOLDER && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            Uri treeUri = data.getData();
+            try {
+                int takeFlags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                if (takeFlags == 0) takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION;
+                getContentResolver().takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (Throwable ignored) {}
+            settings.addSafFolderUri(treeUri.toString());
+            MediaRepository.markLibraryDirty();
+            Toast.makeText(this, "Folder added — scanning .rmvb & video files…", Toast.LENGTH_SHORT).show();
+            reloadLibraryAsync(false);
         }
+    }
+
+    private void addLegacyFormatAccessStrip() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackground(UiHelper.borderedRectPx(
+                this, UiHelper.BG_ELEVATED, UiHelper.withAlpha(UiHelper.ACCENT, 95), 1, 12));
+        bar.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 6),
+                UiHelper.dp(this, 8), UiHelper.dp(this, 6));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = UiHelper.dp(this, 6);
+        bar.setLayoutParams(lp);
+
+        TextView msg = new TextView(this);
+        msg.setText("Missing .rmvb / .rm / .vob files?");
+        msg.setTextColor(UiHelper.TEXT_SECONDARY);
+        msg.setTextSize(11);
+        msg.setSingleLine(true);
+        msg.setEllipsize(TextUtils.TruncateAt.END);
+        msg.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        bar.addView(msg);
+
+        TextView folderBtn = UiHelper.makePill(this, "📂 Folder", false);
+        folderBtn.setTextSize(10.5f);
+        folderBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openSafFolderPicker(); }
+        });
+        bar.addView(folderBtn);
+
+        TextView allowBtn = UiHelper.makePill(this, "All Files", true);
+        allowBtn.setTextSize(10.5f);
+        LinearLayout.LayoutParams abLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        abLp.leftMargin = UiHelper.dp(this, 5);
+        allowBtn.setLayoutParams(abLp);
+        allowBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { requestAllFilesAccess(); }
+        });
+        bar.addView(allowBtn);
+        subHeaderBox.addView(bar);
+    }
+
+    private void openDocumentPickerForVideo() {
+        try {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("*/*");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+            startActivityForResult(i, REQ_PICK_VIDEO_FILE);
+        } catch (Throwable t) {
+            Toast.makeText(this, "No file picker available", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void openSafFolderPicker() {
+        try {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                    | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+            startActivityForResult(i, REQ_PICK_SAF_FOLDER);
+        } catch (Throwable t) {
+            Toast.makeText(this, "No folder picker available", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void requestAllFilesAccess() {
+        if (Build.VERSION.SDK_INT < 30) {
+            reloadLibraryAsync(true);
+            return;
+        }
+        try {
+            Intent i = new Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:" + getPackageName()));
+            startActivity(i);
+        } catch (Throwable t) {
+            try {
+                startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+            } catch (Throwable ignored) {
+                openSafFolderPicker();
+            }
+        }
+    }
+
+    private String resolvePickedDisplayName(Uri uri) {
+        android.database.Cursor c = null;
+        try {
+            c = getContentResolver().query(uri,
+                    new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null);
+            if (c != null && c.moveToFirst()) {
+                String n = c.getString(0);
+                if (n != null && !n.isEmpty()) return n;
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (c != null) try { c.close(); } catch (Throwable ignored) {}
+        }
+        String seg = uri.getLastPathSegment();
+        return (seg != null && !seg.isEmpty()) ? seg : "Video";
     }
 
     private void reloadPlaylistState() {
@@ -3546,10 +3702,16 @@ public class MainActivity extends Activity {
                     h.thumbBox.setLayoutParams(new LinearLayout.LayoutParams(thumbW, thumbH));
                     h.wasAudio = v.isAudio;
                 }
-                h.noteTv.setVisibility(v.isAudio ? View.VISIBLE : View.GONE);
+                h.noteTv.setText(v.isAudio ? "♫" : "🎬");
+                h.noteTv.setVisibility(View.VISIBLE);
                 ThumbnailLoader.load(MainActivity.this, v, h.iv);
 
-                h.durBadge.setText(VideoItem.formatDuration(v.durationMs));
+                if (!v.isAudio && v.durationMs <= 0) {
+                    String fmt = v.getFormatBadge();
+                    h.durBadge.setText(fmt.isEmpty() ? "VIDEO" : fmt);
+                } else {
+                    h.durBadge.setText(VideoItem.formatDuration(v.durationMs));
+                }
                 h.titleTv.setText(v.title);
 
                 String res = v.getResolutionLabel();

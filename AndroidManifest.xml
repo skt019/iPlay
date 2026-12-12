@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
@@ -60,6 +61,8 @@
                 <data android:mimeType="application/x-matroska" />
                 <data android:mimeType="application/vnd.rn-realmedia" />
                 <data android:mimeType="application/vnd.rn-realmedia-vbr" />
+                <data android:mimeType="application/x-pn-realmedia" />
+                <data android:mimeType="video/vnd.rn-realvideo" />
                 <data android:mimeType="application/x-mpegurl" />
                 <data android:mimeType="application/vnd.apple.mpegurl" />
                 <data android:mimeType="application/mp4" />
@@ -86,6 +89,9 @@
                 <data android:pathPattern=".*\\.mpg" />
                 <data android:pathPattern=".*\\.mpeg" />
                 <data android:pathPattern=".*\\.rmvb" />
+                <data android:pathPattern=".*\\.RMVB" />
+                <data android:pathPattern=".*\\.rm" />
+                <data android:pathPattern=".*\\.RM" />
                 <data android:pathPattern=".*\\.divx" />
                 <data android:pathPattern=".*\\.3gp" />
                 <data android:pathPattern=".*\\.m4v" />

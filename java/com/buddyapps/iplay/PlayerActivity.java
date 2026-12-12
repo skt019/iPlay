@@ -874,16 +874,37 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         } else if (intent.getData() != null) {
             Uri u = intent.getData();
             String mime = intent.getType();
+            String resolvedName = resolveOpenableDisplayName(u);
+            String probe = (resolvedName != null && !resolvedName.isEmpty()) ? resolvedName : u.toString();
             boolean isAud = (mime != null && mime.startsWith("audio/"))
                     || u.toString().contains("/audio/")
-                    || MediaRepository.isKnownAudioExtension(u.toString());
+                    || MediaRepository.isKnownAudioExtension(probe);
             queueUris.add(u.toString());
-            String seg = u.getLastPathSegment();
-            queueTitles.add(seg != null ? seg : "Media");
-            queueArtists.add("Phone Audio");
+            queueTitles.add((resolvedName != null && !resolvedName.isEmpty()) ? resolvedName : "Media");
+            queueArtists.add(isAud ? "Phone Audio" : "Local Video");
             queueIsAudio.add(isAud);
         }
         return false;
+    }
+
+    private String resolveOpenableDisplayName(Uri uri) {
+        if (uri == null) return "";
+        if ("content".equalsIgnoreCase(uri.getScheme())) {
+            android.database.Cursor c = null;
+            try {
+                c = getContentResolver().query(uri,
+                        new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null);
+                if (c != null && c.moveToFirst()) {
+                    String n = c.getString(0);
+                    if (n != null && !n.isEmpty()) return n;
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                if (c != null) try { c.close(); } catch (Throwable ignored) {}
+            }
+        }
+        String seg = uri.getLastPathSegment();
+        return seg != null ? seg : "";
     }
 
     private boolean isServiceAudioActive() {
@@ -6635,6 +6656,9 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             try {
                 int pos = mp.getCurrentPosition();
                 int dur = Math.max(0, mp.getDuration());
+                if (dur > 0 && seekBar.getMax() != dur) {
+                    seekBar.setMax(dur);
+                }
                 if (abLoopStartMs >= 0 && abLoopEndMs > abLoopStartMs + 500 && pos >= abLoopEndMs) {
                     if (isServiceAudioActive()) MusicPlaybackService.getInstance().seekTo(abLoopStartMs);
                     else mp.seekTo(abLoopStartMs);

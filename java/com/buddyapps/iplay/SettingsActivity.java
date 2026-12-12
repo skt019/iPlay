@@ -8,6 +8,7 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -532,6 +533,24 @@ public class SettingsActivity extends Activity {
                             });
                         }
                     });
+            if (Build.VERSION.SDK_INT >= 30) {
+                boolean allFiles = MediaRepository.hasAllFilesAccess(this);
+                addActionRow("🔓 All-Files Access (.rmvb, .rm, .vob)",
+                        allFiles ? "Granted — scanning all storage folders for .rmvb & legacy videos"
+                                : "Tap to allow full storage scan so .rmvb & legacy formats appear in browser",
+                        new Runnable() {
+                            @Override public void run() {
+                                try {
+                                    startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                            android.net.Uri.parse("package:" + getPackageName())));
+                                } catch (Throwable t) {
+                                    try {
+                                        startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+                                    } catch (Throwable ignored) {}
+                                }
+                            }
+                        });
+            }
             addActionRow("📊 Library & Audio Overview",
                     "View total Videos, Music, Vault items, IPTV channels & active Sound Lab status",
                     new Runnable() {
