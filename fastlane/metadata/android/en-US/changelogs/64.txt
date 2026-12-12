@@ -1,0 +1,5 @@
+v9.11.0:
+- Redesigned Music Player UI with full-bleed Hero Artwork fading seamlessly into an album-art-adaptive warm backdrop
+- Added Hero Capsule seekbar, countdown remaining time toggle, live bitrate/codec badge, circular Heart & Lyrics buttons, wide Play/Pause capsule, and 3-card utility strip (Shuffle, Sound & Studio Sheet, Repeat)
+- Moved Video Player vertical Brightness (left edge) & Volume/Boost (right edge) gesture bars to the screen sides so the center picture stays unobstructed
+- Added Blackout Audio Comfort Mode for video playback, unified Sound & Studio Control Sheet (1-tap EQ presets, Atmos 7.1, 8D Orbit, 8-mode Visualizer), and smoother tab/mini-player UI animations

@@ -148,6 +148,7 @@ public class MainActivity extends Activity {
     private TextView clearSearchTv;
     private TextView viewModeBtn;
     private TextView zoomHudTv;
+    private FrameLayout contentFrame;
     private LinearLayout subHeaderBox;
     private ListView listView;
     private ScaleGestureDetector scaleDetector;
@@ -647,7 +648,7 @@ public class MainActivity extends Activity {
         rootLayout.addView(subHeaderBox);
 
         // Content Frame
-        FrameLayout contentFrame = new FrameLayout(this);
+        contentFrame = new FrameLayout(this);
         contentFrame.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
@@ -809,13 +810,24 @@ public class MainActivity extends Activity {
 
         rootLayout.addView(contentFrame);
 
-        // Background Music Now-Playing Mini Bar
+        // Background Music Now-Playing Floating Glass Pill Bar
         miniPlayerBar = new LinearLayout(this);
         miniPlayerBar.setOrientation(LinearLayout.HORIZONTAL);
         miniPlayerBar.setGravity(Gravity.CENTER_VERTICAL);
-        UiHelper.applyGlassDock(miniPlayerBar, this, true);
-        miniPlayerBar.setPadding(UiHelper.dp(this, 12), UiHelper.dp(this, 7),
-                UiHelper.dp(this, 8), UiHelper.dp(this, 7));
+        miniPlayerBar.setBackground(UiHelper.borderedRectPx(
+                this,
+                UiHelper.isLightTheme(this) ? Color.parseColor("#F5FFFFFF") : Color.parseColor("#EB121828"),
+                UiHelper.withAlpha(UiHelper.ACCENT, 85), 1, 18));
+        miniPlayerBar.setElevation(UiHelper.dp(this, 8));
+        LinearLayout.LayoutParams mpBarLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mpBarLp.leftMargin = UiHelper.dp(this, 10);
+        mpBarLp.rightMargin = UiHelper.dp(this, 10);
+        mpBarLp.bottomMargin = UiHelper.dp(this, 6);
+        mpBarLp.topMargin = UiHelper.dp(this, 4);
+        miniPlayerBar.setLayoutParams(mpBarLp);
+        miniPlayerBar.setPadding(UiHelper.dp(this, 12), UiHelper.dp(this, 8),
+                UiHelper.dp(this, 8), UiHelper.dp(this, 8));
         miniPlayerBar.setVisibility(View.GONE);
         miniPlayerBar.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -974,6 +986,11 @@ public class MainActivity extends Activity {
         refreshViewModeButton();
         rebuildSubHeader();
         rebuildVisibleRows();
+        if (contentFrame != null) {
+            contentFrame.animate().cancel();
+            contentFrame.setAlpha(0.78f);
+            contentFrame.animate().alpha(1f).setDuration(150).start();
+        }
         updateMiniPlayerBar();
     }
 
@@ -1172,7 +1189,12 @@ public class MainActivity extends Activity {
             miniPlayerBar.setVisibility(View.GONE);
             return;
         }
-        miniPlayerBar.setVisibility(View.VISIBLE);
+        if (miniPlayerBar.getVisibility() != View.VISIBLE) {
+            miniPlayerBar.setVisibility(View.VISIBLE);
+            miniPlayerBar.setAlpha(0f);
+            miniPlayerBar.setTranslationY(UiHelper.dp(this, 12));
+            miniPlayerBar.animate().alpha(1f).translationY(0f).setDuration(180).start();
+        }
         miniTitleTv.setText(svc.getCurrentTitle());
         boolean playing = svc.isPlaying();
         miniSubTv.setText(svc.getCurrentArtist() + (playing ? " • Playing in Background" : " • Paused"));
@@ -1408,6 +1430,11 @@ public class MainActivity extends Activity {
         refreshViewModeButton();
         rebuildSubHeader();
         rebuildVisibleRows();
+        if (contentFrame != null) {
+            contentFrame.animate().cancel();
+            contentFrame.setAlpha(0.78f);
+            contentFrame.animate().alpha(1f).setDuration(150).start();
+        }
         if (tab == TAB_IPTV) {
             if (!hasAllPermissions()) {
                 permissionBox.setVisibility(View.GONE);
@@ -1429,8 +1456,8 @@ public class MainActivity extends Activity {
         for (int i = 0; i < 6; i++) {
             boolean sel = i == activeTab;
             navIcons[i].setSelectedTab(sel);
-            navIcons[i].setScaleX(sel ? 1.12f : 1.0f);
-            navIcons[i].setScaleY(sel ? 1.12f : 1.0f);
+            navIcons[i].animate().cancel();
+            navIcons[i].animate().scaleX(sel ? 1.14f : 1.0f).scaleY(sel ? 1.14f : 1.0f).setDuration(140).start();
             navLabels[i].setTextColor(sel ? UiHelper.ACCENT : UiHelper.TEXT_SECONDARY);
             navLabels[i].setTypeface(null, sel ? Typeface.BOLD : Typeface.NORMAL);
             navTabs[i].setBackground(sel

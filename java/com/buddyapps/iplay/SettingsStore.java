@@ -34,7 +34,7 @@ public class SettingsStore {
     };
 
     public static final String[] TIMELINE_STYLES = {
-            "Wavy Bars", "Squiggly", "Slim", "Precision Ring", "Segmented", "Laser Filament"
+            "Wavy Bars", "Squiggly", "Slim", "Precision Ring", "Segmented", "Laser Filament", "Hero Capsule"
     };
 
     public static final String ENH_STANDARD = "Standard";
@@ -229,9 +229,20 @@ public class SettingsStore {
         prefs.edit().putBoolean("music_swipe_track", on).apply();
     }
 
-    public int getTimelineStyle() { return prefs.getInt("player_timeline_style", 0); }
+    public int getTimelineStyle() {
+        int val = prefs.getInt("player_timeline_style_v2", 6);
+        return ((val % TIMELINE_STYLES.length) + TIMELINE_STYLES.length) % TIMELINE_STYLES.length;
+    }
     public void setTimelineStyle(int idx) {
-        prefs.edit().putInt("player_timeline_style", ((idx % TIMELINE_STYLES.length) + TIMELINE_STYLES.length) % TIMELINE_STYLES.length).apply();
+        int clean = ((idx % TIMELINE_STYLES.length) + TIMELINE_STYLES.length) % TIMELINE_STYLES.length;
+        prefs.edit().putInt("player_timeline_style_v2", clean).putInt("player_timeline_style", clean).apply();
+    }
+
+    public boolean isMusicVisualizerOverlayEnabled() {
+        return prefs.getBoolean("music_vis_overlay_on", false);
+    }
+    public void setMusicVisualizerOverlayEnabled(boolean on) {
+        prefs.edit().putBoolean("music_vis_overlay_on", on).apply();
     }
 
     public boolean isSpatial8dEnabled() { return prefs.getBoolean("spatial_8d_orbit", false); }

@@ -54,11 +54,15 @@ import android.os.Looper;
 import android.provider.MediaStore;
 import android.text.Editable;
 import android.text.InputType;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.text.style.ImageSpan;
 import android.util.Rational;
 import android.view.GestureDetector;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
@@ -162,6 +166,23 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private Runnable pendingVariantAction = null;
     private TextView musicCodecPillTv;
     private HorizontalScrollView videoQuickBar;
+    private LinearLayout topBarTitleBox;
+    private View topBarMusicSpacer;
+    private View musicBottomScrim;
+    private int musicAdaptiveDarkColor = Color.parseColor("#18100C");
+    private String musicResolvedCodecLabel = "Audio • HD";
+    private String lastProbedAudioUri = "";
+    private TextView musicLyricsQuickBtn;
+    private TextView musicFxStudioBtn;
+    private TextView mPrevBtn;
+    private TextView mNextBtn;
+    private View musicShuffleDot;
+    private View musicFxActiveDot;
+    private View musicRepeatDot;
+    private FrameLayout blackoutOverlay;
+    private TextView blackoutHintTv;
+    private boolean isBlackoutMode = false;
+    private boolean musicShowRemaining = true;
     private boolean showRemainingTime = false;
     private boolean swipingHorizontal = false;
     private int swipeSeekTargetMs = 0;
@@ -357,13 +378,15 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     }
                 }
                 if (musicCenterArtCard != null) {
-                    float pulse = 1.0f + 0.018f * (float) Math.sin(eqPulsePhase * 1.4f);
-                    musicCenterArtCard.setScaleX(pulse);
-                    musicCenterArtCard.setScaleY(pulse);
-                    if (settings.getMusicVisStyle() == 3) {
-                        vinylAngle = (vinylAngle + 2.8f) % 360f;
-                        musicCenterArtCard.setRotation(vinylAngle);
-                    } else if (musicCenterArtCard.getRotation() != 0f) {
+                    if (settings.isMusicVisualizerOverlayEnabled()) {
+                        float pulse = 1.0f + 0.015f * (float) Math.sin(eqPulsePhase * 1.4f);
+                        musicCenterArtCard.setScaleX(pulse);
+                        musicCenterArtCard.setScaleY(pulse);
+                    } else {
+                        if (musicCenterArtCard.getScaleX() != 1f) musicCenterArtCard.setScaleX(1f);
+                        if (musicCenterArtCard.getScaleY() != 1f) musicCenterArtCard.setScaleY(1f);
+                    }
+                    if (musicCenterArtCard.getRotation() != 0f) {
                         musicCenterArtCard.setRotation(0f);
                     }
                 }
@@ -423,10 +446,13 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             if (seekBar != null) seekBar.setMax(durationMs);
             String durStr = VideoItem.formatDuration(durationMs);
             if (totalTimeTv != null) totalTimeTv.setText(durStr);
-            if (musicTotalTimeTv != null) musicTotalTimeTv.setText(durStr);
+            if (musicTotalTimeTv != null) {
+                musicTotalTimeTv.setText(musicShowRemaining && durationMs > 0 ? ("-" + durStr) : durStr);
+            }
             if (musicWaveSeekBar != null) musicWaveSeekBar.setProgress(0, durationMs);
             updateProgress();
             updatePlayPauseLabels();
+            refreshHeaderState();
             scheduleSystemAudioBlockCheck();
         }
 
@@ -1024,15 +1050,16 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 return super.onTouchEvent(ev);
             }
         };
-        musicCardView.setBackgroundColor(amoledMode ? Color.BLACK : Color.parseColor("#060912"));
+        musicAdaptiveDarkColor = amoledMode ? Color.BLACK : Color.parseColor("#18100C");
+        musicCardView.setBackgroundColor(musicAdaptiveDarkColor);
         musicCardView.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         musicCardView.setVisibility(View.GONE);
 
-        // Soft full-screen ambient backdrop artwork (blurred/dimmed tone behind scrim)
+        // Ambient blurred fallback layer behind stage (low opacity blend)
         musicFallbackArtIv = new ImageView(this);
         musicFallbackArtIv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        musicFallbackArtIv.setAlpha(amoledMode ? 0.22f : 0.55f);
+        musicFallbackArtIv.setAlpha(amoledMode ? 0.14f : 0.24f);
         musicFallbackArtIv.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         String coverAssetPath = SettingsStore.STUDIO_COVERS[settings.getStudioCoverIndex()];
@@ -1044,65 +1071,27 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
         musicArtIv = new ImageView(this);
         musicArtIv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        musicArtIv.setAlpha(amoledMode ? 0.20f : 0.50f);
+        musicArtIv.setAlpha(amoledMode ? 0.12f : 0.22f);
         musicArtIv.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         musicCardView.addView(musicArtIv);
 
-        // Rich midnight gradient scrim over ambient art (pure pitch black in AMOLED mode)
-        View musicScrim = new View(this);
-        musicScrim.setLayoutParams(new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        GradientDrawable scrimGrad = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                amoledMode
-                        ? new int[]{
-                                Color.argb(242, 0, 0, 0),
-                                Color.argb(210, 0, 0, 0),
-                                Color.argb(245, 0, 0, 0),
-                                Color.BLACK
-                        }
-                        : new int[]{
-                                Color.argb(215, 6, 9, 18),
-                                Color.argb(120, 10, 15, 32),
-                                Color.argb(200, 6, 9, 18),
-                                Color.argb(250, 5, 7, 14)
-                        });
-        musicScrim.setBackground(scrimGrad);
-        musicCardView.addView(musicScrim);
-
-        // Vertical Stage + Frosted Glass Info Deck container (never overlaps on any screen height)
+        // Full-Screen Hero Artwork Poster + Sleek Apple/Spotify-Inspired Player Deck
         LinearLayout musicBodyCol = new LinearLayout(this);
         musicBodyCol.setOrientation(LinearLayout.VERTICAL);
-        musicBodyCol.setPadding(0, UiHelper.dp(this, 72), 0, 0);
         musicBodyCol.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // Flexible Center Stage: 3D Soundstage Visualizer orbiting framed Album Art Card
+        // Flexible Top Stage: Full-bleed Album Artwork fading seamlessly into adaptive backdrop
         musicStageFrame = new FrameLayout(this);
+        musicStageFrame.setBackgroundColor(musicAdaptiveDarkColor);
         musicStageFrame.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        musicVirtualView = new MusicVirtualEffectView(this);
-        musicVirtualView.setLayoutParams(new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        musicStageFrame.addView(musicVirtualView);
-
-        final int artSizePx = UiHelper.dp(this, 158);
-        final float artRadius = UiHelper.dp(this, 79);
         musicCenterArtCard = new FrameLayout(this);
-        FrameLayout.LayoutParams artCardLp = new FrameLayout.LayoutParams(artSizePx, artSizePx, Gravity.CENTER);
-        musicCenterArtCard.setLayoutParams(artCardLp);
-        musicCenterArtCard.setBackground(UiHelper.borderedRectPx(
-                this, Color.parseColor("#11172B"), Color.argb(160, 56, 189, 248), 2, 79));
-        musicCenterArtCard.setElevation(UiHelper.dp(this, 16));
-        musicCenterArtCard.setOutlineProvider(new ViewOutlineProvider() {
-            @Override
-            public void getOutline(View view, Outline outline) {
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), artRadius);
-            }
-        });
-        musicCenterArtCard.setClipToOutline(true);
+        musicCenterArtCard.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        musicCenterArtCard.setBackgroundColor(Color.parseColor("#140D0A"));
 
         musicCenterFallbackIv = new ImageView(this);
         musicCenterFallbackIv.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -1119,112 +1108,90 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         musicCenterArtCard.addView(musicCenterArtIv);
         musicCenterArtCard.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { cycleMusicVisualizer(); }
+            @Override public void onClick(View v) {
+                v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                if (!settings.isMusicVisualizerOverlayEnabled()) {
+                    settings.setMusicVisualizerOverlayEnabled(true);
+                    syncMusicVirtualView();
+                    showHud("🌊 Visualizer ON (" + VIS_MODE_NAMES[settings.getMusicVisStyle()] + ")");
+                } else {
+                    int nextVis = settings.getMusicVisStyle() + 1;
+                    if (nextVis >= VIS_MODE_NAMES.length) {
+                        settings.setMusicVisStyle(0);
+                        settings.setMusicVisualizerOverlayEnabled(false);
+                        syncMusicVirtualView();
+                        showHud("🖼 Clean Hero Art Mode");
+                    } else {
+                        cycleMusicVisualizer();
+                    }
+                }
+                refreshHeaderState();
+            }
+        });
+        musicCenterArtCard.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View v) {
+                showVisualizerStudioDialog();
+                return true;
+            }
         });
         musicStageFrame.addView(musicCenterArtCard);
 
-        musicCodecPillTv = new TextView(this);
-        musicCodecPillTv.setText("🎵 Dolby Atmos 7.1 • Tap Art for Visual");
-        musicCodecPillTv.setTextColor(Color.parseColor("#E2E8F0"));
-        musicCodecPillTv.setTextSize(10.5f);
-        musicCodecPillTv.setTypeface(null, Typeface.BOLD);
-        musicCodecPillTv.setPadding(UiHelper.dp(this, 12), UiHelper.dp(this, 4),
-                UiHelper.dp(this, 12), UiHelper.dp(this, 4));
-        musicCodecPillTv.setBackground(UiHelper.borderedRectPx(
-                this, Color.argb(175, 13, 18, 34), Color.argb(90, 56, 189, 248), 1, 14));
-        FrameLayout.LayoutParams mcpLp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        mcpLp.bottomMargin = UiHelper.dp(this, 8);
-        musicCodecPillTv.setLayoutParams(mcpLp);
-        musicCodecPillTv.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { showLyricsAndCodecDialog(); }
-        });
-        musicStageFrame.addView(musicCodecPillTv);
+        // Tall bottom fade scrim melting Hero Artwork seamlessly into Info Deck
+        musicBottomScrim = new View(this);
+        FrameLayout.LayoutParams scrimLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 148), Gravity.BOTTOM);
+        musicBottomScrim.setLayoutParams(scrimLp);
+        musicBottomScrim.setBackground(new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{
+                        Color.TRANSPARENT,
+                        UiHelper.withAlpha(musicAdaptiveDarkColor, 145),
+                        UiHelper.withAlpha(musicAdaptiveDarkColor, 232),
+                        musicAdaptiveDarkColor
+                }));
+        musicStageFrame.addView(musicBottomScrim);
+
+        // Optional 8-mode live visualizer overlay above hero artwork (toggled via tap or FX sheet)
+        musicVirtualView = new MusicVirtualEffectView(this);
+        musicVirtualView.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        musicVirtualView.setVisibility(settings.isMusicVisualizerOverlayEnabled() ? View.VISIBLE : View.GONE);
+        musicStageFrame.addView(musicVirtualView);
+
+        // Keep legacy fields harmlessly initialized off-screen if needed or null-safe
+        musicOutputBadgeTv = null;
+        musicProScroll = null;
+        spatial8dBtn = null;
+        music3dBtn = null;
+        musicBgPlayBtn = null;
+        musicAtmosChipTv = null;
+        musicUpNextTv = null;
 
         musicBodyCol.addView(musicStageFrame);
 
-        // Frosted Glass Bottom-Docked Info + Visualizer + 3D Sound + Wave Progress Bar + Transport Deck
+        // Seamless Adaptive Bottom Deck (Title/Artist + Action Circles + Hero Seekbar + Quality + Capsule Controls + Utility Trio)
         musicInfoDeck = new LinearLayout(this);
         musicInfoDeck.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable deckBg = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.argb(205, 13, 18, 34), Color.argb(248, 6, 9, 17)});
-        deckBg.setCornerRadii(new float[]{
-                UiHelper.dp(this, 26), UiHelper.dp(this, 26),
-                UiHelper.dp(this, 26), UiHelper.dp(this, 26),
-                0, 0, 0, 0
-        });
-        deckBg.setStroke(UiHelper.dp(this, 1), Color.argb(55, 56, 189, 248));
-        musicInfoDeck.setBackground(deckBg);
-        musicInfoDeck.setPadding(UiHelper.dp(this, 20), UiHelper.dp(this, 16),
-                UiHelper.dp(this, 20), UiHelper.dp(this, 22));
+        musicInfoDeck.setBackgroundColor(musicAdaptiveDarkColor);
+        musicInfoDeck.setPadding(UiHelper.dp(this, 20), UiHelper.dp(this, 6),
+                UiHelper.dp(this, 20), UiHelper.dp(this, 24));
         musicInfoDeck.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        // Now Playing pill + smooth EQ wave + Live Bluetooth Output Device badge
-        LinearLayout npRow = new LinearLayout(this);
-        npRow.setOrientation(LinearLayout.HORIZONTAL);
-        npRow.setGravity(Gravity.CENTER_VERTICAL);
-
-        TextView npTag = UiHelper.makeBadge(this, "NOW PLAYING", UiHelper.ACCENT_DIM, UiHelper.ACCENT);
-        npRow.addView(npTag);
-
-        LinearLayout eqVisRow = new LinearLayout(this);
-        eqVisRow.setOrientation(LinearLayout.HORIZONTAL);
-        eqVisRow.setGravity(Gravity.CENTER_VERTICAL | Gravity.BOTTOM);
-        LinearLayout.LayoutParams eqLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, UiHelper.dp(this, 20));
-        eqLp.leftMargin = UiHelper.dp(this, 10);
-        eqVisRow.setLayoutParams(eqLp);
-        for (int i = 0; i < eqVisBars.length; i++) {
-            View bar = new View(this);
-            bar.setBackground(UiHelper.roundRectPx(this, (i % 2 == 0) ? UiHelper.ACCENT : UiHelper.PURPLE, 3));
-            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
-                    UiHelper.dp(this, 3), UiHelper.dp(this, 18));
-            if (i > 0) blp.leftMargin = UiHelper.dp(this, 3);
-            bar.setLayoutParams(blp);
-            bar.setPivotY(UiHelper.dp(this, 18));
-            bar.setScaleY(0.45f);
-            eqVisBars[i] = bar;
-            eqVisRow.addView(bar);
-        }
-        npRow.addView(eqVisRow);
-
-        View npSpacer = new View(this);
-        npSpacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
-        npRow.addView(npSpacer);
-
-        musicOutputBadgeTv = new TextView(this);
-        musicOutputBadgeTv.setTextSize(10.5f);
-        musicOutputBadgeTv.setTypeface(null, Typeface.BOLD);
-        musicOutputBadgeTv.setSingleLine(true);
-        musicOutputBadgeTv.setEllipsize(TextUtils.TruncateAt.END);
-        musicOutputBadgeTv.setMaxWidth(UiHelper.dp(this, 155));
-        musicOutputBadgeTv.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 4),
-                UiHelper.dp(this, 10), UiHelper.dp(this, 4));
-        musicOutputBadgeTv.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { showAtmosOverlay(); }
-        });
-        npRow.addView(musicOutputBadgeTv);
-        musicInfoDeck.addView(npRow);
-
-        // Title + Artist + 1-tap Favourite Star row
+        // Tier 1: Bold Track Title & Artist on left, circular Heart & Lyrics buttons on right
         LinearLayout metaRow = new LinearLayout(this);
         metaRow.setOrientation(LinearLayout.HORIZONTAL);
         metaRow.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams mrLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        mrLp.topMargin = UiHelper.dp(this, 10);
-        metaRow.setLayoutParams(mrLp);
 
         LinearLayout titleArtistCol = new LinearLayout(this);
         titleArtistCol.setOrientation(LinearLayout.VERTICAL);
-        titleArtistCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams tacLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        tacLp.rightMargin = UiHelper.dp(this, 10);
+        titleArtistCol.setLayoutParams(tacLp);
 
         musicTitleTv = new TextView(this);
         musicTitleTv.setTextColor(Color.WHITE);
-        musicTitleTv.setTextSize(21);
+        musicTitleTv.setTextSize(22);
         musicTitleTv.setTypeface(null, Typeface.BOLD);
         musicTitleTv.setGravity(Gravity.START);
         musicTitleTv.setMaxLines(2);
@@ -1232,186 +1199,43 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         titleArtistCol.addView(musicTitleTv);
 
         musicArtistTv = new TextView(this);
-        musicArtistTv.setTextColor(Color.parseColor("#CBD5E1"));
-        musicArtistTv.setTextSize(14);
+        musicArtistTv.setTextColor(Color.parseColor("#C2B8B0"));
+        musicArtistTv.setTextSize(14.5f);
         musicArtistTv.setGravity(Gravity.START);
         musicArtistTv.setSingleLine(true);
         musicArtistTv.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams maLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        maLp.topMargin = UiHelper.dp(this, 4);
+        maLp.topMargin = UiHelper.dp(this, 3);
         musicArtistTv.setLayoutParams(maLp);
         titleArtistCol.addView(musicArtistTv);
         metaRow.addView(titleArtistCol);
 
-        musicFavBtn = new TextView(this);
-        musicFavBtn.setText("☆");
-        musicFavBtn.setTextSize(26);
-        musicFavBtn.setTextColor(Color.WHITE);
-        musicFavBtn.setGravity(Gravity.CENTER);
-        musicFavBtn.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 8),
-                UiHelper.dp(this, 6), UiHelper.dp(this, 8));
+        musicFavBtn = makeHeroActionCircleBtn(GLYPH_HEART, 44, Color.WHITE);
         musicFavBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { toggleCurrentFavourite(); }
+            @Override public void onClick(View v) {
+                v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                toggleCurrentFavourite();
+            }
         });
+        attachPressFeedback(musicFavBtn);
         metaRow.addView(musicFavBtn);
 
-        TextView musicProBtn = new TextView(this);
-        musicProBtn.setText("⋮");
-        musicProBtn.setTextSize(22);
-        musicProBtn.setTextColor(Color.parseColor("#CBD5E1"));
-        musicProBtn.setGravity(Gravity.CENTER);
-        musicProBtn.setPadding(UiHelper.dp(this, 8), UiHelper.dp(this, 8),
-                UiHelper.dp(this, 4), UiHelper.dp(this, 8));
-        musicProBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { showPlayerMoreMenu(v); }
+        musicLyricsQuickBtn = makeHeroActionCircleBtn(GLYPH_QUOTES, 44, Color.WHITE);
+        LinearLayout.LayoutParams lqLp = (LinearLayout.LayoutParams) musicLyricsQuickBtn.getLayoutParams();
+        lqLp.leftMargin = UiHelper.dp(this, 10);
+        musicLyricsQuickBtn.setLayoutParams(lqLp);
+        musicLyricsQuickBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                showLyricsAndCodecDialog();
+            }
         });
-        metaRow.addView(musicProBtn);
+        attachPressFeedback(musicLyricsQuickBtn);
+        metaRow.addView(musicLyricsQuickBtn);
         musicInfoDeck.addView(metaRow);
 
-        // Quick Pro Music Studio Strip (Mood/Speed+Pitch, Lyrics+Codec, Visual Style, Queue)
-        musicProScroll = new HorizontalScrollView(this);
-        musicProScroll.setHorizontalScrollBarEnabled(false);
-        LinearLayout.LayoutParams mpsLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        mpsLp.topMargin = UiHelper.dp(this, 10);
-        musicProScroll.setLayoutParams(mpsLp);
-
-        LinearLayout musicProRow = new LinearLayout(this);
-        musicProRow.setOrientation(LinearLayout.HORIZONTAL);
-        musicProRow.setGravity(Gravity.CENTER_VERTICAL);
-        musicProRow.addView(makeKmpChip("🎛 Mood & Pitch", new View.OnClickListener() {
-            @Override public void onClick(View v) { showMoodSpeedPitchDialog(); }
-        }));
-        musicProRow.addView(makeKmpChip("🎤 Lyrics & Info", new View.OnClickListener() {
-            @Override public void onClick(View v) { showLyricsAndCodecDialog(); }
-        }));
-        musicProRow.addView(makeKmpChip("🌊 Visual Studio", new View.OnClickListener() {
-            @Override public void onClick(View v) { showVisualizerStudioDialog(); }
-        }));
-        spatial8dBtn = makeKmpChip("🌌 8D Orbit", new View.OnClickListener() {
-            @Override public void onClick(View v) { toggle8dOrbit(); }
-        });
-        musicProRow.addView(spatial8dBtn);
-        musicProRow.addView(makeKmpChip("⏱ Sleep", new View.OnClickListener() {
-            @Override public void onClick(View v) { showSleepTimerDialog(); }
-        }));
-        musicProRow.addView(makeKmpChip("☰ Queue", new View.OnClickListener() {
-            @Override public void onClick(View v) { showQueueOverlay(); }
-        }));
-        musicProScroll.addView(musicProRow);
-        musicInfoDeck.addView(musicProScroll);
-
-        // Action Pills Row: [ 🎧 3D Sound: ON/OFF ]  [ ⚡ Music • 8/8 ch ]
-        LinearLayout actionPillsRow = new LinearLayout(this);
-        actionPillsRow.setOrientation(LinearLayout.HORIZONTAL);
-        actionPillsRow.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams apLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        apLp.topMargin = UiHelper.dp(this, 12);
-        actionPillsRow.setLayoutParams(apLp);
-
-        music3dBtn = new TextView(this);
-        music3dBtn.setTextSize(12);
-        music3dBtn.setTypeface(null, Typeface.BOLD);
-        music3dBtn.setGravity(Gravity.CENTER);
-        music3dBtn.setPadding(UiHelper.dp(this, 14), UiHelper.dp(this, 8),
-                UiHelper.dp(this, 14), UiHelper.dp(this, 8));
-        music3dBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { toggle3dSound(); }
-        });
-        actionPillsRow.addView(music3dBtn);
-
-        musicAtmosChipTv = new TextView(this);
-        musicAtmosChipTv.setTextSize(11);
-        musicAtmosChipTv.setTypeface(null, Typeface.BOLD);
-        musicAtmosChipTv.setGravity(Gravity.CENTER);
-        musicAtmosChipTv.setSingleLine(true);
-        musicAtmosChipTv.setEllipsize(TextUtils.TruncateAt.END);
-        musicAtmosChipTv.setTextColor(Color.WHITE);
-        musicAtmosChipTv.setBackground(UiHelper.borderedRectPx(
-                this, amoledMode ? Color.parseColor("#08080C") : Color.argb(185, 20, 25, 38), UiHelper.BORDER_SUBTLE, 1, 18));
-        musicAtmosChipTv.setPadding(UiHelper.dp(this, 12), UiHelper.dp(this, 8),
-                UiHelper.dp(this, 12), UiHelper.dp(this, 8));
-        LinearLayout.LayoutParams acLp = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        acLp.leftMargin = UiHelper.dp(this, 8);
-        musicAtmosChipTv.setLayoutParams(acLp);
-        musicAtmosChipTv.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { showAtmosOverlay(); }
-        });
-        actionPillsRow.addView(musicAtmosChipTv);
-
-        TextView coverPillBtn = new TextView(this);
-        coverPillBtn.setText("🎨");
-        coverPillBtn.setTextSize(13);
-        coverPillBtn.setGravity(Gravity.CENTER);
-        coverPillBtn.setBackground(UiHelper.borderedRectPx(
-                this, Color.argb(185, 20, 25, 38), UiHelper.BORDER_SUBTLE, 1, 18));
-        coverPillBtn.setPadding(UiHelper.dp(this, 11), UiHelper.dp(this, 7),
-                UiHelper.dp(this, 11), UiHelper.dp(this, 7));
-        LinearLayout.LayoutParams cpLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        cpLp.leftMargin = UiHelper.dp(this, 8);
-        coverPillBtn.setLayoutParams(cpLp);
-        coverPillBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { showStudioCoverGalleryDialog(); }
-        });
-        actionPillsRow.addView(coverPillBtn);
-        musicInfoDeck.addView(actionPillsRow);
-
-        LinearLayout upNextRow = new LinearLayout(this);
-        upNextRow.setOrientation(LinearLayout.HORIZONTAL);
-        upNextRow.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams unLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        unLp.topMargin = UiHelper.dp(this, 10);
-        upNextRow.setLayoutParams(unLp);
-
-        musicUpNextTv = new TextView(this);
-        musicUpNextTv.setTextColor(Color.parseColor("#CBD5E1"));
-        musicUpNextTv.setTextSize(11);
-        musicUpNextTv.setGravity(Gravity.START);
-        musicUpNextTv.setSingleLine(true);
-        musicUpNextTv.setEllipsize(TextUtils.TruncateAt.END);
-        musicUpNextTv.setLayoutParams(new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        upNextRow.addView(musicUpNextTv);
-
-        musicBgPlayBtn = new TextView(this);
-        musicBgPlayBtn.setTextSize(10.5f);
-        musicBgPlayBtn.setTypeface(null, Typeface.BOLD);
-        musicBgPlayBtn.setGravity(Gravity.CENTER);
-        musicBgPlayBtn.setSingleLine(true);
-        musicBgPlayBtn.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 5),
-                UiHelper.dp(this, 10), UiHelper.dp(this, 5));
-        LinearLayout.LayoutParams bgLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        bgLp.leftMargin = UiHelper.dp(this, 8);
-        musicBgPlayBtn.setLayoutParams(bgLp);
-        musicBgPlayBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { toggleBackgroundAudio(); }
-        });
-        upNextRow.addView(musicBgPlayBtn);
-        musicInfoDeck.addView(upNextRow);
-
-        // Music Progress Bar with live Up & Down Virtual Effect (placed directly above Prev / Pause / Next)
-        LinearLayout musicProgressRow = new LinearLayout(this);
-        musicProgressRow.setOrientation(LinearLayout.HORIZONTAL);
-        musicProgressRow.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams mpRowLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        mpRowLp.topMargin = UiHelper.dp(this, 14);
-        musicProgressRow.setLayoutParams(mpRowLp);
-
-        musicCurrentTimeTv = new TextView(this);
-        musicCurrentTimeTv.setText("0:00");
-        musicCurrentTimeTv.setTextColor(Color.WHITE);
-        musicCurrentTimeTv.setTextSize(11.5f);
-        musicCurrentTimeTv.setTypeface(null, Typeface.BOLD);
-        musicCurrentTimeTv.setMinWidth(UiHelper.dp(this, 36));
-        musicProgressRow.addView(musicCurrentTimeTv);
-
+        // Tier 2: Full-width Hero Capsule SeekBar + Time / Codec Pill / Countdown Row
         musicWaveSeekBar = new MusicWaveSeekBarView(this, new MusicWaveSeekBarView.SeekCb() {
             @Override
             public void onSeekPreview(int posMs) {
@@ -1419,8 +1243,14 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 String posStr = VideoItem.formatDuration(posMs);
                 if (musicCurrentTimeTv != null) musicCurrentTimeTv.setText(posStr);
                 if (currentTimeTv != null) currentTimeTv.setText(posStr);
-                String tot = musicTotalTimeTv != null ? musicTotalTimeTv.getText().toString() : "0:00";
-                showHud(posStr + " / " + tot);
+                UniversalPlayer mp = activePlayer();
+                int dur = (activePrepared() && mp != null) ? Math.max(0, mp.getDuration()) : 0;
+                if (musicTotalTimeTv != null && dur > 0) {
+                    musicTotalTimeTv.setText(musicShowRemaining
+                            ? "-" + VideoItem.formatDuration(Math.max(0, dur - posMs))
+                            : VideoItem.formatDuration(dur));
+                }
+                showHud(posStr + (dur > 0 ? (" / " + VideoItem.formatDuration(dur)) : ""));
             }
 
             @Override
@@ -1436,81 +1266,193 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             }
         });
         LinearLayout.LayoutParams mwLp = new LinearLayout.LayoutParams(
-                0, UiHelper.dp(this, 40), 1f);
-        mwLp.leftMargin = UiHelper.dp(this, 8);
-        mwLp.rightMargin = UiHelper.dp(this, 8);
+                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 32));
+        mwLp.topMargin = UiHelper.dp(this, 12);
         musicWaveSeekBar.setLayoutParams(mwLp);
-        musicProgressRow.addView(musicWaveSeekBar);
+        musicInfoDeck.addView(musicWaveSeekBar);
+
+        LinearLayout timeCodecRow = new LinearLayout(this);
+        timeCodecRow.setOrientation(LinearLayout.HORIZONTAL);
+        timeCodecRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams tcLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tcLp.topMargin = UiHelper.dp(this, 4);
+        timeCodecRow.setLayoutParams(tcLp);
+
+        musicCurrentTimeTv = new TextView(this);
+        musicCurrentTimeTv.setText("0:00");
+        musicCurrentTimeTv.setTextColor(Color.parseColor("#C8C0BA"));
+        musicCurrentTimeTv.setTextSize(11.5f);
+        musicCurrentTimeTv.setMinWidth(UiHelper.dp(this, 46));
+        musicCurrentTimeTv.setGravity(Gravity.START);
+        timeCodecRow.addView(musicCurrentTimeTv);
+
+        View tSpacerL = new View(this);
+        tSpacerL.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
+        timeCodecRow.addView(tSpacerL);
+
+        musicCodecPillTv = new TextView(this);
+        musicCodecPillTv.setText("Audio • HD  ›");
+        musicCodecPillTv.setTextColor(Color.WHITE);
+        musicCodecPillTv.setTextSize(11f);
+        musicCodecPillTv.setTypeface(null, Typeface.BOLD);
+        musicCodecPillTv.setSingleLine(true);
+        musicCodecPillTv.setGravity(Gravity.CENTER);
+        musicCodecPillTv.setCompoundDrawablePadding(UiHelper.dp(this, 5));
+        musicCodecPillTv.setPadding(UiHelper.dp(this, 11), UiHelper.dp(this, 4),
+                UiHelper.dp(this, 11), UiHelper.dp(this, 4));
+        musicCodecPillTv.setBackground(UiHelper.borderedRectPx(
+                this, Color.argb(36, 255, 255, 255), Color.argb(26, 255, 255, 255), 1, 14));
+        Drawable codecGlyph = new PlayerGlyphDrawable(this, GLYPH_AUDIO, 12, Color.WHITE);
+        codecGlyph.setBounds(0, 0, codecGlyph.getIntrinsicWidth(), codecGlyph.getIntrinsicHeight());
+        musicCodecPillTv.setCompoundDrawables(codecGlyph, null, null, null);
+        musicCodecPillTv.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                showLyricsAndCodecDialog();
+            }
+        });
+        attachPressFeedback(musicCodecPillTv);
+        timeCodecRow.addView(musicCodecPillTv);
+
+        View tSpacerR = new View(this);
+        tSpacerR.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
+        timeCodecRow.addView(tSpacerR);
 
         musicTotalTimeTv = new TextView(this);
-        musicTotalTimeTv.setText("0:00");
-        musicTotalTimeTv.setTextColor(Color.parseColor("#CBD5E1"));
+        musicTotalTimeTv.setText("-0:00");
+        musicTotalTimeTv.setTextColor(Color.parseColor("#C8C0BA"));
         musicTotalTimeTv.setTextSize(11.5f);
         musicTotalTimeTv.setGravity(Gravity.END);
-        musicTotalTimeTv.setMinWidth(UiHelper.dp(this, 36));
-        musicProgressRow.addView(musicTotalTimeTv);
-        musicInfoDeck.addView(musicProgressRow);
+        musicTotalTimeTv.setMinWidth(UiHelper.dp(this, 46));
+        musicTotalTimeTv.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                musicShowRemaining = !musicShowRemaining;
+                updateProgress();
+            }
+        });
+        timeCodecRow.addView(musicTotalTimeTv);
+        musicInfoDeck.addView(timeCodecRow);
 
-        // Upper Circular Icon Transport Deck for Music (YouTube Music / Spotify style)
+        // Tier 3: Full-Width Transport Row ([ ⏮ ]  [   ❚❚  Pause   ]  [ ⏭ ])
         LinearLayout musicTransportRow = new LinearLayout(this);
         musicTransportRow.setOrientation(LinearLayout.HORIZONTAL);
-        musicTransportRow.setGravity(Gravity.CENTER);
+        musicTransportRow.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams mtDeckLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        mtDeckLp.topMargin = UiHelper.dp(this, 14);
+        mtDeckLp.topMargin = UiHelper.dp(this, 16);
         musicTransportRow.setLayoutParams(mtDeckLp);
 
-        shuffleBtn = makeCircleBtn("🔀", 42, 15);
-        shuffleBtn.setOnClickListener(new View.OnClickListener() {
+        mPrevBtn = makeHeroActionCircleBtn(GLYPH_PREV, 58, Color.WHITE);
+        mPrevBtn.setBackground(UiHelper.borderedRectPx(
+                this, Color.argb(26, 255, 255, 255), Color.argb(22, 255, 255, 255), 1, 29));
+        mPrevBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
+                v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                playPrev();
+            }
+        });
+        attachPressFeedback(mPrevBtn);
+        musicTransportRow.addView(mPrevBtn);
+
+        musicPlayPauseBtn = new TextView(this);
+        musicPlayPauseBtn.setTextColor(Color.WHITE);
+        musicPlayPauseBtn.setTextSize(15.5f);
+        musicPlayPauseBtn.setTypeface(null, Typeface.BOLD);
+        musicPlayPauseBtn.setGravity(Gravity.CENTER);
+        musicPlayPauseBtn.setSingleLine(true);
+        musicPlayPauseBtn.setBackground(UiHelper.borderedRectPx(
+                this, Color.argb(38, 255, 255, 255), Color.argb(28, 255, 255, 255), 1, 29));
+        LinearLayout.LayoutParams mppLp = new LinearLayout.LayoutParams(
+                0, UiHelper.dp(this, 58), 1f);
+        mppLp.leftMargin = UiHelper.dp(this, 12);
+        mppLp.rightMargin = UiHelper.dp(this, 12);
+        musicPlayPauseBtn.setLayoutParams(mppLp);
+        musicPlayPauseBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                togglePlayPause();
+            }
+        });
+        attachPressFeedback(musicPlayPauseBtn);
+        musicTransportRow.addView(musicPlayPauseBtn);
+
+        mNextBtn = makeHeroActionCircleBtn(GLYPH_NEXT, 58, Color.WHITE);
+        mNextBtn.setBackground(UiHelper.borderedRectPx(
+                this, Color.argb(26, 255, 255, 255), Color.argb(22, 255, 255, 255), 1, 29));
+        mNextBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                playNext(true);
+            }
+        });
+        attachPressFeedback(mNextBtn);
+        musicTransportRow.addView(mNextBtn);
+        musicInfoDeck.addView(musicTransportRow);
+
+        // Tier 4: Bottom Utility Trio ([ 🔀 ]  [ 🎛 (dot) ]  [ 🔁 ])
+        LinearLayout bottomUtilityRow = new LinearLayout(this);
+        bottomUtilityRow.setOrientation(LinearLayout.HORIZONTAL);
+        bottomUtilityRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams buLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        buLp.topMargin = UiHelper.dp(this, 14);
+        bottomUtilityRow.setLayoutParams(buLp);
+
+        FrameLayout shufCard = new FrameLayout(this);
+        shufCard.setLayoutParams(new LinearLayout.LayoutParams(0, UiHelper.dp(this, 48), 1f));
+        shuffleBtn = makeUtilityCardBtn(GLYPH_SHUFFLE);
+        shufCard.addView(shuffleBtn, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        musicShuffleDot = makeUtilityDot(UiHelper.AMBER);
+        shufCard.addView(musicShuffleDot);
+        shufCard.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                 settings.setShuffle(!settings.isShuffle());
                 refreshHeaderState();
                 showHud("Shuffle " + (settings.isShuffle() ? "ON" : "OFF"));
             }
         });
-        musicTransportRow.addView(shuffleBtn);
+        attachPressFeedback(shufCard);
+        bottomUtilityRow.addView(shufCard);
 
-        TextView mPrevBtn = makeCircleBtn("⏮", 48, 18);
-        LinearLayout.LayoutParams mpLp = (LinearLayout.LayoutParams) mPrevBtn.getLayoutParams();
-        mpLp.leftMargin = UiHelper.dp(this, 14);
-        mPrevBtn.setLayoutParams(mpLp);
-        mPrevBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { playPrev(); }
+        FrameLayout fxCard = new FrameLayout(this);
+        LinearLayout.LayoutParams fxCardLp = new LinearLayout.LayoutParams(0, UiHelper.dp(this, 48), 1f);
+        fxCardLp.leftMargin = UiHelper.dp(this, 10);
+        fxCardLp.rightMargin = UiHelper.dp(this, 10);
+        fxCard.setLayoutParams(fxCardLp);
+        musicFxStudioBtn = makeUtilityCardBtn(GLYPH_EQ_SLIDERS);
+        fxCard.addView(musicFxStudioBtn, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        musicFxActiveDot = makeUtilityDot(Color.parseColor("#FF8A3D"));
+        fxCard.addView(musicFxActiveDot);
+        fxCard.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                showMusicStudioControlSheet();
+            }
         });
-        musicTransportRow.addView(mPrevBtn);
+        attachPressFeedback(fxCard);
+        bottomUtilityRow.addView(fxCard);
 
-        musicPlayPauseBtn = makeCircleBtn("❚❚", 66, 22);
-        GradientDrawable playGrad = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{UiHelper.ACCENT, Color.parseColor("#818CF8")});
-        playGrad.setCornerRadius(UiHelper.dp(this, 33));
-        musicPlayPauseBtn.setBackground(playGrad);
-        musicPlayPauseBtn.setElevation(UiHelper.dp(this, 8));
-        musicPlayPauseBtn.setTextColor(Color.BLACK);
-        LinearLayout.LayoutParams mppLp = (LinearLayout.LayoutParams) musicPlayPauseBtn.getLayoutParams();
-        mppLp.leftMargin = UiHelper.dp(this, 16);
-        mppLp.rightMargin = UiHelper.dp(this, 16);
-        musicPlayPauseBtn.setLayoutParams(mppLp);
-        musicPlayPauseBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { togglePlayPause(); }
+        FrameLayout repCard = new FrameLayout(this);
+        repCard.setLayoutParams(new LinearLayout.LayoutParams(0, UiHelper.dp(this, 48), 1f));
+        repeatBtn = makeUtilityCardBtn(GLYPH_REPEAT);
+        repCard.addView(repeatBtn, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        musicRepeatDot = makeUtilityDot(UiHelper.ACCENT);
+        repCard.addView(musicRepeatDot);
+        repCard.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                cycleRepeatMode();
+            }
         });
-        musicTransportRow.addView(musicPlayPauseBtn);
+        attachPressFeedback(repCard);
+        bottomUtilityRow.addView(repCard);
 
-        TextView mNextBtn = makeCircleBtn("⏭", 48, 18);
-        LinearLayout.LayoutParams mnLp = (LinearLayout.LayoutParams) mNextBtn.getLayoutParams();
-        mnLp.rightMargin = UiHelper.dp(this, 14);
-        mNextBtn.setLayoutParams(mnLp);
-        mNextBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { playNext(true); }
-        });
-        musicTransportRow.addView(mNextBtn);
-
-        repeatBtn = makeCircleBtn("🔁", 42, 15);
-        repeatBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { cycleRepeatMode(); }
-        });
-        musicTransportRow.addView(repeatBtn);
-        musicInfoDeck.addView(musicTransportRow);
+        musicInfoDeck.addView(bottomUtilityRow);
 
         musicBodyCol.addView(musicInfoDeck);
         musicCardView.addView(musicBodyCol);
@@ -1535,6 +1477,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         topBar.addView(backBtn);
 
         LinearLayout titleBox = new LinearLayout(this);
+        topBarTitleBox = titleBox;
         titleBox.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams tbLp = new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
@@ -1569,6 +1512,11 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         subRow.addView(clockBatteryTv);
         titleBox.addView(subRow);
         topBar.addView(titleBox);
+
+        topBarMusicSpacer = new View(this);
+        topBarMusicSpacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
+        topBarMusicSpacer.setVisibility(View.GONE);
+        topBar.addView(topBarMusicSpacer);
 
         decoderChipTv = new TextView(this);
         decoderChipTv.setText("HW");
@@ -1701,6 +1649,9 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         vqRow.addView(makeKmpChip("🔄 Sync", new View.OnClickListener() {
             @Override public void onClick(View v) { showSyncDelayDialog(); }
         }));
+        vqRow.addView(makeKmpChip("🌙 Blackout", new View.OnClickListener() {
+            @Override public void onClick(View v) { enableBlackoutMode(); }
+        }));
         videoQuickBar.addView(vqRow);
         rootLayout.addView(videoQuickBar);
 
@@ -1770,10 +1721,12 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         gestureHudTv.setLayoutParams(hudLp);
         rootLayout.addView(gestureHudTv);
 
-        // Graphical Volume & Brightness OSD card
+        // Graphical Volume & Brightness OSD card docked cleanly to screen edges (left=Brightness, right=Volume)
         swipeOsdView = new SwipeOsdView(this);
         FrameLayout.LayoutParams osdLp = new FrameLayout.LayoutParams(
-                UiHelper.dp(this, 82), UiHelper.dp(this, 214), Gravity.CENTER);
+                UiHelper.dp(this, 64), UiHelper.dp(this, 198),
+                Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        osdLp.leftMargin = UiHelper.dp(this, 18);
         swipeOsdView.setLayoutParams(osdLp);
         swipeOsdView.setVisibility(View.GONE);
         rootLayout.addView(swipeOsdView);
@@ -2046,6 +1999,41 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         shLp.bottomMargin = UiHelper.dp(this, 14);
         rootLayout.addView(iptvSwipeHintTv, shLp);
 
+        // Blackout Audio Comfort Mode overlay (pure black screen while video audio continues)
+        blackoutOverlay = new FrameLayout(this);
+        blackoutOverlay.setBackgroundColor(Color.BLACK);
+        blackoutOverlay.setVisibility(View.GONE);
+        blackoutOverlay.setClickable(true);
+        blackoutHintTv = new TextView(this);
+        blackoutHintTv.setText("🌙  Screen Blacked Out (Audio Active)\nDouble-tap anywhere to wake");
+        blackoutHintTv.setTextColor(Color.argb(135, 255, 255, 255));
+        blackoutHintTv.setTextSize(13);
+        blackoutHintTv.setGravity(Gravity.CENTER);
+        blackoutOverlay.addView(blackoutHintTv, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        final GestureDetector blackoutDetector = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onSingleTapConfirmed(MotionEvent e) {
+                if (blackoutHintTv != null) {
+                    blackoutHintTv.animate().cancel();
+                    blackoutHintTv.setAlpha(1f);
+                    blackoutHintTv.animate().alpha(0.18f).setStartDelay(1600).setDuration(600).start();
+                }
+                return true;
+            }
+            @Override public boolean onDoubleTap(MotionEvent e) {
+                disableBlackoutMode();
+                return true;
+            }
+        });
+        blackoutOverlay.setOnTouchListener(new View.OnTouchListener() {
+            @Override public boolean onTouch(View v, MotionEvent event) {
+                blackoutDetector.onTouchEvent(event);
+                return true;
+            }
+        });
+        rootLayout.addView(blackoutOverlay, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
         // Overlay container
         overlayContainer = new FrameLayout(this);
         overlayContainer.setBackgroundColor(Color.argb(180, 0, 0, 0));
@@ -2097,7 +2085,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 if (musicInfoDeck != null) {
                     musicInfoDeck.setPadding(
                             left + UiHelper.dp(PlayerActivity.this, 20),
-                            UiHelper.dp(PlayerActivity.this, 12),
+                            UiHelper.dp(PlayerActivity.this, 6),
                             right + UiHelper.dp(PlayerActivity.this, 20),
                             bottom + UiHelper.dp(PlayerActivity.this, 24));
                 }
@@ -2976,6 +2964,488 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private static final int GLYPH_SUB = 17;
     private static final int GLYPH_SPEED = 18;
     private static final int GLYPH_ENHANCE = 19;
+    private static final int GLYPH_HEART = 20;
+    private static final int GLYPH_HEART_FILLED = 21;
+    private static final int GLYPH_QUOTES = 22;
+    private static final int GLYPH_EQ_SLIDERS = 23;
+    private static final int GLYPH_SHUFFLE = 24;
+    private static final int GLYPH_REPEAT = 25;
+    private static final int GLYPH_REPEAT_ONE = 26;
+
+    private TextView makeHeroActionCircleBtn(int glyph, int sizeDp, int tintColor) {
+        TextView tv = new TextView(this);
+        tv.setGravity(Gravity.CENTER);
+        tv.setLayoutParams(new LinearLayout.LayoutParams(
+                UiHelper.dp(this, sizeDp), UiHelper.dp(this, sizeDp)));
+        tv.setBackground(UiHelper.borderedRectPx(
+                this, Color.argb(30, 255, 255, 255), Color.argb(24, 255, 255, 255), 1, sizeDp / 2));
+        setButtonGlyph(tv, glyph, Math.max(18, Math.round(sizeDp * 0.41f)), tintColor);
+        return tv;
+    }
+
+    private TextView makeUtilityCardBtn(int glyph) {
+        TextView tv = new TextView(this);
+        tv.setGravity(Gravity.CENTER);
+        tv.setBackground(UiHelper.borderedRectPx(
+                this, Color.argb(26, 255, 255, 255), Color.argb(20, 255, 255, 255), 1, 16));
+        Drawable g = new PlayerGlyphDrawable(this, glyph, 20, Color.parseColor("#E5DED8"));
+        g.setBounds(0, 0, g.getIntrinsicWidth(), g.getIntrinsicHeight());
+        tv.setCompoundDrawables(g, null, null, null);
+        tv.setPadding(0, 0, 0, 0);
+        return tv;
+    }
+
+    private View makeUtilityDot(int color) {
+        View dot = new View(this);
+        int sz = UiHelper.dp(this, 5);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                sz, sz, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        lp.bottomMargin = UiHelper.dp(this, 5);
+        dot.setLayoutParams(lp);
+        dot.setBackground(UiHelper.roundRectPx(this, color, 4));
+        dot.setVisibility(View.GONE);
+        return dot;
+    }
+
+    private void attachPressFeedback(final View v) {
+        if (v == null) return;
+        v.setOnTouchListener(new View.OnTouchListener() {
+            @Override public boolean onTouch(View view, MotionEvent ev) {
+                int a = ev.getActionMasked();
+                if (a == MotionEvent.ACTION_DOWN) {
+                    view.animate().cancel();
+                    view.animate().scaleX(0.94f).scaleY(0.94f).setDuration(75).start();
+                } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
+                    view.animate().cancel();
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(110).start();
+                }
+                return false;
+            }
+        });
+    }
+
+    private void enableBlackoutMode() {
+        if (isCurrentAudio() || blackoutOverlay == null) return;
+        isBlackoutMode = true;
+        setControlsVisible(false);
+        blackoutOverlay.setVisibility(View.VISIBLE);
+        if (blackoutHintTv != null) {
+            blackoutHintTv.animate().cancel();
+            blackoutHintTv.setAlpha(1f);
+            blackoutHintTv.animate().alpha(0.18f).setStartDelay(2200).setDuration(700).start();
+        }
+    }
+
+    private void disableBlackoutMode() {
+        isBlackoutMode = false;
+        if (blackoutOverlay != null) blackoutOverlay.setVisibility(View.GONE);
+        setControlsVisible(true);
+        scheduleHideControls();
+        showHud("☀ Screen Restored");
+    }
+
+    private void applyAdaptiveMusicBackdrop(Bitmap bmp) {
+        final boolean amoled = UiHelper.isPureBlackAmoled(this);
+        int darkTone = amoled ? Color.BLACK : Color.parseColor("#18100C");
+        if (bmp != null && !bmp.isRecycled()) {
+            try {
+                Bitmap tiny = Bitmap.createScaledBitmap(bmp, 12, 12, true);
+                long rSum = 0, gSum = 0, bSum = 0, wSum = 0;
+                for (int y = 2; y < 12; y++) {
+                    for (int x = 0; x < 12; x++) {
+                        int px = tiny.getPixel(x, y);
+                        int r = Color.red(px), g = Color.green(px), b = Color.blue(px);
+                        int maxC = Math.max(r, Math.max(g, b));
+                        int minC = Math.min(r, Math.min(g, b));
+                        int w = 2 + (maxC - minC) / 24 + (y >= 7 ? 3 : 0);
+                        rSum += (long) r * w;
+                        gSum += (long) g * w;
+                        bSum += (long) b * w;
+                        wSum += w;
+                    }
+                }
+                if (tiny != bmp) tiny.recycle();
+                if (wSum > 0) {
+                    int avgR = (int) (rSum / wSum);
+                    int avgG = (int) (gSum / wSum);
+                    int avgB = (int) (bSum / wSum);
+                    float[] hsv = new float[3];
+                    Color.RGBToHSV(avgR, avgG, avgB, hsv);
+                    hsv[1] = Math.min(0.68f, hsv[1] * 1.15f);
+                    hsv[2] = amoled ? Math.min(0.08f, Math.max(0.03f, hsv[2] * 0.14f))
+                            : Math.min(0.16f, Math.max(0.08f, hsv[2] * 0.24f));
+                    int extracted = Color.HSVToColor(hsv);
+                    darkTone = amoled ? UiHelper.blendColor(Color.BLACK, extracted, 0.45f)
+                            : UiHelper.blendColor(Color.parseColor("#0D0907"), extracted, 0.72f);
+                }
+            } catch (Throwable ignored) {}
+        }
+        musicAdaptiveDarkColor = darkTone;
+        if (musicCardView != null) musicCardView.setBackgroundColor(darkTone);
+        if (musicStageFrame != null) musicStageFrame.setBackgroundColor(darkTone);
+        if (musicInfoDeck != null) musicInfoDeck.setBackgroundColor(darkTone);
+        if (musicBottomScrim != null) {
+            musicBottomScrim.setBackground(new GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{
+                            Color.TRANSPARENT,
+                            UiHelper.withAlpha(darkTone, 145),
+                            UiHelper.withAlpha(darkTone, 232),
+                            darkTone
+                    }));
+        }
+    }
+
+    private void probeMusicCodecBadgeAsync(final String uriStr) {
+        if (uriStr == null || uriStr.isEmpty() || uriStr.equals(lastProbedAudioUri)) return;
+        lastProbedAudioUri = uriStr;
+        musicResolvedCodecLabel = "Audio • HD";
+        updateMusicCodecPillText();
+        if (UniversalPlayer.isHttpStream(uriStr)) {
+            musicResolvedCodecLabel = "Stream • HD";
+            updateMusicCodecPillText();
+            return;
+        }
+        previewExecutor.execute(new Runnable() {
+            @Override public void run() {
+                String resolved = "Audio • HD";
+                MediaExtractor mex = new MediaExtractor();
+                try {
+                    mex.setDataSource(PlayerActivity.this, Uri.parse(uriStr), null);
+                    for (int i = 0; i < mex.getTrackCount(); i++) {
+                        MediaFormat fmt = mex.getTrackFormat(i);
+                        String mime = fmt.getString(MediaFormat.KEY_MIME);
+                        if (mime != null && mime.startsWith("audio/")) {
+                            String rawC = mime.replace("audio/", "").toUpperCase(Locale.US);
+                            if (rawC.contains("MPEG")) rawC = "MP3";
+                            else if (rawC.contains("MP4A") || rawC.contains("AAC")) rawC = "AAC";
+                            else if (rawC.contains("FLAC")) rawC = "FLAC";
+                            else if (rawC.contains("OPUS")) rawC = "OPUS";
+                            else if (rawC.contains("RAW")) rawC = "WAV";
+                            int br = fmt.containsKey(MediaFormat.KEY_BIT_RATE) ? fmt.getInteger(MediaFormat.KEY_BIT_RATE) : 0;
+                            int sr = fmt.containsKey(MediaFormat.KEY_SAMPLE_RATE) ? fmt.getInteger(MediaFormat.KEY_SAMPLE_RATE) : 0;
+                            if ("FLAC".equals(rawC) || "ALAC".equals(rawC) || "WAV".equals(rawC)) {
+                                resolved = rawC + (sr >= 48000 ? " • Hi-Res" : " • Lossless");
+                            } else if (br > 0) {
+                                int kbps = Math.max(64, Math.round(br / 1000f));
+                                resolved = rawC + " • " + kbps + " kbps";
+                            } else if (sr > 0) {
+                                resolved = rawC + " • " + (sr / 1000) + " kHz";
+                            } else {
+                                resolved = rawC + " • HD";
+                            }
+                            break;
+                        }
+                    }
+                } catch (Throwable ignored) {
+                } finally {
+                    try { mex.release(); } catch (Throwable ignored) {}
+                }
+                final String finalLabel = resolved;
+                handler.post(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing() || isDestroyed()) return;
+                        if (uriStr.equals(lastProbedAudioUri)) {
+                            musicResolvedCodecLabel = finalLabel;
+                            updateMusicCodecPillText();
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    private void updateMusicCodecPillText() {
+        if (musicCodecPillTv == null || !isCurrentAudio()) return;
+        DolbyAudioEngine eng = activeAtmosEngine();
+        DolbyAudioEngine.OutputRouteInfo route = eng.getActiveOutputRoute();
+        String prefix = route.isBluetooth ? "BT • " : (route.isHeadphones ? "Wired • " : "");
+        musicCodecPillTv.setText(prefix + musicResolvedCodecLabel + "  ›");
+    }
+
+    private void showMusicStudioControlSheet() {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackground(UiHelper.borderedRectPx(
+                this, UiHelper.BG_MODAL, Color.argb(65, 255, 255, 255), 1, 22));
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = UiHelper.dp(this, 16);
+        box.setPadding(pad, pad, pad, pad);
+        scroll.addView(box);
+
+        final DolbyAudioEngine eng = activeAtmosEngine();
+        DolbyAudioEngine.OutputRouteInfo route = eng.getActiveOutputRoute();
+
+        LinearLayout hdrRow = new LinearLayout(this);
+        hdrRow.setOrientation(LinearLayout.HORIZONTAL);
+        hdrRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView head = new TextView(this);
+        head.setText("🎛 Sound & Studio Controls");
+        head.setTextColor(UiHelper.TEXT_PRIMARY);
+        head.setTextSize(17);
+        head.setTypeface(null, Typeface.BOLD);
+        head.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        hdrRow.addView(head);
+
+        TextView routeTag = new TextView(this);
+        routeTag.setText(route.shortBadge);
+        routeTag.setTextSize(10.5f);
+        routeTag.setTypeface(null, Typeface.BOLD);
+        routeTag.setTextColor(route.isBluetooth ? Color.parseColor("#34D399") : UiHelper.ACCENT);
+        routeTag.setPadding(UiHelper.dp(this, 9), UiHelper.dp(this, 4),
+                UiHelper.dp(this, 9), UiHelper.dp(this, 4));
+        routeTag.setBackground(UiHelper.borderedRectPx(
+                this, UiHelper.BG_ELEVATED, route.isBluetooth ? Color.parseColor("#34D399") : UiHelper.ACCENT_DIM, 1, 14));
+        hdrRow.addView(routeTag);
+        box.addView(hdrRow);
+
+        TextView eqLbl = new TextView(this);
+        eqLbl.setText("Quick Sound Modes");
+        eqLbl.setTextColor(UiHelper.TEXT_SECONDARY);
+        eqLbl.setTextSize(11.5f);
+        eqLbl.setTypeface(null, Typeface.BOLD);
+        LinearLayout.LayoutParams elLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        elLp.topMargin = UiHelper.dp(this, 12);
+        elLp.bottomMargin = UiHelper.dp(this, 6);
+        eqLbl.setLayoutParams(elLp);
+        box.addView(eqLbl);
+
+        HorizontalScrollView eqScroll = new HorizontalScrollView(this);
+        eqScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout eqRow = new LinearLayout(this);
+        eqRow.setOrientation(LinearLayout.HORIZONTAL);
+        final String[] eqNames = {"Dolby Movie", "Deep Bass", "Clear Vocal", "Live Concert", "Flat"};
+        final int[] eqBass = {720, 920, 260, 620, 0};
+        final int[] eqVirt = {860, 740, 520, 960, 0};
+        for (int i = 0; i < eqNames.length; i++) {
+            final int ei = i;
+            boolean sel = eqNames[i].equals(eng.getProfile()) || (i == 4 && !eng.isAtmosEnabled());
+            TextView pill = UiHelper.makePill(this, eqNames[i], sel);
+            pill.setTextSize(11);
+            pill.setPadding(UiHelper.dp(this, 12), UiHelper.dp(this, 7),
+                    UiHelper.dp(this, 12), UiHelper.dp(this, 7));
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (i > 0) plp.leftMargin = UiHelper.dp(this, 6);
+            pill.setLayoutParams(plp);
+            pill.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    if (ei == 4) {
+                        eng.setAtmosEnabled(false);
+                    } else {
+                        eng.setAtmosEnabled(true);
+                        eng.setAtmos71Enabled(true);
+                        eng.setProfile(eqNames[ei]);
+                        eng.setBassStrength(eqBass[ei]);
+                        eng.setSurroundStrength(eqVirt[ei]);
+                    }
+                    eng.applyCurrentSettings();
+                    refreshHeaderState();
+                    showHud("🎛 Sound: " + eqNames[ei]);
+                }
+            });
+            eqRow.addView(pill);
+        }
+        eqScroll.addView(eqRow);
+        box.addView(eqScroll);
+
+        // 2x2 Quick Studio Toggles
+        LinearLayout gridRow1 = new LinearLayout(this);
+        gridRow1.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams g1Lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        g1Lp.topMargin = UiHelper.dp(this, 12);
+        gridRow1.setLayoutParams(g1Lp);
+
+        final TextView atmosTogglePill = makeStudioTogglePill(
+                "🎧 Dolby 7.1: " + (eng.isAtmosEnabled() ? "ON" : "OFF"), eng.isAtmosEnabled());
+        atmosTogglePill.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                toggle3dSound();
+                boolean on = eng.isAtmosEnabled();
+                styleStudioTogglePill(atmosTogglePill, "🎧 Dolby 7.1: " + (on ? "ON" : "OFF"), on);
+            }
+        });
+        gridRow1.addView(atmosTogglePill, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        final TextView orbitTogglePill = makeStudioTogglePill(
+                "🌌 8D Orbit: " + (settings.isSpatial8dEnabled() ? "ON" : "OFF"), settings.isSpatial8dEnabled());
+        LinearLayout.LayoutParams otLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        otLp.leftMargin = UiHelper.dp(this, 8);
+        orbitTogglePill.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                toggle8dOrbit();
+                boolean on = settings.isSpatial8dEnabled();
+                styleStudioTogglePill(orbitTogglePill, "🌌 8D Orbit: " + (on ? "ON" : "OFF"), on);
+            }
+        });
+        gridRow1.addView(orbitTogglePill, otLp);
+        box.addView(gridRow1);
+
+        LinearLayout gridRow2 = new LinearLayout(this);
+        gridRow2.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams g2Lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        g2Lp.topMargin = UiHelper.dp(this, 8);
+        gridRow2.setLayoutParams(g2Lp);
+
+        boolean visOn = settings.isMusicVisualizerOverlayEnabled();
+        final TextView visTogglePill = makeStudioTogglePill(
+                "🌊 Visualizer: " + (visOn ? "ON" : "OFF"), visOn);
+        visTogglePill.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean next = !settings.isMusicVisualizerOverlayEnabled();
+                settings.setMusicVisualizerOverlayEnabled(next);
+                syncMusicVirtualView();
+                refreshHeaderState();
+                styleStudioTogglePill(visTogglePill, "🌊 Visualizer: " + (next ? "ON" : "OFF"), next);
+                showHud(next ? "🌊 Visualizer Overlay ON" : "🖼 Clean Hero Poster");
+            }
+        });
+        gridRow2.addView(visTogglePill, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        boolean bgOn = settings.isBackgroundAudio() && !settings.isZeroBackgroundBattery();
+        final TextView bgTogglePill = makeStudioTogglePill(
+                "▶ Bg Play: " + (bgOn ? "ON" : "OFF"), bgOn);
+        LinearLayout.LayoutParams btLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        btLp.leftMargin = UiHelper.dp(this, 8);
+        bgTogglePill.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                toggleBackgroundAudio();
+                boolean curBg = settings.isBackgroundAudio() && !settings.isZeroBackgroundBattery();
+                styleStudioTogglePill(bgTogglePill, "▶ Bg Play: " + (curBg ? "ON" : "OFF"), curBg);
+            }
+        });
+        gridRow2.addView(bgTogglePill, btLp);
+        box.addView(gridRow2);
+
+        // Seekbar Style Quick Selector
+        TextView tlLbl = new TextView(this);
+        tlLbl.setText("Progress Bar Style");
+        tlLbl.setTextColor(UiHelper.TEXT_SECONDARY);
+        tlLbl.setTextSize(11.5f);
+        tlLbl.setTypeface(null, Typeface.BOLD);
+        LinearLayout.LayoutParams tllLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tllLp.topMargin = UiHelper.dp(this, 12);
+        tllLp.bottomMargin = UiHelper.dp(this, 6);
+        tlLbl.setLayoutParams(tllLp);
+        box.addView(tlLbl);
+
+        HorizontalScrollView tlScroll = new HorizontalScrollView(this);
+        tlScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout tlRow = new LinearLayout(this);
+        tlRow.setOrientation(LinearLayout.HORIZONTAL);
+        final TextView[] tlPills = new TextView[SettingsStore.TIMELINE_STYLES.length];
+        for (int i = 0; i < SettingsStore.TIMELINE_STYLES.length; i++) {
+            final int idx = i;
+            TextView p = UiHelper.makePill(this, SettingsStore.TIMELINE_STYLES[i], settings.getTimelineStyle() == i);
+            p.setTextSize(11);
+            p.setPadding(UiHelper.dp(this, 11), UiHelper.dp(this, 6),
+                    UiHelper.dp(this, 11), UiHelper.dp(this, 6));
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (i > 0) plp.leftMargin = UiHelper.dp(this, 6);
+            p.setLayoutParams(plp);
+            tlPills[i] = p;
+            p.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    settings.setTimelineStyle(idx);
+                    syncMusicVirtualView();
+                    for (int k = 0; k < tlPills.length; k++) {
+                        boolean sel = (k == idx);
+                        tlPills[k].setTextColor(sel
+                                ? (UiHelper.isLightTheme(PlayerActivity.this) ? 0xFFFFFFFF : UiHelper.BG_DARK)
+                                : UiHelper.TEXT_SECONDARY);
+                        tlPills[k].setBackground(sel
+                                ? UiHelper.roundRectPx(PlayerActivity.this, UiHelper.ACCENT, 18)
+                                : UiHelper.borderedRectPx(PlayerActivity.this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 18));
+                    }
+                }
+            });
+            tlRow.addView(p);
+        }
+        tlScroll.addView(tlRow);
+        box.addView(tlScroll);
+
+        final AlertDialog dlg = new AlertDialog.Builder(this).setView(scroll).create();
+        if (dlg.getWindow() != null) {
+            dlg.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        }
+
+        // Studio Action Rows
+        String[] actTitles = {
+                "⚡  Full Dolby Atmos & 10-Band EQ Studio",
+                "🎚  Mood, Tempo Speed & Pitch Studio",
+                "🌊  8-Mode Visualizer Style & Colors",
+                "🎨  25 HD Studio Covers",
+                "☰  Up Next Queue (" + queueTitles.size() + " tracks)",
+                "⏱  Sleep Timer"
+        };
+        for (int i = 0; i < actTitles.length; i++) {
+            final int aIdx = i;
+            TextView rowTv = new TextView(this);
+            rowTv.setText(actTitles[i]);
+            rowTv.setTextColor(UiHelper.TEXT_PRIMARY);
+            rowTv.setTextSize(13.5f);
+            rowTv.setTypeface(null, Typeface.BOLD);
+            rowTv.setPadding(UiHelper.dp(this, 12), UiHelper.dp(this, 11),
+                    UiHelper.dp(this, 12), UiHelper.dp(this, 11));
+            rowTv.setBackground(UiHelper.borderedRectPx(
+                    this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 12));
+            LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rLp.topMargin = UiHelper.dp(this, 7);
+            rowTv.setLayoutParams(rLp);
+            rowTv.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    dlg.dismiss();
+                    if (aIdx == 0) showAtmosOverlay();
+                    else if (aIdx == 1) showMoodSpeedPitchDialog();
+                    else if (aIdx == 2) showVisualizerStudioDialog();
+                    else if (aIdx == 3) showStudioCoverGalleryDialog();
+                    else if (aIdx == 4) showQueueOverlay();
+                    else showSleepTimerDialog();
+                }
+            });
+            box.addView(rowTv);
+        }
+
+        Button closeBtn = new Button(this);
+        closeBtn.setText("Done");
+        closeBtn.setAllCaps(false);
+        closeBtn.setTextColor(UiHelper.isLightTheme(this) ? 0xFFFFFFFF : UiHelper.BG_DARK);
+        closeBtn.setBackground(UiHelper.roundRectPx(this, UiHelper.ACCENT, 12));
+        LinearLayout.LayoutParams cbLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 42));
+        cbLp.topMargin = UiHelper.dp(this, 12);
+        closeBtn.setLayoutParams(cbLp);
+        closeBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { dlg.dismiss(); }
+        });
+        box.addView(closeBtn);
+        dlg.show();
+    }
+
+    private TextView makeStudioTogglePill(String text, boolean on) {
+        TextView tv = new TextView(this);
+        tv.setGravity(Gravity.CENTER);
+        tv.setTextSize(12);
+        tv.setTypeface(null, Typeface.BOLD);
+        tv.setPadding(UiHelper.dp(this, 8), UiHelper.dp(this, 10),
+                UiHelper.dp(this, 8), UiHelper.dp(this, 10));
+        styleStudioTogglePill(tv, text, on);
+        return tv;
+    }
+
+    private void styleStudioTogglePill(TextView tv, String text, boolean on) {
+        tv.setText(text);
+        tv.setTextColor(on ? (UiHelper.isLightTheme(this) ? Color.WHITE : UiHelper.BG_DARK) : UiHelper.TEXT_PRIMARY);
+        tv.setBackground(on
+                ? UiHelper.roundRectPx(this, UiHelper.ACCENT, 12)
+                : UiHelper.borderedRectPx(this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 12));
+    }
 
     private TextView makeTopIconBtn(int glyph, int tintColor) {
         TextView tv = new TextView(this);
@@ -3529,6 +3999,17 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
     private void showSwipeOsd(boolean brightness, float fraction, int pct) {
         if (swipeOsdView == null || isInPipMode()) return;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) swipeOsdView.getLayoutParams();
+        int desiredGravity = (brightness ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL;
+        int sideMargin = UiHelper.dp(this, 18);
+        int wantLeft = brightness ? sideMargin : 0;
+        int wantRight = brightness ? 0 : sideMargin;
+        if (lp.gravity != desiredGravity || lp.leftMargin != wantLeft || lp.rightMargin != wantRight) {
+            lp.gravity = desiredGravity;
+            lp.leftMargin = wantLeft;
+            lp.rightMargin = wantRight;
+            swipeOsdView.setLayoutParams(lp);
+        }
         swipeOsdView.animate().cancel();
         swipeOsdView.setAlpha(1f);
         swipeOsdView.setState(brightness, fraction, pct);
@@ -3565,28 +4046,53 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         ffBtn.setText("+" + step + "s");
         boolean is8d = settings.isSpatial8dEnabled();
         spatial8dEnabled = is8d;
-        if (spatial8dBtn != null) {
-            spatial8dBtn.setText(is8d ? "🌌 8D ON" : "🌌 8D Orbit");
-            spatial8dBtn.setTextColor(is8d
-                    ? (UiHelper.isLightTheme(this) ? Color.WHITE : UiHelper.BG_DARK)
-                    : Color.WHITE);
-            spatial8dBtn.setBackground(is8d
-                    ? UiHelper.roundRectPx(this, UiHelper.ACCENT, 16)
-                    : UiHelper.borderedRectPx(this, Color.argb(175, 16, 22, 38), Color.argb(75, 148, 163, 184), 1, 16));
-        }
+
         boolean shufOn = settings.isShuffle();
-        shuffleBtn.setText("🔀");
-        shuffleBtn.setTextColor(shufOn ? UiHelper.ACCENT : Color.parseColor("#94A3B8"));
-        shuffleBtn.setBackground(shufOn
-                ? UiHelper.borderedRectPx(this, UiHelper.ACCENT_DIM, UiHelper.ACCENT, 1, 21)
-                : UiHelper.borderedRectPx(this, Color.argb(160, 20, 25, 38), UiHelper.BORDER_SUBTLE, 1, 21));
+        if (shuffleBtn != null) {
+            Drawable shufIcon = new PlayerGlyphDrawable(this, GLYPH_SHUFFLE, 20,
+                    shufOn ? Color.WHITE : Color.parseColor("#C2B8B0"));
+            shufIcon.setBounds(0, 0, shufIcon.getIntrinsicWidth(), shufIcon.getIntrinsicHeight());
+            shuffleBtn.setCompoundDrawables(shufIcon, null, null, null);
+            shuffleBtn.setBackground(UiHelper.borderedRectPx(
+                    this,
+                    Color.argb(shufOn ? 46 : 26, 255, 255, 255),
+                    Color.argb(shufOn ? 65 : 20, 255, 255, 255), 1, 16));
+        }
+        if (musicShuffleDot != null) {
+            musicShuffleDot.setVisibility(shufOn ? View.VISIBLE : View.GONE);
+        }
+
+        boolean fxActive = on || is8d || settings.isMusicVisualizerOverlayEnabled()
+                || Math.abs(currentPitch - 1.0f) > 0.02f;
+        if (musicFxStudioBtn != null) {
+            Drawable fxIcon = new PlayerGlyphDrawable(this, GLYPH_EQ_SLIDERS, 20, Color.WHITE);
+            fxIcon.setBounds(0, 0, fxIcon.getIntrinsicWidth(), fxIcon.getIntrinsicHeight());
+            musicFxStudioBtn.setCompoundDrawables(fxIcon, null, null, null);
+            musicFxStudioBtn.setBackground(UiHelper.borderedRectPx(
+                    this,
+                    Color.argb(fxActive ? 42 : 26, 255, 255, 255),
+                    Color.argb(fxActive ? 55 : 20, 255, 255, 255), 1, 16));
+        }
+        if (musicFxActiveDot != null) {
+            musicFxActiveDot.setVisibility(fxActive ? View.VISIBLE : View.GONE);
+        }
+
         String rep = settings.getRepeatMode();
         boolean repOff = SettingsStore.REPEAT_OFF.equals(rep);
-        repeatBtn.setText(SettingsStore.REPEAT_ONE.equals(rep) ? "🔂" : "🔁");
-        repeatBtn.setTextColor(repOff ? Color.parseColor("#94A3B8") : UiHelper.ACCENT);
-        repeatBtn.setBackground(!repOff
-                ? UiHelper.borderedRectPx(this, UiHelper.ACCENT_DIM, UiHelper.ACCENT, 1, 21)
-                : UiHelper.borderedRectPx(this, Color.argb(160, 20, 25, 38), UiHelper.BORDER_SUBTLE, 1, 21));
+        if (repeatBtn != null) {
+            int repGlyph = SettingsStore.REPEAT_ONE.equals(rep) ? GLYPH_REPEAT_ONE : GLYPH_REPEAT;
+            Drawable repIcon = new PlayerGlyphDrawable(this, repGlyph, 20,
+                    repOff ? Color.parseColor("#C2B8B0") : Color.WHITE);
+            repIcon.setBounds(0, 0, repIcon.getIntrinsicWidth(), repIcon.getIntrinsicHeight());
+            repeatBtn.setCompoundDrawables(repIcon, null, null, null);
+            repeatBtn.setBackground(UiHelper.borderedRectPx(
+                    this,
+                    Color.argb(repOff ? 26 : 46, 255, 255, 255),
+                    Color.argb(repOff ? 20 : 65, 255, 255, 255), 1, 16));
+        }
+        if (musicRepeatDot != null) {
+            musicRepeatDot.setVisibility(repOff ? View.GONE : View.VISIBLE);
+        }
         if (enhanceBtn != null) {
             String enh = settings.getVideoEnhancePreset();
             enhanceBtn.setText(SettingsStore.ENH_STANDARD.equals(enh) ? "HD" : enh);
@@ -3597,53 +4103,12 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             enhanceBtn.setCompoundDrawables(null, g, null, null);
         }
         clockBatteryTv.setVisibility(settings.isShowClockBattery() ? View.VISIBLE : View.GONE);
-        if (music3dBtn != null) {
-            boolean sound3dOn = on && eng.isAtmos71Enabled();
-            music3dBtn.setText(sound3dOn ? "🎧 3D Sound: ON" : "🎧 3D Sound: OFF");
-            music3dBtn.setTextColor(sound3dOn
-                    ? (UiHelper.isLightTheme(this) ? Color.WHITE : UiHelper.BG_DARK)
-                    : Color.parseColor("#CBD5E1"));
-            music3dBtn.setBackground(sound3dOn
-                    ? UiHelper.roundRectPx(this, UiHelper.ACCENT, 18)
-                    : UiHelper.borderedRectPx(this, Color.argb(170, 20, 25, 38), UiHelper.BORDER_SUBTLE, 1, 18));
-        }
-        if (musicAtmosChipTv != null) {
-            musicAtmosChipTv.setText(on
-                    ? "⚡ " + eng.getProfile() + " • " + eng.getSpeakerSummary()
-                    : "⚡ Atmos Studio");
-        }
-        if (musicBgPlayBtn != null) {
-            boolean bgOn = settings.isBackgroundAudio() && !settings.isZeroBackgroundBattery();
-            musicBgPlayBtn.setText(bgOn ? "▶ Bg Play: ON" : "⏸ Bg Play: OFF");
-            musicBgPlayBtn.setTextColor(bgOn
-                    ? (UiHelper.isLightTheme(this) ? Color.WHITE : UiHelper.BG_DARK)
-                    : Color.parseColor("#CBD5E1"));
-            musicBgPlayBtn.setBackground(bgOn
-                    ? UiHelper.roundRectPx(this, UiHelper.ACCENT, 14)
-                    : UiHelper.borderedRectPx(this, Color.argb(170, 20, 25, 38), UiHelper.BORDER_SUBTLE, 1, 14));
-        }
-        if (musicOutputBadgeTv != null) {
-            DolbyAudioEngine.OutputRouteInfo route = eng.getActiveOutputRoute();
-            musicOutputBadgeTv.setText(route.shortBadge);
-            musicOutputBadgeTv.setTextColor(route.isBluetooth
-                    ? Color.parseColor("#34D399")
-                    : (route.isHeadphones ? UiHelper.ACCENT : Color.parseColor("#CBD5E1")));
-            musicOutputBadgeTv.setBackground(UiHelper.borderedRectPx(
-                    this,
-                    route.isBluetooth ? Color.argb(190, 10, 44, 34) : Color.argb(170, 20, 25, 38),
-                    route.isBluetooth ? Color.parseColor("#34D399") : UiHelper.BORDER_SUBTLE,
-                    1, 12));
-        }
         if (decoderChipTv != null) {
             UniversalPlayer ap = activePlayer();
             decoderChipTv.setVisibility(isCurrentAudio() ? View.GONE : View.VISIBLE);
             decoderChipTv.setText(ap != null ? ap.getShortEngineBadge() : "HW");
         }
-        if (musicCodecPillTv != null && isCurrentAudio()) {
-            UniversalPlayer ap = activePlayer();
-            String tag = (ap != null && activePrepared()) ? ap.getCompactStreamTag() : "Dolby Atmos 7.1";
-            musicCodecPillTv.setText("🎵 " + tag + "  •  Tap Art for Visual");
-        }
+        updateMusicCodecPillText();
         if (isServiceAudioActive()) {
             MusicPlaybackService.getInstance().refreshNotification();
         }
@@ -3652,7 +4117,6 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     }
 
     private void syncMusicVirtualView() {
-        if (musicVirtualView == null) return;
         UniversalPlayer mp = activePlayer();
         boolean playing = false;
         try {
@@ -3661,6 +4125,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         DolbyAudioEngine eng = activeAtmosEngine();
         String mode = DolbyAudioEngine.VIRTUAL_MODES[eng.getVirtualModeIndex()];
         if (musicVirtualView != null) {
+            boolean showVis = isCurrentAudio() && settings.isMusicVisualizerOverlayEnabled();
+            musicVirtualView.setVisibility(showVis ? View.VISIBLE : View.GONE);
             musicVirtualView.setVisStyle(settings.getMusicVisStyle());
             musicVirtualView.setColorTheme(settings.getMusicVisColorTheme());
             musicVirtualView.setIntensityPct(settings.getMusicVisIntensity());
@@ -3705,8 +4171,9 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private void refreshFavIcon() {
         boolean fav = isCurrentFav();
         if (musicFavBtn != null) {
-            musicFavBtn.setText(fav ? "★" : "☆");
-            musicFavBtn.setTextColor(fav ? UiHelper.AMBER : Color.WHITE);
+            musicFavBtn.setText("");
+            setButtonGlyph(musicFavBtn, fav ? GLYPH_HEART_FILLED : GLYPH_HEART, 18,
+                    fav ? Color.parseColor("#FF4D6D") : Color.WHITE);
         }
         if (topFavBtn != null) {
             setButtonGlyph(topFavBtn, fav ? GLYPH_STAR_FILLED : GLYPH_STAR_OUTLINE, 18,
@@ -3722,7 +4189,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             showHud("Removed from Favourite");
         } else {
             playlistStore.addVideoToPlaylist(PlaylistStore.ID_FAVOURITE, uri);
-            showHud("Added to Favourite ★");
+            showHud("Added to Favourite ♥");
         }
         refreshFavIcon();
     }
@@ -3737,6 +4204,20 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         boolean iptv = !audio && isCurrentIptvStream();
         videoTextureView.setVisibility(audio ? View.GONE : View.VISIBLE);
         musicCardView.setVisibility(audio ? View.VISIBLE : View.GONE);
+        if (isBlackoutMode && audio) {
+            isBlackoutMode = false;
+            if (blackoutOverlay != null) blackoutOverlay.setVisibility(View.GONE);
+        }
+        if (topBar != null) {
+            topBar.setBackground(new GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    audio
+                            ? new int[]{Color.argb(115, 0, 0, 0), Color.TRANSPARENT}
+                            : new int[]{Color.argb(235, 6, 8, 14), Color.argb(140, 6, 8, 14), Color.TRANSPARENT}));
+        }
+        if (topBarTitleBox != null) topBarTitleBox.setVisibility(audio ? View.GONE : View.VISIBLE);
+        if (topBarMusicSpacer != null) topBarMusicSpacer.setVisibility(audio ? View.VISIBLE : View.GONE);
+        if (atmosBadgeTv != null) atmosBadgeTv.setVisibility(audio ? View.GONE : View.VISIBLE);
         aspectBtn.setVisibility(audio ? View.GONE : View.VISIBLE);
         if (pipBtn != null) pipBtn.setVisibility(audio ? View.GONE : View.VISIBLE);
         if (topFavBtn != null) topFavBtn.setVisibility(audio ? View.GONE : View.VISIBLE);
@@ -3763,18 +4244,9 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     ? queueArtists.get(currentIndex) : "";
             musicTitleTv.setText(safeTitle);
             musicArtistTv.setText(safeArtist);
-            if (musicUpNextTv != null) {
-                if (queueTitles.size() > 1 && currentIndex >= 0) {
-                    int nextIdx = (currentIndex + 1) % queueTitles.size();
-                    musicUpNextTv.setText("Up Next: " + queueTitles.get(nextIdx));
-                    musicUpNextTv.setVisibility(View.VISIBLE);
-                } else {
-                    musicUpNextTv.setVisibility(View.GONE);
-                }
-            }
             refreshFavIcon();
             if (musicStageFrame != null) {
-                boolean tallEnough = getResources().getConfiguration().screenHeightDp >= 500;
+                boolean tallEnough = getResources().getConfiguration().screenHeightDp >= 420;
                 musicStageFrame.setVisibility(tallEnough ? View.VISIBLE : View.GONE);
             }
             if (currentIndex >= 0 && currentIndex < queueUris.size()) {
@@ -3782,7 +4254,15 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 dummy.isAudio = true;
                 dummy.uriString = queueUris.get(currentIndex);
                 dummy.albumId = (currentIndex < queueAlbumIds.size()) ? queueAlbumIds.get(currentIndex) : 0L;
-                ThumbnailLoader.loadFullArt(this, dummy, musicArtIv, musicCenterArtIv);
+                applyAdaptiveMusicBackdrop(null);
+                ThumbnailLoader.loadFullArt(this, dummy, musicArtIv, musicCenterArtIv, new ThumbnailLoader.ArtLoadedCallback() {
+                    @Override public void onArtLoaded(Bitmap bitmap) {
+                        if (!isFinishing() && !isDestroyed() && isCurrentAudio()) {
+                            applyAdaptiveMusicBackdrop(bitmap);
+                        }
+                    }
+                });
+                probeMusicCodecBadgeAsync(dummy.uriString);
             }
         }
     }
@@ -3849,6 +4329,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         videoZoom = 1.0f;
         videoMirrored = false;
         hold2xActive = false;
+        isBlackoutMode = false;
+        if (blackoutOverlay != null) blackoutOverlay.setVisibility(View.GONE);
         applyVideoTransform();
         hideSeekPreview();
         if (seekPreviewIv != null) seekPreviewIv.setImageDrawable(null);
@@ -4861,7 +5343,11 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         } catch (Exception ignored) {}
         setButtonGlyph(playPauseCenterBtn, playing ? GLYPH_PAUSE : GLYPH_PLAY, 26, Color.BLACK);
         if (musicPlayPauseBtn != null) {
-            musicPlayPauseBtn.setText(playing ? "❚❚" : "▶");
+            Drawable pGlyph = new PlayerGlyphDrawable(this, playing ? GLYPH_PAUSE : GLYPH_PLAY, 16, Color.WHITE);
+            pGlyph.setBounds(0, 0, pGlyph.getIntrinsicWidth(), pGlyph.getIntrinsicHeight());
+            SpannableStringBuilder ssb = new SpannableStringBuilder("  " + (playing ? "Pause" : "Play"));
+            ssb.setSpan(new ImageSpan(pGlyph, ImageSpan.ALIGN_CENTER), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            musicPlayPauseBtn.setText(ssb);
         }
 
         boolean keepScreen = isForeground && playing && !isCurrentAudio();
@@ -5601,6 +6087,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         hideSeekPreview();
         if (unlockBtn != null) unlockBtn.setVisibility(View.GONE);
         if (overlayContainer != null) overlayContainer.setVisibility(View.GONE);
+        if (blackoutOverlay != null) blackoutOverlay.setVisibility(View.GONE);
         if (iptvLoadingBox != null) iptvLoadingBox.setVisibility(View.GONE);
         if (iptvSwipeHintTv != null) { iptvSwipeHintTv.animate().cancel(); iptvSwipeHintTv.setVisibility(View.GONE); }
     }
@@ -5679,7 +6166,9 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 }
                 if (musicCurrentTimeTv != null) musicCurrentTimeTv.setText(posStr);
                 if (musicTotalTimeTv != null && dur > 0) {
-                    musicTotalTimeTv.setText(VideoItem.formatDuration(dur));
+                    musicTotalTimeTv.setText(musicShowRemaining
+                            ? "-" + VideoItem.formatDuration(Math.max(0, dur - pos))
+                            : VideoItem.formatDuration(dur));
                 }
                 if (musicWaveSeekBar != null) {
                     musicWaveSeekBar.setProgress(pos, dur);
@@ -6124,7 +6613,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         void setState(boolean brightness, float fraction, int pct) {
             isBrightness = brightness;
             level = Math.max(0f, Math.min(1f, fraction));
-            percent = Math.max(0, Math.min(100, pct));
+            percent = Math.max(0, Math.min(200, pct));
             invalidate();
         }
 
@@ -6136,27 +6625,29 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             if (w <= 0 || h <= 0) return;
 
             float pad = dp(1.5f);
-            float radius = dp(24f);
+            float radius = dp(22f);
             cardRect.set(pad, pad, w - pad, h - pad);
             canvas.drawRoundRect(cardRect, radius, radius, bgPaint);
 
+            boolean isBoost = !isBrightness && percent > 100;
             int accent = isBrightness
                     ? Color.parseColor("#FBBF24")
-                    : (percent == 0 ? Color.parseColor("#F87171") : Color.parseColor("#22D3EE"));
-            borderPaint.setColor(Color.argb(115, Color.red(accent), Color.green(accent), Color.blue(accent)));
+                    : (percent == 0 ? Color.parseColor("#F87171")
+                    : (isBoost ? Color.parseColor("#E879F9") : Color.parseColor("#22D3EE")));
+            borderPaint.setColor(Color.argb(120, Color.red(accent), Color.green(accent), Color.blue(accent)));
             canvas.drawRoundRect(cardRect, radius, radius, borderPaint);
 
             float cx = w * 0.5f;
-            float iconCy = dp(29f);
+            float iconCy = dp(26f);
             if (isBrightness) {
                 drawSunIcon(canvas, cx, iconCy, accent);
             } else {
                 drawVolumeIcon(canvas, cx, iconCy, accent);
             }
 
-            float trackW = dp(10f);
-            float trackTop = dp(55f);
-            float trackBottom = h - dp(47f);
+            float trackW = dp(8f);
+            float trackTop = dp(50f);
+            float trackBottom = h - dp(43f);
             float trackR = trackW * 0.5f;
             trackRect.set(cx - trackR, trackTop, cx + trackR, trackBottom);
             canvas.drawRoundRect(trackRect, trackR, trackR, trackBgPaint);
@@ -6168,7 +6659,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     gradHeight = ih;
                     gradBrightness = isBrightness;
                     int cBottom = isBrightness ? Color.parseColor("#EA580C") : Color.parseColor("#0284C7");
-                    int cTop = isBrightness ? Color.parseColor("#FDE047") : Color.parseColor("#67E8F9");
+                    int cTop = isBrightness ? Color.parseColor("#FDE047")
+                            : (isBoost ? Color.parseColor("#F0ABFC") : Color.parseColor("#67E8F9"));
                     fillPaint.setShader(new LinearGradient(
                             0f, trackBottom, 0f, trackTop, cBottom, cTop, Shader.TileMode.CLAMP));
                 }
@@ -6183,13 +6675,15 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
                 float knobY = Math.max(trackTop + dp(2f), Math.min(trackBottom - dp(2f), fillTop));
                 haloPaint.setColor(Color.argb(95, Color.red(accent), Color.green(accent), Color.blue(accent)));
-                canvas.drawCircle(cx, knobY, dp(9.5f), haloPaint);
-                canvas.drawCircle(cx, knobY, dp(5.2f), knobPaint);
+                canvas.drawCircle(cx, knobY, dp(8.5f), haloPaint);
+                canvas.drawCircle(cx, knobY, dp(4.5f), knobPaint);
             }
 
+            pctPaint.setTextSize(dp(12.8f));
+            subPaint.setTextSize(dp(8.3f));
             String valStr = (!isBrightness && percent == 0) ? "MUTE" : (percent + "%");
-            canvas.drawText(valStr, cx, h - dp(23f), pctPaint);
-            canvas.drawText(isBrightness ? "BRIGHT" : "VOLUME", cx, h - dp(10.5f), subPaint);
+            canvas.drawText(valStr, cx, h - dp(21f), pctPaint);
+            canvas.drawText(isBrightness ? "BRIGHT" : (isBoost ? "BOOST" : "VOLUME"), cx, h - dp(9.5f), subPaint);
         }
 
         private void drawSunIcon(Canvas canvas, float cx, float cy, int color) {
@@ -6719,7 +7213,24 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                         null, Shader.TileMode.CLAMP));
             }
 
-            if (timelineStyle == 1) {
+            if (timelineStyle == 6) {
+                // Hero Capsule: thick 6dp smooth track, crisp white played fill, tall pill thumb, right end dot
+                float barH = dp(6f);
+                float endX = padH + fraction * trackW;
+                barRect.set(padH, cy - barH * 0.5f, padH + trackW, cy + barH * 0.5f);
+                unplayedPaint.setColor(Color.argb(48, 255, 255, 255));
+                canvas.drawRoundRect(barRect, barH * 0.5f, barH * 0.5f, unplayedPaint);
+                if (endX > padH + 1f) {
+                    thumbPaint.setColor(Color.WHITE);
+                    barRect.set(padH, cy - barH * 0.5f, endX, cy + barH * 0.5f);
+                    canvas.drawRoundRect(barRect, barH * 0.5f, barH * 0.5f, thumbPaint);
+                }
+                // Subtle dot near end of track when thumb isn't covering it
+                if (fraction < 0.94f) {
+                    thumbHaloPaint.setColor(Color.argb(120, 255, 255, 255));
+                    canvas.drawCircle(padH + trackW - dp(3f), cy, dp(1.8f), thumbHaloPaint);
+                }
+            } else if (timelineStyle == 1) {
                 // Squiggly continuous sine wave
                 float splitX = padH + fraction * trackW;
                 waveLinePaint.setStrokeWidth(dp(2.6f));
@@ -6791,7 +7302,14 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             }
 
             float thumbX = padH + fraction * trackW;
-            if (timelineStyle == 3) {
+            if (timelineStyle == 6) {
+                float pillW = dp(4.5f);
+                float pillH = dp(dragging ? 25f : 21f);
+                barRect.set(thumbX - pillW * 0.5f, cy - pillH * 0.5f,
+                        thumbX + pillW * 0.5f, cy + pillH * 0.5f);
+                thumbPaint.setColor(Color.WHITE);
+                canvas.drawRoundRect(barRect, pillW * 0.5f, pillW * 0.5f, thumbPaint);
+            } else if (timelineStyle == 3) {
                 waveLinePaint.setShader(null);
                 waveLinePaint.setStrokeWidth(dp(2.2f));
                 waveLinePaint.setColor(Color.WHITE);
@@ -6989,6 +7507,69 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     path.quadTo(cx, cy, cx, cy - u * 0.86f);
                     path.close();
                     canvas.drawPath(path, paint);
+                    break;
+                case GLYPH_HEART:
+                case GLYPH_HEART_FILLED:
+                    path.reset();
+                    path.moveTo(cx, cy + u * 0.72f);
+                    path.cubicTo(cx - u * 1.05f, cy + u * 0.12f,
+                            cx - u * 0.95f, cy - u * 0.82f,
+                            cx, cy - u * 0.28f);
+                    path.cubicTo(cx + u * 0.95f, cy - u * 0.82f,
+                            cx + u * 1.05f, cy + u * 0.12f,
+                            cx, cy + u * 0.72f);
+                    path.close();
+                    canvas.drawPath(path, type == GLYPH_HEART_FILLED ? paint : stroke);
+                    break;
+                case GLYPH_QUOTES:
+                    float qR = u * 0.24f;
+                    canvas.drawCircle(cx - u * 0.36f, cy - u * 0.18f, qR, paint);
+                    rf.set(cx - u * 0.60f, cy - u * 0.42f, cx - u * 0.12f, cy + u * 0.52f);
+                    canvas.drawArc(rf, -10f, 110f, false, stroke);
+                    canvas.drawCircle(cx + u * 0.36f, cy - u * 0.18f, qR, paint);
+                    rf.set(cx + u * 0.12f, cy - u * 0.42f, cx + u * 0.60f, cy + u * 0.52f);
+                    canvas.drawArc(rf, -10f, 110f, false, stroke);
+                    break;
+                case GLYPH_EQ_SLIDERS:
+                    float[] sy = {cy - u * 0.52f, cy, cy + u * 0.52f};
+                    float[] kx = {cx + u * 0.32f, cx - u * 0.34f, cx + u * 0.18f};
+                    for (int k = 0; k < 3; k++) {
+                        canvas.drawLine(cx - u * 0.78f, sy[k], cx + u * 0.78f, sy[k], stroke);
+                        canvas.drawCircle(kx[k], sy[k], u * 0.21f, paint);
+                    }
+                    break;
+                case GLYPH_SHUFFLE:
+                    path.reset();
+                    path.moveTo(cx - u * 0.75f, cy + u * 0.44f);
+                    path.cubicTo(cx - u * 0.1f, cy + u * 0.44f, cx + u * 0.1f, cy - u * 0.44f, cx + u * 0.72f, cy - u * 0.44f);
+                    canvas.drawPath(path, stroke);
+                    path.reset();
+                    path.moveTo(cx - u * 0.75f, cy - u * 0.44f);
+                    path.cubicTo(cx - u * 0.1f, cy - u * 0.44f, cx + u * 0.1f, cy + u * 0.44f, cx + u * 0.72f, cy + u * 0.44f);
+                    canvas.drawPath(path, stroke);
+                    path.reset();
+                    path.moveTo(cx + u * 0.46f, cy - u * 0.68f);
+                    path.lineTo(cx + u * 0.80f, cy - u * 0.44f);
+                    path.lineTo(cx + u * 0.46f, cy - u * 0.20f);
+                    canvas.drawPath(path, stroke);
+                    path.reset();
+                    path.moveTo(cx + u * 0.46f, cy + u * 0.20f);
+                    path.lineTo(cx + u * 0.80f, cy + u * 0.44f);
+                    path.lineTo(cx + u * 0.46f, cy + u * 0.68f);
+                    canvas.drawPath(path, stroke);
+                    break;
+                case GLYPH_REPEAT:
+                case GLYPH_REPEAT_ONE:
+                    rf.set(cx - u * 0.72f, cy - u * 0.48f, cx + u * 0.72f, cy + u * 0.48f);
+                    canvas.drawRoundRect(rf, u * 0.34f, u * 0.34f, stroke);
+                    path.reset();
+                    path.moveTo(cx + u * 0.16f, cy - u * 0.72f);
+                    path.lineTo(cx + u * 0.48f, cy - u * 0.48f);
+                    path.lineTo(cx + u * 0.16f, cy - u * 0.24f);
+                    canvas.drawPath(path, stroke);
+                    if (type == GLYPH_REPEAT_ONE) {
+                        canvas.drawLine(cx, cy - u * 0.22f, cx, cy + u * 0.22f, stroke);
+                    }
                     break;
             }
         }

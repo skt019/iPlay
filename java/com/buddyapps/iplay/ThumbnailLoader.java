@@ -58,8 +58,12 @@ public class ThumbnailLoader {
         loadInternal(context, item, target, null, false);
     }
 
+    public interface ArtLoadedCallback {
+        void onArtLoaded(Bitmap bitmap);
+    }
+
     public static void loadFullArt(final Context context, final VideoItem item, final ImageView target) {
-        loadInternal(context, item, target, null, true);
+        loadInternal(context, item, target, null, true, null);
     }
 
     public static void loadFullArt(
@@ -67,7 +71,16 @@ public class ThumbnailLoader {
             final VideoItem item,
             final ImageView target,
             final ImageView secondaryTarget) {
-        loadInternal(context, item, target, secondaryTarget, true);
+        loadInternal(context, item, target, secondaryTarget, true, null);
+    }
+
+    public static void loadFullArt(
+            final Context context,
+            final VideoItem item,
+            final ImageView target,
+            final ImageView secondaryTarget,
+            final ArtLoadedCallback callback) {
+        loadInternal(context, item, target, secondaryTarget, true, callback);
     }
 
     private static void loadInternal(
@@ -76,6 +89,16 @@ public class ThumbnailLoader {
             final ImageView target,
             final ImageView secondaryTarget,
             final boolean fullRes) {
+        loadInternal(context, item, target, secondaryTarget, fullRes, null);
+    }
+
+    private static void loadInternal(
+            final Context context,
+            final VideoItem item,
+            final ImageView target,
+            final ImageView secondaryTarget,
+            final boolean fullRes,
+            final ArtLoadedCallback callback) {
         final String key = (fullRes ? "full:" : "") + item.uriString;
         target.setTag(key);
         if (secondaryTarget != null) secondaryTarget.setTag(key);
@@ -83,6 +106,7 @@ public class ThumbnailLoader {
         if (cached != null && !cached.isRecycled()) {
             target.setImageBitmap(cached);
             if (secondaryTarget != null) secondaryTarget.setImageBitmap(cached);
+            if (callback != null) callback.onArtLoaded(cached);
             return;
         }
         if (fullRes) {
@@ -91,9 +115,11 @@ public class ThumbnailLoader {
             if (small != null && !small.isRecycled()) {
                 target.setImageBitmap(small);
                 if (secondaryTarget != null) secondaryTarget.setImageBitmap(small);
+                if (callback != null) callback.onArtLoaded(small);
             } else {
                 target.setImageDrawable(null);
                 if (secondaryTarget != null) secondaryTarget.setImageDrawable(null);
+                if (callback != null) callback.onArtLoaded(null);
             }
         } else {
             target.setImageDrawable(null);
@@ -118,6 +144,7 @@ public class ThumbnailLoader {
                                 if (!finalBmp.isRecycled()) {
                                     if (key.equals(target.getTag())) {
                                         target.setImageBitmap(finalBmp);
+                                        if (callback != null) callback.onArtLoaded(finalBmp);
                                     }
                                     if (secondaryTarget != null && key.equals(secondaryTarget.getTag())) {
                                         secondaryTarget.setImageBitmap(finalBmp);
@@ -128,6 +155,12 @@ public class ThumbnailLoader {
                     } else if (!fullRes) {
                         if (NO_ART.size() > 500) NO_ART.clear();
                         NO_ART.add(key);
+                    } else if (callback != null) {
+                        MAIN.post(new Runnable() {
+                            @Override public void run() {
+                                if (key.equals(target.getTag())) callback.onArtLoaded(null);
+                            }
+                        });
                     }
                 } catch (Throwable ignored) {}
             }
