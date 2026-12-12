@@ -65,16 +65,14 @@
 
 ## What’s New in v10.01.0
 
-- **Music Player:** Dark glassmorphism deck and live, scrubbable waveform; existing playback and visualizer controls remain available.
-- **IPTV Browsing:** Clearer 2-column default, larger touch targets, and temporary retries for unavailable channel logos.
-- **Subtitles:** Removed AI live captions; embedded and external subtitle support remains available.
-- **App Updates Settings:** Removed the Website and GitHub shortcut rows.
-
-- **Cleaner Sound Lab Settings (`v9.15.1`):** Removed the extra "Browse & Compare All 7 Engines" row in `SOUND LAB` so it opens straight into all **7 spatial engines**.
-- **Effective & Distinct Sound Lab DSP (`v9.15.0`):** Every one of the 7 engines (*Dolby Atmos Studio, DTS:X, Eclipsa Audio, Auro-3D, DTS Virtual, Sony 360 Reality Audio, Apple Spatial Audio*) runs its own unmistakable **10-band acoustic signature curve** (`-6dB` to `+12dB`, synced identically with the drawn studio curve graph) plus live **LibVLC `headphone` binaural & `stereo_widen` hall spatializers** across Music & Video.
-- **8-Category Serial Settings Hub:** Settings is now cleanly structured into **8 serial master hubs** (`SOUND LAB` → `UI & THEMES` → `VIDEO PLAYBACK` → `GESTURES & CONTROLS` → `LIBRARY` → `STORAGE & BATTERY` → `LIVE IPTV (INDIA & CUSTOM M3U)` → `APP UPDATES (GITHUB)`), each containing all related options plus **Video Enhance HD Preset**, **Smart Resume Rewind**, **Hold 2.0x & Pinch-to-Zoom toggles**, **Default Launch Tab**, **1-Tap Cache Cleaner**, and **In-App What’s New**.
-- **Single Top-Right Settings Icon:** Replaced the dual top-right gear + 3-dot icon pair with a single clean custom vector cogwheel Settings button.
-- **7 Dedicated Sound Lab Engine Studios (`v9.14.0`–`v9.15.0`):** Tapping any engine opens its own unique studio with a prominent **Activate** control at the top, custom curve graphic, 3 capabilities, and 5 tuning modes.
+- **IPTV:** Faster startup and recovery, Live Guide/Favourites, 1,708 verified channels, in-player channel search/recent/favourites, Similar Channels, reconnect and retry tools.
+- **Library:** 1–4-column layouts, pinch-to-zoom with saved per-tab preferences, and smoother scrolling.
+- **Music:** Adaptive Hero artwork, scrubbable timeline and codec details, lyrics/favourites/queue, swipe track changes, 8 visualizer styles, 6 palettes, beat reactivity and tempo/pitch presets.
+- **Spatial Audio:** Seven Sound Lab engines with individual studios, distinct EQ and software spatial effects; Dolby height/stage controls and a DTS:X Pro-inspired virtual speaker visualization.
+- **Video:** Side-edge brightness/volume controls, Crop Fill, intro skip, Clear Voice, Blackout Audio Comfort Mode, codec stats and clean PiP.
+- **Themes & Settings:** Pure-black AMOLED, theme previews, organized settings hubs, video/resume controls, visualizer options, startup-tab selection and cache cleaner.
+- **Playback stability:** VLC surface handling, OGG/OGA/Opus fallback, queued music seeking, lifecycle/memory safeguards and IPTV logo retries.
+- **v10.01.0 changes:** Dark glass music controls and live scrubbable waveform; updated IPTV browsing; Website/GitHub shortcuts removed from App Updates settings.
 
 ---
 

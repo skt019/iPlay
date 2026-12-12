@@ -1,4 +1,3 @@
 iPlay Pro v10.01.0
 
-• Removed the Official Website and GitHub Repository shortcuts from App Updates settings.
-• Retained the existing update checker and What's New entries.
+• What's New now summarizes the major user-facing features added since v9.6 across IPTV, library layout, music, spatial audio, video, themes/settings, and playback stability.
