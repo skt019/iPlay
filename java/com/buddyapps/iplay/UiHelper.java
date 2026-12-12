@@ -25,6 +25,8 @@ import android.text.Spanned;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import android.text.style.CharacterStyle;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
 import android.text.style.UpdateAppearance;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -371,6 +373,36 @@ public class UiHelper {
             }
         }, start, start + devName.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         tv.setText(ss);
+    }
+
+    public static void applyRainbowHeartDevName(TextView tv) {
+        if (tv == null) return;
+        String text = "Santosh ❤️ Thakur";
+        SpannableString styled = new SpannableString(text);
+        final int[] rainbow = {
+                Color.parseColor("#EF4444"), Color.parseColor("#F59E0B"),
+                Color.parseColor("#84CC16"), Color.parseColor("#06B6D4"),
+                Color.parseColor("#3B82F6"), Color.parseColor("#A855F7")
+        };
+        String[] names = {"Santosh", "Thakur"};
+        for (String name : names) {
+            int start = text.indexOf(name);
+            int end = start + name.length();
+            styled.setSpan(new CharacterStyle() {
+                @Override public void updateDrawState(TextPaint paint) {
+                    paint.setFakeBoldText(true);
+                    paint.setShader(new LinearGradient(
+                            0f, 0f, Math.max(100f, paint.measureText(name)), 0f,
+                            rainbow, null, Shader.TileMode.CLAMP));
+                }
+            }, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        int heartStart = text.indexOf("❤️");
+        styled.setSpan(new ForegroundColorSpan(Color.RED), heartStart, heartStart + 2,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        styled.setSpan(new RelativeSizeSpan(1.2f), heartStart, heartStart + 2,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        tv.setText(styled);
     }
 
     private static final class GlassBackdropDrawable extends Drawable {

@@ -348,7 +348,7 @@ public class MainActivity extends Activity {
             }
         } catch (Throwable ignored) {}
         if (out.isEmpty()) {
-            out.add("• iPlay Pro v" + verName + ": Redesigned Hero Music Player, working 8-Mode Visualizer Studio, Side Brightness/Volume Gestures, Crop Fill video mode & In-Player IPTV Channel Switcher.");
+            out.add("• iPlay Pro v" + verName + ": DTS:X Pro-inspired virtual speaker stage, 9-mode Music Visualizer, side Brightness/Volume Gestures, Crop Fill video mode & In-Player IPTV Channel Switcher.");
         }
         return out;
     }
@@ -1015,31 +1015,10 @@ public class MainActivity extends Activity {
 
     private FrameLayout buildAndPlayWelcomeOverlay() {
         final FrameLayout overlay = new FrameLayout(this);
-        UiHelper.applyRootBackdrop(overlay, this);
+        overlay.setBackgroundColor(Color.BLACK);
         overlay.setClickable(true);
         overlay.setFocusable(true);
         overlay.setElevation(UiHelper.dp(this, 24));
-
-        // Ambient radial glow behind the logo & title
-        final View glowView = new View(this);
-        android.graphics.drawable.GradientDrawable glowDrawable = new android.graphics.drawable.GradientDrawable();
-        glowDrawable.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        glowDrawable.setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT);
-        glowDrawable.setGradientRadius(UiHelper.dp(this, 130));
-        glowDrawable.setColors(new int[]{
-                UiHelper.withAlpha(UiHelper.ACCENT, 88),
-                UiHelper.withAlpha(UiHelper.PURPLE, 42),
-                Color.TRANSPARENT
-        });
-        glowView.setBackground(glowDrawable);
-        FrameLayout.LayoutParams glLp = new FrameLayout.LayoutParams(
-                UiHelper.dp(this, 250), UiHelper.dp(this, 250), Gravity.CENTER);
-        glLp.bottomMargin = UiHelper.dp(this, 28);
-        glowView.setLayoutParams(glLp);
-        glowView.setAlpha(0f);
-        glowView.setScaleX(0.65f);
-        glowView.setScaleY(0.65f);
-        overlay.addView(glowView);
 
         // Center column: Animated Logo + "iPlay" + accent bar
         LinearLayout centerBox = new LinearLayout(this);
@@ -1092,12 +1071,12 @@ public class MainActivity extends Activity {
 
         overlay.addView(centerBox);
 
-        // Very small developer name at the bottom: only "Santosh Thakur"
+        // Rainbow developer signature with a red heart
         final TextView devTv = new TextView(this);
-        devTv.setText("Santosh Thakur");
-        devTv.setTextSize(9.5f);
-        devTv.setLetterSpacing(0.05f);
-        devTv.setTextColor(UiHelper.TEXT_SECONDARY);
+        UiHelper.applyRainbowHeartDevName(devTv);
+        devTv.setTextSize(15f);
+        devTv.setTypeface(null, Typeface.BOLD);
+        devTv.setLetterSpacing(0.035f);
         devTv.setGravity(Gravity.CENTER);
         FrameLayout.LayoutParams devLp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1152,15 +1131,6 @@ public class MainActivity extends Activity {
                 logoSet.setDuration(560);
                 logoSet.setInterpolator(new OvershootInterpolator(1.35f));
 
-                AnimatorSet glowSet = new AnimatorSet();
-                glowSet.playTogether(
-                        ObjectAnimator.ofFloat(glowView, View.ALPHA, 0f, 0.9f),
-                        ObjectAnimator.ofFloat(glowView, View.SCALE_X, 0.65f, 1.15f),
-                        ObjectAnimator.ofFloat(glowView, View.SCALE_Y, 0.65f, 1.15f)
-                );
-                glowSet.setDuration(720);
-                glowSet.setInterpolator(new DecelerateInterpolator());
-
                 AnimatorSet titleSet = new AnimatorSet();
                 titleSet.playTogether(
                         ObjectAnimator.ofFloat(titleTv, View.ALPHA, 0f, 1f),
@@ -1191,7 +1161,7 @@ public class MainActivity extends Activity {
                 devSet.setInterpolator(new DecelerateInterpolator());
 
                 AnimatorSet master = new AnimatorSet();
-                master.playTogether(logoSet, glowSet, titleSet, barSet, devSet);
+                master.playTogether(logoSet, titleSet, barSet, devSet);
                 master.start();
 
                 overlay.postDelayed(dismissAction, 1550L);

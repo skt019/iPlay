@@ -255,7 +255,8 @@ public class UniversalPlayer {
         if (currentUriStr == null || currentUriStr.isEmpty() || released) return;
         int curPos = getCurrentPosition();
         this.pendingResumeMs = curPos;
-        if (this.decoderMode == DECODER_HW && !shouldStartWithVlc(currentUriStr) && pendingSubUri == null) {
+        if (isOggAudioSource(currentUriStr)
+                || (this.decoderMode == DECODER_HW && !shouldStartWithVlc(currentUriStr) && pendingSubUri == null)) {
             startSystem(currentUriStr);
         } else if (isVlcAvailable(appCtx)) {
             startVlc(currentUriStr);
@@ -363,7 +364,8 @@ public class UniversalPlayer {
                             if (masterUriStr.equals(rawUrl)) {
                                 masterUriStr = currentUriStr;
                             }
-                            boolean useVlc = shouldUseVlcFirstForHttpStream(currentUriStr) && isVlcAvailable(appCtx);
+                            boolean useVlc = !isOggAudioSource(currentUriStr)
+                                    && shouldUseVlcFirstForHttpStream(currentUriStr) && isVlcAvailable(appCtx);
                             if (useVlc) {
                                 startVlc(currentUriStr);
                             } else {
@@ -378,8 +380,10 @@ public class UniversalPlayer {
         }
 
         boolean useVlc = !isHttpStream(currentUriStr)
-                ? (isVlcAvailable(appCtx) && (decoderMode == DECODER_SW || shouldStartWithVlc(currentUriStr)))
-                : (shouldUseVlcFirstForHttpStream(currentUriStr) && isVlcAvailable(appCtx));
+                ? (isVlcAvailable(appCtx) && ((decoderMode == DECODER_SW && !isOggAudioSource(currentUriStr))
+                    || shouldStartWithVlc(currentUriStr)))
+                : (!isOggAudioSource(currentUriStr)
+                    && shouldUseVlcFirstForHttpStream(currentUriStr) && isVlcAvailable(appCtx));
         if (useVlc) {
             startVlc(currentUriStr);
         } else {
@@ -583,6 +587,7 @@ public class UniversalPlayer {
 
     private boolean shouldStartWithVlc(String uriStr) {
         if (uriStr == null || uriStr.isEmpty()) return false;
+        if (isOggAudioSource(uriStr)) return false;
         if (uriStr.startsWith("http://") || uriStr.startsWith("https://")
                 || uriStr.startsWith("rtsp://") || uriStr.startsWith("rtmp://")
                 || uriStr.startsWith("udp://")) {
@@ -610,6 +615,13 @@ public class UniversalPlayer {
             return hasUnsupportedTrackInMediaExtractor(uriStr);
         }
         return false;
+    }
+
+    private boolean isOggAudioSource(String uriStr) {
+        if (!audioOnly || uriStr == null || uriStr.isEmpty()) return false;
+        String ext = MediaRepository.getExtensionLower(uriStr);
+        if (ext.isEmpty()) ext = queryDisplayNameExt(uriStr);
+        return ".ogg".equals(ext) || ".oga".equals(ext) || ".opus".equals(ext);
     }
 
     private String queryDisplayNameExt(String uriStr) {
@@ -798,10 +810,18 @@ public class UniversalPlayer {
 
     private void fallbackToVlc() {
         fallbackTried = true;
+        if (isOggAudioSource(currentUriStr)) {
+            if (callbacks != null) callbacks.onError(this, "Cannot play this OGG audio file");
+            return;
+        }
         startVlc(currentUriStr);
     }
 
     private void startVlc(final String uriStr) {
+        if (isOggAudioSource(uriStr)) {
+            if (!prepared && callbacks != null) callbacks.onError(this, "OGG audio uses the Android audio decoder");
+            return;
+        }
         releaseInternalPlayers();
         LibVLC vlc = getSharedLibVlc(appCtx);
         if (vlc == null) {
@@ -1186,7 +1206,7 @@ public class UniversalPlayer {
             }
             return;
         }
-        if ((audioOnly || Build.VERSION.SDK_INT >= 31) && eng.isAtmosEnabled()
+        if (!isOggAudioSource(currentUriStr) && (audioOnly || Build.VERSION.SDK_INT >= 31) && eng.isAtmosEnabled()
                 && !eng.isSpatial8dMode() && Math.abs(currentPitch - 1.0f) < 0.02f
                 && !isHttpStream(currentUriStr) && isVlcAvailable(appCtx)) {
             boolean wasPlaying = isPlaying();

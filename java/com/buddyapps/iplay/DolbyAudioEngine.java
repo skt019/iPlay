@@ -114,6 +114,10 @@ public class DolbyAudioEngine {
         public final String[] modeNames;
         public final String[] modeDescs;
 
+        public String getDisplayName() {
+            return ENGINE_DTS_X.equals(name) ? "DTS:X Pro" : name;
+        }
+
         EngineSpec(String name, String shortBadge, String archTag, String icon, int accentColor,
                    String tagline, String[] highlights, String[] modeNames, String[] modeDescs) {
             this.name = name;
@@ -132,15 +136,15 @@ public class DolbyAudioEngine {
         if (ENGINE_DTS_X.equals(engine)) {
             return new EngineSpec(
                     ENGINE_DTS_X,
-                    "DTS:X",
-                    "DTS:X PRO • MDA OBJECT AUDIO",
+                    "DTS:X Pro",
+                    "DTS:X PRO • VIRTUAL SPEAKER FIELD",
                     "🎬",
                     0xFFF97316,
-                    "High-impact cinema dynamics with Neural:X spatial upmix & tight sub-bass slam",
+                    "DTS:X Pro-inspired virtual speaker stage with punchy cinema dynamics and tight sub-bass",
                     new String[]{
-                            "Neural:X Upmix Matrix — converts stereo music & movies into deep surround",
-                            "Punchy LFE Sub-Bass Slam (20–80Hz) with crisp explosive transient bite",
-                            "DTS Center Dialog Control — cuts clear vocals above heavy action tracks"
+                            "Multi-ring speaker field visualization places music around a virtual listening seat",
+                            "Tunable low-end impact and transient presence for a wider, punchier music stage",
+                            "Center-focus voice tuning keeps vocals distinct from the surrounding instruments"
                     },
                     new String[]{"Neural:X Cinema", "Action Slam", "DTS Concert", "Dialog Focus", "Late Night"},
                     new String[]{
@@ -365,7 +369,7 @@ public class DolbyAudioEngine {
 
     public String getShortEngineBadge() {
         String e = getSoundEngine();
-        if (ENGINE_DTS_X.equals(e)) return "DTS:X";
+        if (ENGINE_DTS_X.equals(e)) return "DTS:X Pro";
         if (ENGINE_ECLIPSA.equals(e)) return "Eclipsa";
         if (ENGINE_AURO_3D.equals(e)) return "Auro-3D";
         if (ENGINE_DTS_VIRTUAL.equals(e)) return "DTS:V";

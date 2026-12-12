@@ -1,0 +1,6 @@
+iPlay Pro v9.16.0
+
+• Added the supplied DTS:X Pro speaker-layout graphic to the DTS:X Pro Sound Lab studio.
+• Added an animated DTS:X Pro virtual speaker-dome effect for music playback, with height and surround speaker positions.
+• The DTS:X Pro music stage appears automatically while music is playing with that Sound Lab engine active; it is also available as a ninth visualizer style.
+• The DTS:X Pro branding and settings now describe this as app-side virtual audio processing, not licensed DTS:X decoding.

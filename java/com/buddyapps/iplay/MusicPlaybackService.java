@@ -184,6 +184,7 @@ public class MusicPlaybackService extends Service {
     private AudioFocusRequest audioFocusRequest;
     private UniversalPlayer mediaPlayer;
     private boolean isPrepared = false;
+    private int pendingSeekMs = -1;
     private float speed = 1.0f;
     private float pitch = 1.0f;
     private boolean stopAfterTrack = false;
@@ -578,10 +579,13 @@ public class MusicPlaybackService extends Service {
     }
 
     public void seekTo(int ms) {
-        if (!isPrepared || mediaPlayer == null) return;
+        if (!isPrepared || mediaPlayer == null) {
+            pendingSeekMs = Math.max(0, ms);
+            return;
+        }
         try {
             int dur = getDuration();
-            int clamped = Math.max(0, Math.min(dur, ms));
+            int clamped = dur > 0 ? Math.max(0, Math.min(dur, ms)) : Math.max(0, ms);
             mediaPlayer.seekTo(clamped);
             updateNotificationAndSession();
             PartySyncManager.onLiveServiceEvent(this);
@@ -664,6 +668,7 @@ public class MusicPlaybackService extends Service {
         if (uiListener != null) uiListener.onTrackChanged(currentIndex);
         loadAlbumArtAsync(currentIndex);
 
+        pendingSeekMs = -1;
         releaseMedia();
         isPrepared = false;
 
@@ -681,6 +686,14 @@ public class MusicPlaybackService extends Service {
                     if (saved > 2000 && saved < dur - 3000) {
                         p.seekTo(saved);
                     }
+                }
+                if (pendingSeekMs >= 0) {
+                    int requestedSeekMs = pendingSeekMs;
+                    pendingSeekMs = -1;
+                    int seekDuration = p.getDuration();
+                    p.seekTo(seekDuration > 0
+                            ? Math.min(requestedSeekMs, seekDuration)
+                            : requestedSeekMs);
                 }
                 int sid = p.getAudioSessionId();
                 if (atmosEngine != null) {

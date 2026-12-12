@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://skt019.github.io/iPlay/"><strong>🌐 Official Website</strong></a> •
-  <a href="https://github.com/skt019/iPlay/releases/latest"><strong>⬇ Download v9.15.1 APK</strong></a> •
+  <a href="https://github.com/skt019/iPlay/releases/latest"><strong>⬇ Download v9.17.1 APK</strong></a> •
   <a href="https://github.com/skt019/iPlay/releases"><strong>All Releases</strong></a>
 </p>
 
@@ -33,7 +33,7 @@
 ## Download &amp; Open-Source App Stores
 
 <p align="center">
-  <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.15.1.apk"><img src="assets/badges/badge_apk.svg" alt="Download Direct APK v9.15.1" height="54" /></a>
+  <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.17.1.apk"><img src="assets/badges/badge_apk.svg" alt="Download Direct APK v9.17.1" height="54" /></a>
   <a href="https://github.com/skt019/iPlay/releases/latest"><img src="assets/badges/badge_github.svg" alt="Get it on GitHub Releases" height="54" /></a>
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.buddyapps.iplay%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fskt019%2FiPlay%22%2C%22author%22%3A%22skt019%22%2C%22name%22%3A%22iPlay%22%7D"><img src="assets/badges/badge_obtainium.png" alt="Get it on Obtainium" height="54" /></a>
   <a href="https://orionstore.pages.dev/"><img src="assets/badges/badge_orion.svg" alt="Get it on Orion Store" height="54" /></a>
@@ -42,7 +42,7 @@
 </p>
 
 - **Official Website:** [https://skt019.github.io/iPlay/](https://skt019.github.io/iPlay/)
-- **Direct Latest APK:** [iPlay-v9.15.1.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.15.1.apk)
+- **Direct Latest APK:** [iPlay-v9.17.1.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.17.1.apk)
 - **Releases Archive:** [GitHub Releases](https://github.com/skt019/iPlay/releases)
 - **Obtainium Config:** [`obtainium.json`](obtainium.json) · Source URL: `https://github.com/skt019/iPlay`
 - **License:** [MIT License](LICENSE)
@@ -51,8 +51,8 @@
 
 | Store / Platform | Status | Download / Listing Link |
 | :--- | :--- | :--- |
-| **Direct Signed APK** | ✅ Live (`v9.15.1`) | [iPlay-v9.15.1.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.15.1.apk) |
-| **GitHub Releases** | ✅ Live (`v9.15.1`) | [GitHub Releases](https://github.com/skt019/iPlay/releases/latest) |
+| **Direct Signed APK** | ✅ Live (`v9.17.1`) | [iPlay-v9.17.1.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.17.1.apk) |
+| **GitHub Releases** | ✅ Live (`v9.17.1`) | [GitHub Releases](https://github.com/skt019/iPlay/releases/latest) |
 | **Official Website** | ✅ Live | [skt019.github.io/iPlay](https://skt019.github.io/iPlay/) |
 | **Obtainium** | ✅ Auto-Update Live | [`obtainium.json`](obtainium.json) |
 | **Orion Store** | ✅ Catalog Listed (`id: iplay`) | [orionstore.pages.dev](https://orionstore.pages.dev/) |
@@ -63,7 +63,10 @@
 
 ---
 
-## What’s New in v9.15.1
+## What’s New in v9.17.1
+
+- **OGG Playback Stability:** The device crash log identified a native LibVLC abort in its OGG demuxer. OGG, OGA, and Opus music now use Android’s decoder, and decoder failures no longer retry through the crashing LibVLC path.
+- **Music Seeking & Timeline Polish:** Queues seek requests while a track is preparing, preserves the current position when a touch gesture is cancelled, and adds a subtle animated playhead glow.
 
 - **Cleaner Sound Lab Settings (`v9.15.1`):** Removed the extra "Browse & Compare All 7 Engines" row in `SOUND LAB` so it opens straight into all **7 spatial engines**.
 - **Effective & Distinct Sound Lab DSP (`v9.15.0`):** Every one of the 7 engines (*Dolby Atmos Studio, DTS:X, Eclipsa Audio, Auro-3D, DTS Virtual, Sony 360 Reality Audio, Apple Spatial Audio*) runs its own unmistakable **10-band acoustic signature curve** (`-6dB` to `+12dB`, synced identically with the drawn studio curve graph) plus live **LibVLC `headphone` binaural & `stereo_widen` hall spatializers** across Music & Video.
@@ -81,7 +84,7 @@
 - **📡 Live Indian IPTV Hub (`PrismCatalogSync` + `IptvStore` + `IptvLogoLoader`):**
   - Dedicated **Live** & **★ Favourite** IPTV tabs with **1,600+ channels** categorized cleanly, official cached PNG logos (with monogram fallback), YouTube-style **1080p / 720p / 480p / 360p Quality Picker**, **Swipe-Up Similar Channels Drawer**, **5–9s Smart Offline Recovery Popup**, and editable custom M3U URLs in Settings.
 - **🎵 3D Wave Music Studio & Background Service (`MusicPlaybackService`):**
-  - **4 Music Visualizers** (*7.1 Orbit Stage*, *Neon Spectrum Halo*, *Pulse Rings*, *Vinyl Turntable*), Up & Down Waveform Seekbar, **25 Bundled Studio Covers**, **Mood Studio** (*Slowed + Reverb*, *Nightcore*, *Deep Vocal*), `.lrc` Lyrics viewer, Sleep Timer (*Stop After Track*), and persistent lock-screen `MediaSession` notification controls.
+  - **9 Music Visualizers** including the DTS:X Pro-inspired virtual speaker stage, Up & Down Waveform Seekbar with animated playhead glow, **25 Bundled Studio Covers**, **Mood Studio** (*Slowed + Reverb*, *Nightcore*, *Deep Vocal*), `.lrc` Lyrics viewer, Sleep Timer (*Stop After Track*), and persistent lock-screen `MediaSession` notification controls.
 - **🎧 Dolby Atmos 7.1 Surround Room (`DolbyAudioEngine` + `DolbyDialogHelper`):**
   - Interactive 7.1 speaker stage (`FL`, `FR`, `C`, `LFE`, `SL`, `SR`, `RL`, `RR`), Virtual Effect Modes (`Auto 3D`, `Binaural 7.1`, `Transaural Stage`), 6 sound profiles, Bluetooth disconnect auto-pause, and LibVLC 10-band software EQ.
 - **🔒 Private 4-Digit PIN Vault (`PrivateVaultStore`):**
@@ -99,7 +102,7 @@
 | :---: | :---: | :---: | :---: |
 | <img src="screenshots/05-gesture-controls.png" width="210" alt="iPlay Gesture Controls" /> | <img src="screenshots/06-subtitles-sync.png" width="210" alt="iPlay Subtitles Sync" /> | <img src="screenshots/07-private-vault.png" width="210" alt="iPlay Private PIN Vault" /> | <img src="screenshots/08-adfree-open-source.png" width="210" alt="iPlay Ad-Free Open Source" /> |
 
-| 1,708+ Live Indian IPTV Hub | 8-Mode Music Visualizer &amp; Atmos 7.1.2 | | |
+| 1,708+ Live Indian IPTV Hub | 9-Mode Music Visualizer &amp; Atmos 7.1.2 | | |
 | :---: | :---: | :---: | :---: |
 | <img src="screenshots/09-iptv-live-hub.png" width="210" alt="iPlay Live IPTV Hub" /> | <img src="screenshots/10-music-dolby-studio.png" width="210" alt="iPlay Music Visualizer & Dolby Atmos" /> | | |
 

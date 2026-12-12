@@ -769,6 +769,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 eng.applySpeakerBalance(mp);
             } catch (Exception ignored) {}
         }
+        syncMusicVirtualView();
         updatePlayPauseLabels();
     }
 
@@ -1266,10 +1267,19 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 isSeeking = false;
                 if (isServiceAudioActive()) {
                     MusicPlaybackService.getInstance().seekTo(posMs);
-                } else if (isPrepared && mediaPlayer != null) {
-                    mediaPlayer.seekTo(posMs);
-                    notifyPartySyncFromPlayer(mediaPlayer.isPlaying(), posMs);
+                } else {
+                    UniversalPlayer player = activePlayer();
+                    if (activePrepared() && player != null) {
+                        player.seekTo(posMs);
+                        notifyPartySyncFromPlayer(player.isPlaying(), posMs);
+                    }
                 }
+                updateProgress();
+            }
+
+            @Override
+            public void onSeekCancel() {
+                isSeeking = false;
                 updateProgress();
             }
         });
@@ -2168,7 +2178,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             menu.getMenu().add(0, 7, 1, "🎨  Studio Covers (25)");
             menu.getMenu().add(0, 13, 2, "🎛  Mood, Speed & Pitch");
             menu.getMenu().add(0, 14, 3, "🎤  Lyrics & Codec Info");
-            menu.getMenu().add(0, 15, 4, "🌊  Visualizer Studio (8 Modes)");
+            menu.getMenu().add(0, 15, 4, "🌊  Visualizer Studio (" + VIS_MODE_NAMES.length + " Modes)");
             menu.getMenu().add(0, 21, 5, settings.isSpatial8dEnabled() ? "🌌  8D Spatial Orbit (ON)" : "🌌  8D Spatial Orbit");
             menu.getMenu().add(0, 23, 6, settings.isMusicSwipeTrackEnabled() ? "↔  Swipe Left/Right Track (ON)" : "↔  Swipe Left/Right Track (OFF)");
         }
@@ -2459,7 +2469,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
     private static final String[] VIS_MODE_NAMES = {
             "7.1 Orbit Stage", "Neon Spectrum Halo", "Pulse Rings", "Vinyl Turntable",
-            "Aurora Mirror Bars", "Atmos Galaxy Burst", "Cyber Laser Crown", "Waveform Tunnel"
+            "Aurora Mirror Bars", "Atmos Galaxy Burst", "Cyber Laser Crown", "Waveform Tunnel",
+            "DTS:X Pro Speaker Dome"
     };
     private static final String[] VIS_COLOR_NAMES = {
             "Atmos Cyan", "Rainbow Prism", "Sunset Gold", "Emerald Matrix", "Crimson Beat", "Pure Platinum"
@@ -2470,7 +2481,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         settings.setMusicVisStyle(nextVis);
         syncMusicVirtualView();
         if (nextVis != 3 && musicCenterArtCard != null) musicCenterArtCard.setRotation(0f);
-        showHud("🌊 Visual (" + (nextVis + 1) + "/8): " + VIS_MODE_NAMES[nextVis]);
+        showHud("🌊 Visual (" + (nextVis + 1) + "/" + VIS_MODE_NAMES.length + "): " + VIS_MODE_NAMES[nextVis]);
     }
 
     private void showVisualizerStudioDialog() {
@@ -2488,7 +2499,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         visHdrRow.setGravity(Gravity.CENTER_VERTICAL);
 
         TextView head = new TextView(this);
-        head.setText("🌊 8-Mode Visualizer Studio");
+        head.setText("🌊 " + VIS_MODE_NAMES.length + "-Mode Visualizer Studio");
         head.setTextColor(UiHelper.TEXT_PRIMARY);
         head.setTextSize(16.5f);
         head.setTypeface(null, Typeface.BOLD);
@@ -2525,14 +2536,14 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         box.addView(sub);
 
         TextView lblModes = new TextView(this);
-        lblModes.setText("Visualizer Style (8 Modes)");
+        lblModes.setText("Visualizer Style (" + VIS_MODE_NAMES.length + " Modes)");
         lblModes.setTextColor(UiHelper.TEXT_SECONDARY);
         lblModes.setTextSize(12);
         lblModes.setTypeface(null, Typeface.BOLD);
         box.addView(lblModes);
 
         final TextView[] modeBtns = new TextView[VIS_MODE_NAMES.length];
-        for (int r = 0; r < 4; r++) {
+        for (int r = 0; r < (VIS_MODE_NAMES.length + 1) / 2; r++) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
@@ -2541,6 +2552,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             row.setLayoutParams(rLp);
             for (int c = 0; c < 2; c++) {
                 final int idx = r * 2 + c;
+                if (idx >= VIS_MODE_NAMES.length) break;
                 TextView p = UiHelper.makePill(this, (idx + 1) + ". " + VIS_MODE_NAMES[idx],
                         settings.getMusicVisStyle() == idx);
                 p.setTextSize(11);
@@ -3515,9 +3527,9 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         // Studio Action Rows
         String[] actTitles = {
                 "🎛  Open Full Sound Lab (7 Engines)",
-                "⚡  Open " + eng.getSoundEngine() + " Controls",
+                "⚡  Open " + eng.getShortEngineBadge() + " Controls",
                 "🎚  Mood, Tempo Speed & Pitch Studio",
-                "🌊  8-Mode Visualizer Style & Colors",
+                "🌊  " + VIS_MODE_NAMES.length + "-Mode Visualizer Style & Colors",
                 "🎨  25 HD Studio Covers",
                 "☰  Up Next Queue (" + queueTitles.size() + " tracks)",
                 "⏱  Sleep Timer"
@@ -4284,13 +4296,16 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         DolbyAudioEngine eng = activeAtmosEngine();
         String mode = DolbyAudioEngine.VIRTUAL_MODES[eng.getVirtualModeIndex()];
         if (musicVirtualView != null) {
-            boolean showVis = isCurrentAudio() && settings.isMusicVisualizerOverlayEnabled();
+            boolean dtsxProActive = eng.isAtmosEnabled()
+                    && DolbyAudioEngine.ENGINE_DTS_X.equals(eng.getSoundEngine());
+            boolean showVis = isCurrentAudio()
+                    && (settings.isMusicVisualizerOverlayEnabled() || dtsxProActive);
             musicVirtualView.setVisibility(showVis ? View.VISIBLE : View.GONE);
             musicVirtualView.setVisStyle(settings.getMusicVisStyle());
             musicVirtualView.setColorTheme(settings.getMusicVisColorTheme());
             musicVirtualView.setIntensityPct(settings.getMusicVisIntensity());
             musicVirtualView.setState(playing, eng.isAtmosEnabled(), eng.isAtmos71Enabled(),
-                    mode, eng.getSurroundStrength() / 1000f);
+                    mode, eng.getSurroundStrength() / 1000f, dtsxProActive);
         }
         if (musicCenterArtCard != null && !playing) {
             musicCenterArtCard.setScaleX(1.0f);
@@ -6703,7 +6718,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         handler.removeCallbacks(hideHudRunnable);
         handler.removeCallbacks(hideSwipeOsdRunnable);
         if (musicVirtualView != null) {
-            musicVirtualView.setState(false, false, false, "Auto 3D", 0f);
+            musicVirtualView.setState(false, false, false, "Auto 3D", 0f, false);
         }
         if (musicWaveSeekBar != null) {
             musicWaveSeekBar.setPlaying(false);
@@ -7163,6 +7178,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         private boolean playing = false;
         private boolean atmosOn = true;
         private boolean atmos71 = true;
+        private boolean dtsxProActive = false;
         private String virtualMode = "Auto 3D";
         private float strength = 0.85f;
         private float phase = 0f;
@@ -7198,7 +7214,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         private float dp(float v) { return v * density; }
 
         void setVisStyle(int style) {
-            int clamped = ((style % 8) + 8) % 8;
+            int clamped = ((style % 9) + 9) % 9;
             if (this.visStyle != clamped) {
                 this.visStyle = clamped;
                 if (playing) postInvalidateOnAnimation();
@@ -7251,11 +7267,13 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     : ((slot % 3 == 1) ? Color.parseColor("#818CF8") : Color.parseColor("#EC4899"));
         }
 
-        void setState(boolean isPlaying, boolean atmosEnabled, boolean is71, String vMode, float str) {
+        void setState(boolean isPlaying, boolean atmosEnabled, boolean is71, String vMode, float str,
+                      boolean isDtsxProActive) {
             boolean wasPlaying = this.playing;
             this.playing = isPlaying;
             this.atmosOn = atmosEnabled;
             this.atmos71 = is71;
+            this.dtsxProActive = isDtsxProActive;
             this.virtualMode = vMode != null ? vMode : "Auto 3D";
             this.strength = Math.max(0.2f, Math.min(1f, str));
             if (isPlaying && !wasPlaying) {
@@ -7283,7 +7301,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             boolean spatial = atmosOn && atmos71;
             float intensity = (playing ? (spatial ? (0.72f + 0.32f * strength) : 0.56f) : 0.36f) * intensityScale;
 
-            // Subtle radial contrast halo so all 8 modes & 6 palettes stay crisp over bright or dark hero artwork
+            // Subtle radial contrast halo so all 9 modes & 6 palettes stay crisp over bright or dark hero artwork
             int glowCol = pickColor(0, phase);
             glowPaint.setStyle(Paint.Style.FILL);
             glowPaint.setShader(new RadialGradient(
@@ -7298,6 +7316,12 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     Shader.TileMode.CLAMP));
             canvas.drawCircle(cx, cy, artRadius * 2.15f, glowPaint);
             glowPaint.setShader(null);
+
+            if (dtsxProActive || visStyle == 8) {
+                drawDtsxProSpeakerField(canvas, cx, cy, artRadius, w, h);
+                if (playing && isAttachedToWindow() && getVisibility() == View.VISIBLE) postInvalidateDelayed(33);
+                return;
+            }
 
             if (visStyle == 3) {
                 // Vinyl Turntable Mode: translucent glossy spinning platter + grooves + themed strobe rim + tonearm
@@ -7517,6 +7541,95 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 postInvalidateDelayed(33);
             }
         }
+
+        private void drawDtsxProSpeakerField(Canvas canvas, float cx, float cy, float artRadius,
+                                             float w, float h) {
+            float rx = Math.min(w * 0.44f, artRadius * 1.95f);
+            float ry = Math.min(h * 0.41f, artRadius * 1.72f);
+            int orange = Color.parseColor("#F97316");
+            int cyan = Color.parseColor("#38BDF8");
+            int green = Color.parseColor("#34D399");
+            float breathe = playing ? (float) Math.sin(phase * 2.1f) : 0f;
+            int activeNode = playing ? ((int) (phase * 1.35f) % 14) : -1;
+
+            ringPaint.setStyle(Paint.Style.STROKE);
+            ringPaint.setStrokeWidth(dp(1.7f));
+            ringPaint.setColor(Color.argb(playing ? 190 : 100,
+                    Color.red(orange), Color.green(orange), Color.blue(orange)));
+            ovalRect.set(cx - rx, cy - ry, cx + rx, cy + ry);
+            canvas.drawOval(ovalRect, ringPaint);
+            ringPaint.setStrokeWidth(dp(1.1f));
+            ringPaint.setColor(Color.argb(playing ? 165 : 78,
+                    Color.red(cyan), Color.green(cyan), Color.blue(cyan)));
+            ovalRect.set(cx - rx * 0.66f, cy - ry * 0.66f,
+                    cx + rx * 0.66f, cy + ry * 0.66f);
+            canvas.drawOval(ovalRect, ringPaint);
+            ringPaint.setColor(Color.argb(playing ? 145 : 65,
+                    Color.red(green), Color.green(green), Color.blue(green)));
+            ovalRect.set(cx - rx * 0.34f, cy - ry * 0.34f,
+                    cx + rx * 0.34f, cy + ry * 0.34f);
+            canvas.drawOval(ovalRect, ringPaint);
+
+            String[] outer = {"L", "Lc", "C", "Rc", "R", "Rs", "Rrs", "Lrs", "Ls", "Lss"};
+            labelPaint.setTextSize(dp(7.5f));
+            for (int i = 0; i < outer.length; i++) {
+                double a = -Math.PI * 0.5 + Math.PI * 2.0 * i / outer.length;
+                float nx = cx + (float) Math.cos(a) * rx;
+                float ny = cy + (float) Math.sin(a) * ry;
+                float pulse = playing ? 0.62f + 0.38f * (float) Math.sin(phase * 2.4f + i) : 0.46f;
+                boolean active = activeNode == i;
+                beamPaint.setStrokeWidth(dp(1.0f));
+                beamPaint.setColor(Color.argb(active ? 245 : Math.round(100 + 90 * pulse),
+                        Color.red(orange), Color.green(orange), Color.blue(orange)));
+                canvas.drawLine(cx, cy, nx, ny, beamPaint);
+                if (active) {
+                    nodePaint.setColor(Color.argb(100, 255, 255, 255));
+                    canvas.drawCircle(nx, ny, dp(7f + Math.max(0f, breathe) * 2f), nodePaint);
+                }
+                nodePaint.setColor(active ? Color.WHITE
+                        : Color.argb(220, Color.red(orange), Color.green(orange), Color.blue(orange)));
+                canvas.drawCircle(nx, ny, dp((active ? 4.5f : 3.2f) + Math.max(0f, breathe) * 1.3f), nodePaint);
+                labelPaint.setColor(active ? Color.WHITE : Color.argb(230, 255, 247, 237));
+                canvas.drawText(outer[i], nx, ny - dp(6f), labelPaint);
+            }
+
+            String[] height = {"Lh", "Ch", "Rh", "Oh"};
+            labelPaint.setTextSize(dp(7f));
+            for (int i = 0; i < height.length; i++) {
+                double a = -Math.PI * 0.75 + Math.PI * 2.0 * i / height.length;
+                float nx = cx + (float) Math.cos(a) * rx * 0.66f;
+                float ny = cy + (float) Math.sin(a) * ry * 0.66f;
+                boolean active = activeNode == 10 + i;
+                beamPaint.setStrokeWidth(dp(0.9f));
+                beamPaint.setColor(Color.argb(active ? 250 : 165,
+                        Color.red(cyan), Color.green(cyan), Color.blue(cyan)));
+                canvas.drawLine(cx, cy, nx, ny, beamPaint);
+                if (active) {
+                    nodePaint.setColor(Color.argb(105, 255, 255, 255));
+                    canvas.drawCircle(nx, ny, dp(7f), nodePaint);
+                }
+                nodePaint.setColor(active ? Color.WHITE
+                        : Color.argb(235, Color.red(cyan), Color.green(cyan), Color.blue(cyan)));
+                canvas.drawCircle(nx, ny, dp(active ? 4.4f : 3.1f), nodePaint);
+                labelPaint.setColor(active ? Color.WHITE : Color.LTGRAY);
+                canvas.drawText(height[i], nx, ny - dp(5.5f), labelPaint);
+            }
+
+            nodePaint.setColor(Color.argb(230, Color.red(green), Color.green(green), Color.blue(green)));
+            canvas.drawCircle(cx, cy, dp(9f + Math.max(0f, breathe) * 2f), nodePaint);
+            labelPaint.setTextSize(dp(6.5f));
+            labelPaint.setColor(Color.rgb(4, 25, 20));
+            canvas.drawText("YOU", cx, cy + dp(2.5f), labelPaint);
+            labelPaint.setTextSize(dp(8f));
+            labelPaint.setColor(Color.WHITE);
+            String[] speakerNames = {"L", "Lc", "C", "Rc", "R", "Rs", "Rrs", "Lrs", "Ls", "Lss",
+                    "Lh", "Ch", "Rh", "Oh"};
+            String activeText = playing
+                    ? "VIRTUAL • " + speakerNames[activeNode]
+                    : "PAUSED • VIRTUAL STAGE";
+            canvas.drawText(activeText, cx, cy + ry + dp(15f), labelPaint);
+            labelPaint.setTextSize(dp(10.5f));
+        }
     }
 
     /**
@@ -7527,6 +7640,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         interface SeekCb {
             void onSeekPreview(int posMs);
             void onSeekCommit(int posMs);
+            void onSeekCancel();
         }
 
         private static final int BAR_COUNT = 46;
@@ -7536,6 +7650,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         private int durationMs = 0;
         private int positionMs = 0;
         private float fraction = 0f;
+        private int dragStartPositionMs = 0;
         private boolean playing = false;
         private boolean dragging = false;
         private int timelineStyle = 0;
@@ -7547,6 +7662,9 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         private final Paint thumbHaloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint thumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint waveLinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint virtualGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint virtualCorePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint virtualTrailPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path wavePath = new Path();
         private final RectF barRect = new RectF();
 
@@ -7559,6 +7677,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             thumbPaint.setColor(Color.WHITE);
             waveLinePaint.setStyle(Paint.Style.STROKE);
             waveLinePaint.setStrokeCap(Paint.Cap.ROUND);
+            virtualGlowPaint.setStyle(Paint.Style.FILL);
+            virtualCorePaint.setStyle(Paint.Style.FILL);
+            virtualTrailPaint.setStyle(Paint.Style.STROKE);
+            virtualTrailPaint.setStrokeCap(Paint.Cap.ROUND);
         }
 
         private float dp(float v) { return v * density; }
@@ -7600,6 +7722,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             int act = event.getActionMasked();
             if (act == MotionEvent.ACTION_DOWN) {
                 dragging = true;
+                dragStartPositionMs = positionMs;
                 if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
                 fraction = f;
                 positionMs = targetMs;
@@ -7610,12 +7733,19 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 positionMs = targetMs;
                 if (cb != null) cb.onSeekPreview(targetMs);
                 invalidate();
-            } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
+            } else if (act == MotionEvent.ACTION_UP) {
                 dragging = false;
                 fraction = f;
                 positionMs = targetMs;
                 if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
                 if (cb != null) cb.onSeekCommit(targetMs);
+                invalidate();
+            } else if (act == MotionEvent.ACTION_CANCEL) {
+                dragging = false;
+                positionMs = dragStartPositionMs;
+                fraction = durationMs > 0 ? positionMs / (float) durationMs : 0f;
+                if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
+                if (cb != null) cb.onSeekCancel();
                 invalidate();
             }
             return true;
@@ -7759,6 +7889,22 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
             if (playing && isAttachedToWindow() && getVisibility() == View.VISIBLE) {
                 postInvalidateDelayed(33);
+            }
+            drawVirtualPlayhead(canvas, padH + fraction * trackW, cy);
+        }
+
+        private void drawVirtualPlayhead(Canvas canvas, float x, float y) {
+            float pulse = playing ? 0.5f + 0.5f * (float) Math.sin(phase * 1.8f) : 0.18f;
+            float glowRadius = dp(4f + pulse * 2.4f);
+            virtualGlowPaint.setColor(Color.argb(Math.round(32 + pulse * 42), 34, 211, 238));
+            canvas.drawCircle(x, y, glowRadius * 2.2f, virtualGlowPaint);
+            virtualCorePaint.setColor(Color.argb(Math.round(145 + pulse * 95), 125, 225, 255));
+            canvas.drawCircle(x, y, dp(1.5f + pulse * 0.8f), virtualCorePaint);
+            if (playing) {
+                float tail = dp(7f + pulse * 5f);
+                virtualTrailPaint.setStrokeWidth(dp(1f));
+                virtualTrailPaint.setColor(Color.argb(Math.round(24 + pulse * 30), 186, 230, 253));
+                canvas.drawLine(Math.max(dp(6f), x - tail), y, x, y, virtualTrailPaint);
             }
         }
     }

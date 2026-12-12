@@ -1,0 +1,6 @@
+iPlay Pro v9.16.1
+
+• DTS:X Pro-inspired music stage now highlights a moving virtual speaker focus and names the current virtual position while music plays.
+• The speaker diagram is an animated visualization of the software-virtualized stereo stage; it does not claim per-speaker hardware or source-channel telemetry.
+• Reworked the welcome screen with a pure-black AMOLED background.
+• Enlarged the welcome-screen developer signature to rainbow “Santosh ❤️ Thakur” with a red heart.

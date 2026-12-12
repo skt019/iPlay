@@ -1,4 +1,6 @@
-v9.15.1:
-• Cleaner Sound Lab Settings: removed redundant "Browse & Compare All 7 Engines" row so SOUND LAB opens straight into the 7 spatial engines list (Dolby Atmos Studio, DTS:X, Eclipsa Audio, Auro-3D, DTS Virtual, Sony 360 Reality Audio, Apple Spatial Audio)
-• Effective 7-Engine DSP: distinct contrasted 10-band acoustic curves (-6dB to +12dB) + LibVLC headphone/stereo_widen spatializers live across Music & Video
-• Reorganized 8-Category Serial Settings Hub + Single Top-Right Settings Icon
+iPlay Pro v9.17.1
+
+• Fixed a native LibVLC crash in OGG demuxing by routing OGG, OGA, and Opus music through Android's media decoder.
+• Prevented OGG audio decode failures from falling back into the LibVLC OGG demuxer.
+• Fixed music seeking while a track is preparing, and preserved the position when a timeline gesture is cancelled.
+• Added a subtle animated glow and shimmer around the music timeline playhead.

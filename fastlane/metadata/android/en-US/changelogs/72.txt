@@ -1,0 +1,7 @@
+iPlay Pro v9.17.0
+
+• Fixed music seeking when playback duration is temporarily unavailable; queued seek requests now apply when the track finishes preparing.
+• Prevented cancelled timeline gestures from being interpreted as a seek back to the start.
+• Added a subtle animated glow and trailing shimmer to the music timeline playhead.
+• Added defensive handling for playback UI updates while the player or its timeline is not ready.
+• Stability note: no app-crash trace was available in the device logs during this check, so the exact cause of the reported unexpected exits could not be confirmed.

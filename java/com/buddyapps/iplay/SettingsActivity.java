@@ -280,7 +280,7 @@ public class SettingsActivity extends Activity {
             addSoundLabEngineCardsGrid();
 
             addSectionHeader("Active Studio & Surround");
-            addActionRow("⚡ Customize Active: " + atmosEngine.getSoundEngine(),
+            addActionRow("⚡ Customize Active: " + atmosEngine.getShortEngineBadge(),
                     atmosEngine.getSystemSpatialStatus() + " • Mode: "
                             + atmosEngine.getSelectedEngineMode(atmosEngine.getSoundEngine()),
                     new Runnable() {
@@ -387,20 +387,24 @@ public class SettingsActivity extends Activity {
                         @Override public void onToggle(boolean on) { settings.setShowClockBattery(on); }
                     });
 
-            addSectionHeader("8-Mode Music Visualizer & Studio Covers");
+            addSectionHeader("9-Mode Music Visualizer & Studio Covers");
             addSwitchRow("Music Visualizer Overlay",
-                    "Show live animated 8-mode visualizer halo over album artwork",
+                    "Show live animated visualizer effects over album artwork",
                     settings.isMusicVisualizerOverlayEnabled(), new SwitchCb() {
                         @Override public void onToggle(boolean on) { settings.setMusicVisualizerOverlayEnabled(on); }
                     });
             final String[] visModes = {
                     "7.1 Orbit Stage", "Neon Spectrum Halo", "Pulse Rings", "Vinyl Turntable",
-                    "Aurora Mirror Bars", "Atmos Galaxy Burst", "Cyber Laser Crown", "Waveform Tunnel"
+                    "Aurora Mirror Bars", "Atmos Galaxy Burst", "Cyber Laser Crown", "Waveform Tunnel",
+                    "DTS:X Pro Speaker Dome"
             };
             addChoiceRow("Music Visualizer Style",
                     visModes[settings.getMusicVisStyle()],
                     visModes, new ChoiceCb() {
-                        @Override public void onPicked(int idx, String val) { settings.setMusicVisStyle(idx); }
+                        @Override public void onPicked(int idx, String val) {
+                            settings.setMusicVisStyle(idx);
+                            if (idx == 8) settings.setMusicVisualizerOverlayEnabled(true);
+                        }
                     });
             final String[] visColors = {
                     "Atmos Cyan", "Rainbow Prism", "Sunset Gold", "Emerald Matrix", "Crimson Beat", "Pure Platinum"
@@ -1323,7 +1327,7 @@ public class SettingsActivity extends Activity {
             col.addView(archTv);
 
             TextView tTv = new TextView(this);
-            tTv.setText(spec.name);
+            tTv.setText(spec.getDisplayName());
             tTv.setTextColor(UiHelper.TEXT_PRIMARY);
             tTv.setTextSize(13.5f);
             tTv.setTypeface(null, Typeface.BOLD);

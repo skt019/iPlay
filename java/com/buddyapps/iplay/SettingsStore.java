@@ -206,7 +206,7 @@ public class SettingsStore {
 
     public int getMusicVisStyle() { return prefs.getInt("music_vis_style", 0); }
     public void setMusicVisStyle(int style) {
-        prefs.edit().putInt("music_vis_style", ((style % 8) + 8) % 8).apply();
+        prefs.edit().putInt("music_vis_style", ((style % 9) + 9) % 9).apply();
     }
 
     public int getMusicVisColorTheme() { return prefs.getInt("music_vis_color", 0); }

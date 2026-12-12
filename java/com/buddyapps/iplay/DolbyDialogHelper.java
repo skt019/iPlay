@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -21,12 +23,16 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.CompoundButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.util.Log;
+import java.io.IOException;
+import java.io.InputStream;
 
 /**
  * Full-featured Dolby Atmos Studio panel (Profiles, Night Mode, Surround,
@@ -883,7 +889,7 @@ public class DolbyDialogHelper {
             cCol.addView(archTv);
 
             TextView cTitle = new TextView(activity);
-            cTitle.setText(spec.name);
+            cTitle.setText(spec.getDisplayName());
             cTitle.setTextColor(UiHelper.TEXT_PRIMARY);
             cTitle.setTextSize(14);
             cTitle.setTypeface(null, Typeface.BOLD);
@@ -967,6 +973,32 @@ public class DolbyDialogHelper {
      * 3) 5 Engine-specific Studio Modes
      * 4) Engine-tailored acoustic controls & live sliders
      */
+    private static Bitmap loadDtsxProGraphic(Activity activity) {
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        try (InputStream input = activity.getAssets().open("studios/dtsx_pro_speaker_layout.jpg")) {
+            BitmapFactory.decodeStream(input, null, bounds);
+        } catch (IOException e) {
+            Log.e("iPlaySoundLab", "Unable to read DTS:X Pro speaker graphic", e);
+            return null;
+        }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
+
+        int sampleSize = 1;
+        while (bounds.outWidth / sampleSize > 900 || bounds.outHeight / sampleSize > 650) {
+            sampleSize *= 2;
+        }
+        BitmapFactory.Options decode = new BitmapFactory.Options();
+        decode.inSampleSize = sampleSize;
+        decode.inPreferredConfig = Bitmap.Config.RGB_565;
+        try (InputStream input = activity.getAssets().open("studios/dtsx_pro_speaker_layout.jpg")) {
+            return BitmapFactory.decodeStream(input, null, decode);
+        } catch (IOException e) {
+            Log.e("iPlaySoundLab", "Unable to decode DTS:X Pro speaker graphic", e);
+            return null;
+        }
+    }
+
     public static void showEngineStudioDialog(
             final Activity activity,
             final DolbyAudioEngine engine,
@@ -1032,7 +1064,7 @@ public class DolbyDialogHelper {
         titleCol.addView(archTag);
 
         TextView head = new TextView(activity);
-        head.setText(spec.name);
+        head.setText(spec.getDisplayName());
         head.setTextColor(UiHelper.TEXT_PRIMARY);
         head.setTextSize(17.5f);
         head.setTypeface(null, Typeface.BOLD);
@@ -1049,6 +1081,40 @@ public class DolbyDialogHelper {
         tlLp.topMargin = UiHelper.dp(activity, 6);
         tagLine.setLayoutParams(tlLp);
         box.addView(tagLine);
+
+        if (DolbyAudioEngine.ENGINE_DTS_X.equals(spec.name)) {
+            ImageView layoutGraphic = new ImageView(activity);
+            Bitmap graphic = loadDtsxProGraphic(activity);
+            if (graphic != null) {
+                layoutGraphic.setImageBitmap(graphic);
+                layoutGraphic.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                layoutGraphic.setAdjustViewBounds(true);
+                layoutGraphic.setBackground(UiHelper.borderedRectPx(
+                        activity, 0xFF10131B, UiHelper.withAlpha(spec.accentColor, 100), 1, 12));
+                layoutGraphic.setPadding(UiHelper.dp(activity, 4), UiHelper.dp(activity, 4),
+                        UiHelper.dp(activity, 4), UiHelper.dp(activity, 4));
+                LinearLayout.LayoutParams graphicLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(activity, 144));
+                graphicLp.topMargin = UiHelper.dp(activity, 10);
+                layoutGraphic.setLayoutParams(graphicLp);
+                box.addView(layoutGraphic);
+            } else {
+                TextView graphicError = new TextView(activity);
+                graphicError.setText("DTS:X Pro speaker layout graphic could not be loaded.");
+                graphicError.setTextColor(UiHelper.TEXT_SECONDARY);
+                graphicError.setTextSize(10.5f);
+                box.addView(graphicError);
+            }
+            TextView graphicNote = new TextView(activity);
+            graphicNote.setText("Music shows an animated virtual speaker focus. Stereo tracks do not expose real per-speaker channel activity.");
+            graphicNote.setTextColor(UiHelper.TEXT_SECONDARY);
+            graphicNote.setTextSize(10f);
+            LinearLayout.LayoutParams noteLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            noteLp.topMargin = UiHelper.dp(activity, 4);
+            graphicNote.setLayoutParams(noteLp);
+            box.addView(graphicNote);
+        }
 
         // TOP Prominent ACTIVATE Bar right at the top ("active karne ka uske upar aana chahiye")
         final LinearLayout actBanner = new LinearLayout(activity);
@@ -1142,11 +1208,13 @@ public class DolbyDialogHelper {
                         activity,
                         isActive ? UiHelper.blendColor(UiHelper.BG_ELEVATED, spec.accentColor, 0.24f) : UiHelper.BG_ELEVATED,
                         spec.accentColor, isActive ? 2 : 1, 14));
-                actStatusTitle.setText(isActive ? "✓ " + spec.name + " ACTIVE" : "Activate " + spec.name);
+                actStatusTitle.setText(isActive
+                        ? "✓ " + spec.getDisplayName() + " ACTIVE"
+                        : "Activate " + spec.getDisplayName());
                 actStatusTitle.setTextColor(isActive ? spec.accentColor : UiHelper.TEXT_PRIMARY);
                 actStatusSub.setText(isActive
                         ? "Mode: " + engine.getSelectedEngineMode(spec.name) + " • " + engine.getActiveOutputRoute().shortBadge
-                        : "Tap Activate to switch sound output to " + spec.name);
+                        : "Tap Activate to switch sound output to " + spec.getDisplayName());
                 actStatusSub.setTextColor(isActive ? UiHelper.TEXT_PRIMARY : UiHelper.TEXT_SECONDARY);
                 actBtnPill.setText(isActive ? "ON ✓" : "⚡ ACTIVATE");
                 actBtnPill.setTextColor(UiHelper.contrastTextOn(spec.accentColor));
@@ -1173,7 +1241,7 @@ public class DolbyDialogHelper {
                     Toast.makeText(activity, "Sound Lab Bypassed (OFF)", Toast.LENGTH_SHORT).show();
                 } else {
                     engine.applyEngineMode(spec.name, chosenMode[0]);
-                    Toast.makeText(activity, spec.icon + " " + spec.name + " Activated!", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(activity, spec.icon + " " + spec.getDisplayName() + " Activated!", Toast.LENGTH_SHORT).show();
                 }
                 syncTopBannerAndModes.run();
                 if (onChanged != null) onChanged.run();
@@ -1197,7 +1265,7 @@ public class DolbyDialogHelper {
                     engine.applyEngineMode(spec.name, chosenMode[0]);
                     syncTopBannerAndModes.run();
                     if (onChanged != null) onChanged.run();
-                    Toast.makeText(activity, spec.icon + " " + spec.name + ": " + chosenMode[0], Toast.LENGTH_SHORT).show();
+                    Toast.makeText(activity, spec.icon + " " + spec.getDisplayName() + ": " + chosenMode[0], Toast.LENGTH_SHORT).show();
                 }
             });
             modeRow.addView(pill);
