@@ -1,3 +1,10 @@
-iPlay Pro v10.01.0
-
-• What's New now summarizes the major user-facing features added since v9.6 across IPTV, library layout, music, spatial audio, video, themes/settings, and playback stability.
+• IPTV: Faster stream startup, Live Guide and Favourites, a verified 1,708-channel lineup, in-player search/recent/favourite switching, swipe-up Similar Channels, one-tap reconnect, and smarter retry/recovery.
+• Library: 1/2/3/4-column layouts across tabs, pinch-to-zoom with saved per-tab choices, and smoother scrolling.
+• Music: Restored the original full-screen adaptive Hero artwork layout, scrubbable timeline with remaining-time and codec/bitrate details, lyrics/favourites/queue, swipe track changes, and unified Sound & Studio controls.
+• Visualizer & tuning: 8 visualizer styles, 6 palettes and beat reactivity; tempo/pitch controls with Lo-Fi, Vaporwave, Slowed+Reverb, Nightcore, Deep Vocal and Gym Boost presets.
+• Spatial audio: Seven Sound Lab engines with dedicated studios, distinct EQ and software spatial effects; Dolby height/stage controls and DTS:X Pro-inspired virtual speaker visualization.
+• Video: Side-edge brightness/volume gestures, Crop Fill, intro skip, Clear Voice, Blackout Audio Comfort Mode, playback/codec stats and clean Picture-in-Picture.
+• Themes & settings: Pure-black AMOLED, theme previews, eight organized settings hubs, video enhancement/resume, visualizer options, startup-tab selection and cache cleaner.
+• Stability: VLC/video-surface and OGG/OGA/Opus playback fixes, queued music seeking, memory/lifecycle safeguards and IPTV logo retries.
+• Performance: Load the indexed library immediately and refresh storage in the background; losslessly compress the bundled 7.1 audio test to reduce download size without removing playback features.
+• Current release: Website and GitHub shortcuts removed from App Updates settings.

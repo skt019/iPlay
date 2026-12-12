@@ -222,7 +222,14 @@ public class MainActivity extends Activity {
         if (hasAnyMediaPermission()) {
             permissionBox.setVisibility(View.GONE);
             listView.setVisibility(View.VISIBLE);
-            reloadLibraryAsync(true);
+            reloadLibraryAsync(false);
+            bgExecutor.execute(new Runnable() {
+                @Override public void run() {
+                    MediaRepository.scanCommonFolders(MainActivity.this, new Runnable() {
+                        @Override public void run() { reloadLibraryAsync(false); }
+                    });
+                }
+            });
         }
         if (welcomeOverlay == null) {
             onWelcomeFinished();

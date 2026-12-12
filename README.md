@@ -72,7 +72,8 @@
 - **Video:** Side-edge brightness/volume controls, Crop Fill, intro skip, Clear Voice, Blackout Audio Comfort Mode, codec stats and clean PiP.
 - **Themes & Settings:** Pure-black AMOLED, theme previews, organized settings hubs, video/resume controls, visualizer options, startup-tab selection and cache cleaner.
 - **Playback stability:** VLC surface handling, OGG/OGA/Opus fallback, queued music seeking, lifecycle/memory safeguards and IPTV logo retries.
-- **v10.01.0 changes:** Dark glass music controls and live scrubbable waveform; updated IPTV browsing; Website/GitHub shortcuts removed from App Updates settings.
+- **Performance:** Shows the indexed library before background rescanning and losslessly compresses the bundled audio test without removing playback codecs.
+- **v10.01.0 changes:** Original full-bleed adaptive music-player layout restored; Website/GitHub shortcuts removed from App Updates settings.
 
 ---
 

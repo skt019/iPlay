@@ -20,6 +20,10 @@ import android.media.audiofx.PresetReverb;
 import android.media.audiofx.Virtualizer;
 import android.os.Build;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+
 /**
  * Expanded Digital Dolby Atmos 7.1 Spatializer + Virtualizer + DynamicsProcessing (MBC/Limiter)
  * + 5-Band EQ + BassBoost + Crystal Clarity + Loudness/Night Mode + 3D Room Reverb engine.
@@ -297,11 +301,31 @@ public class DolbyAudioEngine {
     public static void setMediaDataSource(Context ctx, MediaPlayer mp, String uriStr) throws java.io.IOException {
         if (uriStr != null && uriStr.startsWith(ASSET_PREFIX)) {
             String assetPath = uriStr.substring(ASSET_PREFIX.length());
-            AssetFileDescriptor afd = ctx.getAssets().openFd(assetPath);
-            try {
+            try (AssetFileDescriptor afd = ctx.getAssets().openFd(assetPath)) {
                 mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
-            } finally {
-                afd.close();
+            } catch (java.io.IOException compressedAsset) {
+                File cached = new File(ctx.getCacheDir(),
+                        "asset_" + assetPath.replace('/', '_'));
+                if (!cached.isFile() || cached.length() == 0) {
+                    File temp = new File(cached.getAbsolutePath() + ".tmp");
+                    try {
+                        try (InputStream input = ctx.getAssets().open(assetPath);
+                             FileOutputStream output = new FileOutputStream(temp)) {
+                            byte[] buffer = new byte[8192];
+                            int count;
+                            while ((count = input.read(buffer)) != -1) {
+                                output.write(buffer, 0, count);
+                            }
+                        }
+                        if (!temp.renameTo(cached)) {
+                            throw new java.io.IOException("Could not cache compressed audio asset");
+                        }
+                    } catch (java.io.IOException error) {
+                        temp.delete();
+                        throw error;
+                    }
+                }
+                mp.setDataSource(cached.getAbsolutePath());
             }
         } else {
             mp.setDataSource(ctx, android.net.Uri.parse(uriStr));

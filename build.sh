@@ -59,6 +59,8 @@ with zipfile.ZipFile(src) as zin, zipfile.ZipFile(dst, "w") as zout:
     for info, data in entries:
         out = zipfile.ZipInfo(info.filename, date_time=info.date_time)
         out.compress_type = info.compress_type
+        if info.filename == "assets/ambient/dolby_71_test.wav":
+            out.compress_type = zipfile.ZIP_DEFLATED
         out.external_attr = info.external_attr
         if out.compress_type == zipfile.ZIP_STORED:  # align stored resources.arsc to 4 bytes
             start = zout.fp.tell() + 30 + len(out.filename.encode())

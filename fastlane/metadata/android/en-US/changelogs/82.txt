@@ -1,3 +1,4 @@
 iPlay Pro v10.01.0
 
-• What's New now summarizes the major user-facing features added since v9.6 across IPTV, library layout, music, spatial audio, video, themes/settings, and playback stability.
+• What's New summarizes the major user-facing features added since v9.6 across IPTV, library layout, music, spatial audio, video, themes/settings, and playback stability.
+• Performance: Show the indexed library before background media rescanning and losslessly compress the bundled audio test without removing playback support.
