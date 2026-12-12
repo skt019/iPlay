@@ -50,6 +50,7 @@ public class IptvStore {
     private static final String KEY_FAVS = "iptv_fav_urls";
     private static final String KEY_LAST_UPDATED_MS = "iptv_last_updated_ms";
     private static final String KEY_WORKING_ONLY = "iptv_working_only";
+    private static final String KEY_RECENT_URLS = "iptv_recent_urls";
     private static final String CACHE_FILE = "iptv_channels_cache.json";
 
     private static final List<String> CATEGORY_ORDER = Arrays.asList(
@@ -241,6 +242,50 @@ public class IptvStore {
         if (favs.remove(url)) {
             prefs.edit().putStringSet(KEY_FAVS, favs).apply();
         }
+    }
+
+    public void recordRecentChannel(String url) {
+        if (url == null || url.isEmpty()) return;
+        List<String> list = new ArrayList<>();
+        list.add(url);
+        try {
+            JSONArray prev = new JSONArray(prefs.getString(KEY_RECENT_URLS, "[]"));
+            for (int i = 0; i < prev.length() && list.size() < 16; i++) {
+                String u = prev.optString(i, "").trim();
+                if (!u.isEmpty() && !url.equals(u)) list.add(u);
+            }
+        } catch (Throwable ignored) {}
+        JSONArray out = new JSONArray();
+        for (String u : list) out.put(u);
+        prefs.edit().putString(KEY_RECENT_URLS, out.toString()).apply();
+    }
+
+    public List<Channel> getRecentChannels(int limit) {
+        List<String> urls = new ArrayList<>();
+        try {
+            JSONArray arr = new JSONArray(prefs.getString(KEY_RECENT_URLS, "[]"));
+            for (int i = 0; i < arr.length(); i++) {
+                String u = arr.optString(i, "").trim();
+                if (!u.isEmpty()) urls.add(u);
+            }
+        } catch (Throwable ignored) {}
+        List<Channel> out = new ArrayList<>();
+        if (urls.isEmpty()) return out;
+        List<Channel> all = loadAllRawChannels();
+        Map<String, Channel> byUrl = new HashMap<>(all.size() * 2);
+        Set<String> favs = getFavouriteUrls();
+        for (Channel c : all) {
+            if (c.url != null && !byUrl.containsKey(c.url)) byUrl.put(c.url, c);
+        }
+        for (String u : urls) {
+            Channel found = byUrl.get(u);
+            if (found != null) {
+                found.isFavourite = favs.contains(found.url);
+                out.add(found);
+                if (limit > 0 && out.size() >= limit) break;
+            }
+        }
+        return out;
     }
 
     public int getTotalChannelCount() {

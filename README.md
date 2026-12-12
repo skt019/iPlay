@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://skt019.github.io/iPlay/"><strong>🌐 Official Website</strong></a> •
-  <a href="https://github.com/skt019/iPlay/releases/latest"><strong>⬇ Download v9.10.1 APK</strong></a> •
+  <a href="https://github.com/skt019/iPlay/releases/latest"><strong>⬇ Download v9.12.0 APK</strong></a> •
   <a href="https://github.com/skt019/iPlay/releases"><strong>All Releases</strong></a>
 </p>
 
@@ -29,7 +29,7 @@
 ## Download &amp; Open-Source App Stores
 
 <p align="center">
-  <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.10.1.apk"><img src="assets/badges/badge_apk.svg" alt="Download Direct APK v9.10.1" height="54" /></a>
+  <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.12.0.apk"><img src="assets/badges/badge_apk.svg" alt="Download Direct APK v9.12.0" height="54" /></a>
   <a href="https://github.com/skt019/iPlay/releases/latest"><img src="assets/badges/badge_github.svg" alt="Get it on GitHub Releases" height="54" /></a>
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.buddyapps.iplay%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fskt019%2FiPlay%22%2C%22author%22%3A%22skt019%22%2C%22name%22%3A%22iPlay%22%7D"><img src="assets/badges/badge_obtainium.png" alt="Get it on Obtainium" height="54" /></a>
   <a href="https://orionstore.pages.dev/"><img src="assets/badges/badge_orion.svg" alt="Get it on Orion Store" height="54" /></a>
@@ -38,7 +38,7 @@
 </p>
 
 - **Official Website:** [https://skt019.github.io/iPlay/](https://skt019.github.io/iPlay/)
-- **Direct Latest APK:** [iPlay-v9.10.1.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.10.1.apk)
+- **Direct Latest APK:** [iPlay-v9.12.0.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.12.0.apk)
 - **Releases Archive:** [GitHub Releases](https://github.com/skt019/iPlay/releases)
 - **Obtainium Config:** [`obtainium.json`](obtainium.json) · Source URL: `https://github.com/skt019/iPlay`
 - **License:** [MIT License](LICENSE)
@@ -47,8 +47,8 @@
 
 | Store / Platform | Status | Download / Listing Link |
 | :--- | :--- | :--- |
-| **Direct Signed APK** | ✅ Live (`v9.10.1`) | [iPlay-v9.10.1.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.10.1.apk) |
-| **GitHub Releases** | ✅ Live (`v9.10.1`) | [GitHub Releases](https://github.com/skt019/iPlay/releases/latest) |
+| **Direct Signed APK** | ✅ Live (`v9.12.0`) | [iPlay-v9.12.0.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.12.0.apk) |
+| **GitHub Releases** | ✅ Live (`v9.12.0`) | [GitHub Releases](https://github.com/skt019/iPlay/releases/latest) |
 | **Official Website** | ✅ Live | [skt019.github.io/iPlay](https://skt019.github.io/iPlay/) |
 | **Obtainium** | ✅ Auto-Update Live | [`obtainium.json`](obtainium.json) |
 | **Orion Store** | ✅ Catalog Listed (`id: iplay`) | [orionstore.pages.dev](https://orionstore.pages.dev/) |
@@ -59,12 +59,13 @@
 
 ---
 
-## What’s New in v9.10.1
+## What’s New in v9.12.0
 
-- **Mid-Playback Crash & Memory Fixes (v9.10.1):** Hardened Android 12–16 `MusicPlaybackService` foreground/notification permissions, bounded `ThumbnailLoader` & embedded cover art decoding to stop `OutOfMemoryError` crashes, and added `PlayerActivity` / `MainActivity` lifecycle, bounds, and dialog safety checks.
-- **Visual UI & Themes Cards (v9.10.0):** 2-column wireframe theme previews with `AMOLED | Dark | Light` filters, **Obsidian Gold** theme (`14` total), plus **6 Player Timeline Slider Styles** (*Wavy Bars, Squiggly, Slim, Precision Ring, Segmented, Laser Filament*).
-- **Music Swipe Left/Right, 8-Mode Visualizer & Dolby Atmos 7.1.2 (v9.9.9):** Smooth swipe track change, 8 visualizers + 6 palettes, Concert Hall & Gaming 3D profiles, 3D Height elevation, 1-tap 8-Channel Sweep, and custom Speed/Pitch sliders.
-- **1,708 Verified Live IPTV + Pinch-to-Zoom Grids:** 3-column IPTV / 2-column Video & Music grids with 2-finger pinch zoom (`1×–4×`) across every tab.
+- **Fixed 8-Mode Music Visualizer Style & Color Palettes (v9.12.0):** Selecting any Visualizer Mode (*7.1 Orbit Stage, Neon Spectrum Halo, Pulse Rings, Vinyl Turntable, Aurora Mirror Bars, Atmos Galaxy Burst, Cyber Laser Crown, Waveform Tunnel*), Color Palette (*Atmos Cyan, Rainbow Prism, Sunset Gold, Emerald Matrix, Crimson Beat, Pure Platinum*), or reactivity slider now activates live visuals immediately over your artwork with high-contrast halo & spinning Vinyl platter.
+- **Hero Poster Music Player UI (v9.11.0–v9.12.0):** Full-bleed album artwork fading smoothly into an album-art-adaptive warm dark backdrop, new **Hero Capsule** seekbar (`7` styles total), live async bitrate/codec pill, countdown timer toggle, wide Play/Pause capsule, circular Heart & Lyrics buttons, and unified **Sound & Studio Control Sheet**.
+- **Side Screen Gesture OSDs + Advanced Video Tools:** Vertical Brightness (left screen edge) and Volume / `200%` Boost (right edge) bars keep center video clear; plus **Crop Fill** edge-to-edge mode, **1-tap `+85s` Intro Skip**, **Clear Voice dialogue boost**, **Blackout Audio Comfort Mode**, and **Live Video & Stream Stats**.
+- **Advanced Live IPTV Pro Hub:** **Recent TV Channels** quick-resume bar, **In-Player Live Channel Switcher** (Search / Recent / Favourites), **1-tap Channel Favourite** button, and instant **Stream Reconnect**.
+- **Auto-Synced What’s New & Crash Hardening:** In-app *What’s New* now reads each version’s live release notes automatically alongside hardened Android 12–16 background audio & memory protection.
 
 ---
 

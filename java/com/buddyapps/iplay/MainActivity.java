@@ -51,6 +51,8 @@ import android.widget.PopupWindow;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -267,7 +269,7 @@ public class MainActivity extends Activity {
         box.setPadding(pad, pad, pad, pad);
         sv.addView(box);
 
-        TextView badge = UiHelper.makeBadge(this, "NEW UPDATE", UiHelper.ACCENT_DIM, UiHelper.ACCENT);
+        TextView badge = UiHelper.makeBadge(this, "WHAT'S NEW • v" + verName, UiHelper.ACCENT_DIM, UiHelper.ACCENT);
         LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         bLp.bottomMargin = UiHelper.dp(this, 6);
@@ -291,19 +293,16 @@ public class MainActivity extends Activity {
         hdrRow.addView(hdr);
         box.addView(hdrRow);
 
-        String[] notes = {
-                "• Dark Black AMOLED Theme: pure pitch-black (#000000) across home, player, dialogs, settings & IPTV.",
-                "• Animated Welcome UI & Live + Favourite IPTV Tabs: smooth iPlay launch animation + instant Favourite tab.",
-                "• Expanded Indian Channels: Discovery, Cartoon Network, Sony SAB, Hindi Movies & more open-source live streams."
-        };
+        List<String> notes = loadBundledChangelogLines(verName);
         for (String line : notes) {
             TextView tv = new TextView(this);
             tv.setText(line);
             tv.setTextColor(UiHelper.TEXT_SECONDARY);
             tv.setTextSize(12.5f);
+            tv.setLineSpacing(UiHelper.dp(this, 2), 1.08f);
             LinearLayout.LayoutParams lLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lLp.topMargin = UiHelper.dp(this, 7);
+            lLp.topMargin = UiHelper.dp(this, 8);
             tv.setLayoutParams(lLp);
             box.addView(tv);
         }
@@ -331,6 +330,26 @@ public class MainActivity extends Activity {
         if (dlg.getWindow() != null) {
             dlg.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         }
+    }
+
+    private List<String> loadBundledChangelogLines(String verName) {
+        List<String> out = new ArrayList<>();
+        try (BufferedReader br = new BufferedReader(
+                new InputStreamReader(getAssets().open("whats_new.txt"), "UTF-8"))) {
+            String line;
+            while ((line = br.readLine()) != null) {
+                String t = line.trim();
+                if (t.isEmpty()) continue;
+                if (t.matches("^v?\\d+\\.\\d+.*:$")) continue;
+                if (t.startsWith("- ")) t = "• " + t.substring(2).trim();
+                else if (!t.startsWith("•")) t = "• " + t;
+                out.add(t);
+            }
+        } catch (Throwable ignored) {}
+        if (out.isEmpty()) {
+            out.add("• iPlay Pro v" + verName + ": Redesigned Hero Music Player, working 8-Mode Visualizer Studio, Side Brightness/Volume Gestures, Crop Fill video mode & In-Player IPTV Channel Switcher.");
+        }
+        return out;
     }
 
     @Override
@@ -1723,6 +1742,47 @@ public class MainActivity extends Activity {
                 bar.addView(playBtn);
                 subHeaderBox.addView(bar);
 
+            List<IptvStore.Channel> recentChs = iptvStore.getRecentChannels(10);
+            if (!iptvFavOnly && !recentChs.isEmpty()) {
+                HorizontalScrollView recScroll = new HorizontalScrollView(this);
+                recScroll.setHorizontalScrollBarEnabled(false);
+                LinearLayout.LayoutParams rsLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                rsLp.topMargin = UiHelper.dp(this, 7);
+                recScroll.setLayoutParams(rsLp);
+
+                LinearLayout recRow = new LinearLayout(this);
+                recRow.setOrientation(LinearLayout.HORIZONTAL);
+                recRow.setGravity(Gravity.CENTER_VERTICAL);
+
+                TextView recLbl = new TextView(this);
+                recLbl.setText("🕒 Recent TV:");
+                recLbl.setTextColor(UiHelper.TEXT_SECONDARY);
+                recLbl.setTextSize(11);
+                recLbl.setTypeface(null, Typeface.BOLD);
+                LinearLayout.LayoutParams rlLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                rlLp.rightMargin = UiHelper.dp(this, 6);
+                recLbl.setLayoutParams(rlLp);
+                recRow.addView(recLbl);
+
+                for (int i = 0; i < recentChs.size(); i++) {
+                    final IptvStore.Channel rc = recentChs.get(i);
+                    TextView pill = UiHelper.makePill(this, "📡 " + rc.name, false);
+                    pill.setTextSize(11);
+                    LinearLayout.LayoutParams rpLp = new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    if (i > 0) rpLp.leftMargin = UiHelper.dp(this, 5);
+                    pill.setLayoutParams(rpLp);
+                    pill.setOnClickListener(new View.OnClickListener() {
+                        @Override public void onClick(View v) { playIptvChannel(rc); }
+                    });
+                    recRow.addView(pill);
+                }
+                recScroll.addView(recRow);
+                subHeaderBox.addView(recScroll);
+            }
+
                 if (isFavourite) {
                     int[] counts = countFavouriteSplit(openedPlaylist);
                     LinearLayout favRow = new LinearLayout(this);
@@ -1997,6 +2057,47 @@ public class MainActivity extends Activity {
             });
             bar.addView(srcBtn);
             subHeaderBox.addView(bar);
+
+            List<IptvStore.Channel> recentChs = iptvStore.getRecentChannels(10);
+            if (!iptvFavOnly && !recentChs.isEmpty()) {
+                HorizontalScrollView recScroll = new HorizontalScrollView(this);
+                recScroll.setHorizontalScrollBarEnabled(false);
+                LinearLayout.LayoutParams rsLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                rsLp.topMargin = UiHelper.dp(this, 7);
+                recScroll.setLayoutParams(rsLp);
+
+                LinearLayout recRow = new LinearLayout(this);
+                recRow.setOrientation(LinearLayout.HORIZONTAL);
+                recRow.setGravity(Gravity.CENTER_VERTICAL);
+
+                TextView recLbl = new TextView(this);
+                recLbl.setText("🕒 Recent TV:");
+                recLbl.setTextColor(UiHelper.TEXT_SECONDARY);
+                recLbl.setTextSize(11);
+                recLbl.setTypeface(null, Typeface.BOLD);
+                LinearLayout.LayoutParams rlLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                rlLp.rightMargin = UiHelper.dp(this, 6);
+                recLbl.setLayoutParams(rlLp);
+                recRow.addView(recLbl);
+
+                for (int i = 0; i < recentChs.size(); i++) {
+                    final IptvStore.Channel rc = recentChs.get(i);
+                    TextView pill = UiHelper.makePill(this, "📡 " + rc.name, false);
+                    pill.setTextSize(11);
+                    LinearLayout.LayoutParams rpLp = new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    if (i > 0) rpLp.leftMargin = UiHelper.dp(this, 5);
+                    pill.setLayoutParams(rpLp);
+                    pill.setOnClickListener(new View.OnClickListener() {
+                        @Override public void onClick(View v) { playIptvChannel(rc); }
+                    });
+                    recRow.addView(pill);
+                }
+                recScroll.addView(recRow);
+                subHeaderBox.addView(recScroll);
+            }
 
         } else if (activeTab == TAB_ALL) {
             LinearLayout chips = new LinearLayout(this);
@@ -4718,6 +4819,7 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "This channel has no playable stream URL", Toast.LENGTH_SHORT).show();
             return;
         }
+        iptvStore.recordRecentChannel(target.url);
         QueueTransfer.putStreamHeaders(target.url, target.userAgent, target.referrer);
         List<VideoItem> queue = new ArrayList<>();
         int startIdx = 0;

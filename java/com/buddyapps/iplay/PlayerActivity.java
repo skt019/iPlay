@@ -26,6 +26,7 @@ import android.graphics.LinearGradient;
 import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.SurfaceTexture;
@@ -135,7 +136,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private static final int ASPECT_FULL_STRETCH = 1;
     private static final int ASPECT_16_9 = 2;
     private static final int ASPECT_4_3 = 3;
-    private static final String[] ASPECT_LABELS = {"Fit", "Full Stretch", "16:9", "4:3"};
+    private static final int ASPECT_CROP_FILL = 4;
+    private static final String[] ASPECT_LABELS = {"Fit", "Full Stretch", "16:9", "4:3", "Crop Fill"};
     private static final float[] SPEEDS = {0.25f, 0.5f, 0.75f, 0.85f, 1.0f, 1.25f, 1.5f, 2.0f, 3.0f};
 
     private FrameLayout rootLayout;
@@ -160,6 +162,12 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private TextView decoderChipTv;
     private TextView qualityChipTv;
     private TextView quickQualityChipTv;
+    private TextView quickChannelsChipTv;
+    private TextView quickIptvFavChipTv;
+    private TextView quickIptvReconnectChipTv;
+    private TextView quickIntroSkipChipTv;
+    private TextView quickVoiceChipTv;
+    private TextView quickStatsChipTv;
     private int selectedQualityHeight = 0;
     private final List<UniversalPlayer.StreamVariant> currentStreamVariants = new ArrayList<>();
     private boolean variantsFetchInFlight = false;
@@ -1614,10 +1622,40 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             @Override public void onClick(View v) { showVideoQualityDialog(); }
         });
         vqRow.addView(quickQualityChipTv);
+        quickChannelsChipTv = makeKmpChip("📡 Channels", new View.OnClickListener() {
+            @Override public void onClick(View v) { showLiveChannelBrowserDialog(); }
+        });
+        vqRow.addView(quickChannelsChipTv);
+        quickIptvFavChipTv = makeKmpChip("☆ Fav TV", new View.OnClickListener() {
+            @Override public void onClick(View v) { toggleCurrentIptvFav(); }
+        });
+        vqRow.addView(quickIptvFavChipTv);
+        quickIptvReconnectChipTv = makeKmpChip("🔄 Reconnect", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                showHud("🔄 Reconnecting stream…");
+                playAtIndex(currentIndex);
+            }
+        });
+        vqRow.addView(quickIptvReconnectChipTv);
         quickSimilarChipTv = makeKmpChip("⌃ Similar Channels", new View.OnClickListener() {
             @Override public void onClick(View v) { showSimilarChannelsSheet(); }
         });
         vqRow.addView(quickSimilarChipTv);
+        quickIntroSkipChipTv = makeKmpChip("⏭ +85s Skip", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                seekBy(85_000);
+                showHud("⏭ Skipped Intro (+85s)");
+            }
+        });
+        vqRow.addView(quickIntroSkipChipTv);
+        quickVoiceChipTv = makeKmpChip("🎙 Clear Voice", new View.OnClickListener() {
+            @Override public void onClick(View v) { toggleVoiceClearPreset(); }
+        });
+        vqRow.addView(quickVoiceChipTv);
+        quickStatsChipTv = makeKmpChip("📊 Stats", new View.OnClickListener() {
+            @Override public void onClick(View v) { showVideoMediaStatsDialog(); }
+        });
+        vqRow.addView(quickStatsChipTv);
         vqRow.addView(makeKmpChip("🔍 Zoom", new View.OnClickListener() {
             @Override public void onClick(View v) { showZoomMirrorDialog(); }
         }));
@@ -2121,7 +2159,9 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             menu.getMenu().add(0, 17, 7, "📂  Load Subtitle (.srt/.ass)");
             menu.getMenu().add(0, 18, 7, "🔄  Subtitle & Audio Delay Sync");
             menu.getMenu().add(0, 19, 7, "📑  Video Chapters");
+            menu.getMenu().add(0, 24, 7, "📊  Playback & Codec Stats");
             if (isCurrentIptvStream()) {
+                menu.getMenu().add(0, 25, 7, "📡  Live Channel Switcher");
                 menu.getMenu().add(0, 22, 7, "📺  Video Quality (" + (selectedQualityHeight > 0 ? selectedQualityHeight + "p" : "Auto") + ")");
             }
         } else {
@@ -2172,6 +2212,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     toggle8dOrbit();
                 } else if (id == 22) {
                     showVideoQualityDialog();
+                } else if (id == 24) {
+                    showVideoMediaStatsDialog();
+                } else if (id == 25) {
+                    showLiveChannelBrowserDialog();
                 } else if (id == 23) {
                     boolean nextSwipe = !settings.isMusicSwipeTrackEnabled();
                     settings.setMusicSwipeTrackEnabled(nextSwipe);
@@ -2439,20 +2483,43 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         box.setPadding(pad, pad, pad, pad);
         scroll.addView(box);
 
+        LinearLayout visHdrRow = new LinearLayout(this);
+        visHdrRow.setOrientation(LinearLayout.HORIZONTAL);
+        visHdrRow.setGravity(Gravity.CENTER_VERTICAL);
+
         TextView head = new TextView(this);
-        head.setText("🌊 8-Mode Music Visualizer Studio");
+        head.setText("🌊 8-Mode Visualizer Studio");
         head.setTextColor(UiHelper.TEXT_PRIMARY);
-        head.setTextSize(17);
+        head.setTextSize(16.5f);
         head.setTypeface(null, Typeface.BOLD);
-        box.addView(head);
+        head.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        visHdrRow.addView(head);
+
+        final TextView visMasterPill = makeStudioTogglePill(
+                settings.isMusicVisualizerOverlayEnabled() ? "ON ✓" : "OFF",
+                settings.isMusicVisualizerOverlayEnabled());
+        visMasterPill.setTextSize(11);
+        visMasterPill.setPadding(UiHelper.dp(this, 12), UiHelper.dp(this, 6),
+                UiHelper.dp(this, 12), UiHelper.dp(this, 6));
+        visMasterPill.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean next = !settings.isMusicVisualizerOverlayEnabled();
+                settings.setMusicVisualizerOverlayEnabled(next);
+                styleStudioTogglePill(visMasterPill, next ? "ON ✓" : "OFF", next);
+                syncMusicVirtualView();
+                refreshHeaderState();
+            }
+        });
+        visHdrRow.addView(visMasterPill);
+        box.addView(visHdrRow);
 
         TextView sub = new TextView(this);
-        sub.setText("Pick visualizer style, color palette & beat reactivity (tap album art anytime to cycle).");
+        sub.setText("Picking any style or color automatically activates live visualizer over your artwork.");
         sub.setTextColor(UiHelper.TEXT_SECONDARY);
         sub.setTextSize(11.5f);
         LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        sLp.topMargin = UiHelper.dp(this, 3);
+        sLp.topMargin = UiHelper.dp(this, 4);
         sLp.bottomMargin = UiHelper.dp(this, 10);
         sub.setLayoutParams(sLp);
         box.addView(sub);
@@ -2487,8 +2554,11 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 p.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         settings.setMusicVisStyle(idx);
-                        if (idx != 3 && musicCenterArtCard != null) musicCenterArtCard.setRotation(0f);
+                        settings.setMusicVisualizerOverlayEnabled(true);
+                        styleStudioTogglePill(visMasterPill, "ON ✓", true);
                         syncMusicVirtualView();
+                        refreshHeaderState();
+                        showHud("🌊 " + VIS_MODE_NAMES[idx]);
                         for (int k = 0; k < modeBtns.length; k++) {
                             boolean sel = (k == idx);
                             modeBtns[k].setTextColor(sel
@@ -2539,7 +2609,11 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 p.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         settings.setMusicVisColorTheme(cIdx);
+                        settings.setMusicVisualizerOverlayEnabled(true);
+                        styleStudioTogglePill(visMasterPill, "ON ✓", true);
                         syncMusicVirtualView();
+                        refreshHeaderState();
+                        showHud("🎨 Palette: " + VIS_COLOR_NAMES[cIdx]);
                         for (int k = 0; k < colBtns.length; k++) {
                             boolean sel = (k == cIdx);
                             colBtns[k].setTextColor(sel
@@ -2576,6 +2650,11 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 intTv.setText("Beat Reactivity & Glow: " + val + "%");
                 if (fromUser) {
                     settings.setMusicVisIntensity(val);
+                    if (!settings.isMusicVisualizerOverlayEnabled()) {
+                        settings.setMusicVisualizerOverlayEnabled(true);
+                        styleStudioTogglePill(visMasterPill, "ON ✓", true);
+                        refreshHeaderState();
+                    }
                     syncMusicVirtualView();
                 }
             }
@@ -4108,6 +4187,17 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             decoderChipTv.setVisibility(isCurrentAudio() ? View.GONE : View.VISIBLE);
             decoderChipTv.setText(ap != null ? ap.getShortEngineBadge() : "HW");
         }
+        if (quickIptvFavChipTv != null && !isCurrentAudio() && isCurrentIptvStream()
+                && currentIndex >= 0 && currentIndex < queueUris.size()) {
+            boolean chFav = new IptvStore(this).isFavourite(queueUris.get(currentIndex));
+            quickIptvFavChipTv.setText(chFav ? "★ Fav TV" : "☆ Fav TV");
+            quickIptvFavChipTv.setTextColor(chFav ? UiHelper.AMBER : Color.parseColor("#E2E8F0"));
+        }
+        if (quickVoiceChipTv != null && !isCurrentAudio()) {
+            boolean voiceOn = on && "Clear Vocal".equals(eng.getProfile());
+            quickVoiceChipTv.setText(voiceOn ? "🎙 Voice ON" : "🎙 Clear Voice");
+            quickVoiceChipTv.setTextColor(voiceOn ? UiHelper.ACCENT : Color.parseColor("#E2E8F0"));
+        }
         updateMusicCodecPillText();
         if (isServiceAudioActive()) {
             MusicPlaybackService.getInstance().refreshNotification();
@@ -4224,7 +4314,13 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         if (decoderChipTv != null) decoderChipTv.setVisibility(audio ? View.GONE : View.VISIBLE);
         if (qualityChipTv != null) qualityChipTv.setVisibility(iptv ? View.VISIBLE : View.GONE);
         if (quickQualityChipTv != null) quickQualityChipTv.setVisibility(iptv ? View.VISIBLE : View.GONE);
+        if (quickChannelsChipTv != null) quickChannelsChipTv.setVisibility(iptv ? View.VISIBLE : View.GONE);
+        if (quickIptvFavChipTv != null) quickIptvFavChipTv.setVisibility(iptv ? View.VISIBLE : View.GONE);
+        if (quickIptvReconnectChipTv != null) quickIptvReconnectChipTv.setVisibility(iptv ? View.VISIBLE : View.GONE);
         if (quickSimilarChipTv != null) quickSimilarChipTv.setVisibility(iptv ? View.VISIBLE : View.GONE);
+        if (quickIntroSkipChipTv != null) quickIntroSkipChipTv.setVisibility((!audio && !iptv) ? View.VISIBLE : View.GONE);
+        if (quickVoiceChipTv != null) quickVoiceChipTv.setVisibility(audio ? View.GONE : View.VISIBLE);
+        if (quickStatsChipTv != null) quickStatsChipTv.setVisibility(audio ? View.GONE : View.VISIBLE);
         if (iptvSwipeHintTv != null && !iptv) iptvSwipeHintTv.setVisibility(View.GONE);
         if (videoQuickBar != null) {
             videoQuickBar.setVisibility((!audio && controlsVisible && !isInPipMode()) ? View.VISIBLE : View.GONE);
@@ -4457,7 +4553,9 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     if (httpLive) {
                         new Thread(new Runnable() {
                             @Override public void run() {
-                                new IptvStore(PlayerActivity.this).markChannelResult(uriStr, true);
+                                IptvStore st = new IptvStore(PlayerActivity.this);
+                                st.markChannelResult(uriStr, true);
+                                st.recordRecentChannel(uriStr);
                             }
                         }).start();
                     }
@@ -4648,6 +4746,243 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         queueIsAudio.add(false);
         queueAlbumIds.add(0L);
         playAtIndex(queueUris.size() - 1);
+    }
+
+    private void toggleCurrentIptvFav() {
+        if (currentIndex < 0 || currentIndex >= queueUris.size()) return;
+        String uri = queueUris.get(currentIndex);
+        boolean added = new IptvStore(this).toggleFavourite(uri);
+        refreshHeaderState();
+        showHud(added ? "★ Channel Added to IPTV Favourites" : "Removed from IPTV Favourites");
+    }
+
+    private void toggleVoiceClearPreset() {
+        DolbyAudioEngine eng = activeAtmosEngine();
+        boolean isVoiceOn = eng.isAtmosEnabled() && "Clear Vocal".equals(eng.getProfile());
+        if (isVoiceOn) {
+            eng.setProfile("Dolby Movie");
+            eng.setBassStrength(680);
+            eng.setSurroundStrength(820);
+            showHud("🎙 Voice Clarity OFF (Cinema Balanced)");
+        } else {
+            eng.setAtmosEnabled(true);
+            eng.setAtmos71Enabled(true);
+            eng.setProfile("Clear Vocal");
+            eng.setBassStrength(280);
+            eng.setSurroundStrength(520);
+            showHud("🎙 Clear Voice Dialogue Boost ON");
+        }
+        eng.applyCurrentSettings();
+        refreshHeaderState();
+    }
+
+    private void showVideoMediaStatsDialog() {
+        UniversalPlayer mp = activePlayer();
+        DolbyAudioEngine eng = activeAtmosEngine();
+        DolbyAudioEngine.OutputRouteInfo route = eng.getActiveOutputRoute();
+        String uriStr = (currentIndex >= 0 && currentIndex < queueUris.size()) ? queueUris.get(currentIndex) : "";
+        String title = (currentIndex >= 0 && currentIndex < queueTitles.size()) ? queueTitles.get(currentIndex) : "Media";
+        String engineName = (mp != null) ? mp.getShortEngineBadge() : "HW";
+        String streamTag = (mp != null && activePrepared()) ? mp.getDetailedCodecInfo() : "Preparing…";
+        String resStr = (videoWidth > 0 && videoHeight > 0) ? (videoWidth + " × " + videoHeight + " px") : "Audio / Auto";
+        String durStr = (mp != null && activePrepared() && mp.getDuration() > 0)
+                ? VideoItem.formatDuration(mp.getDuration())
+                : (UniversalPlayer.isHttpStream(uriStr) ? "Live Stream" : "—");
+        String msg = "Title: " + title
+                + "\nType: " + (isCurrentIptvStream() ? "Live IPTV Stream" : "Video File")
+                + "\nResolution: " + resStr
+                + "\nAspect Ratio: " + ASPECT_LABELS[aspectMode] + (videoZoom > 1.02f ? (" (" + String.format(Locale.US, "%.2fx Zoom", videoZoom) + ")") : "")
+                + "\nDecoder: " + engineName + ("VLC".equalsIgnoreCase(engineName) ? " (LibVLC FFmpeg)" : " (Android Hardware)")
+                + "\nSpeed / Pitch: " + SPEEDS[speedIndex] + "x  /  " + String.format(Locale.US, "%.2fx", currentPitch)
+                + "\nDuration: " + durStr
+                + "\nAudio Route: " + route.shortBadge
+                + "\nDolby Atmos: " + (eng.isAtmosEnabled() ? (eng.getProfile() + (eng.isAtmos71Enabled() ? " 7.1" : "")) : "OFF")
+                + "\nStream Info: " + streamTag
+                + (uriStr.isEmpty() ? "" : "\nSource: " + uriStr);
+        new AlertDialog.Builder(this)
+                .setTitle("📊 Video & Stream Stats")
+                .setMessage(msg)
+                .setNeutralButton("Switch Decoder", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) { cycleDecoderMode(); }
+                })
+                .setPositiveButton("Close", null)
+                .show();
+    }
+
+    private void showLiveChannelBrowserDialog() {
+        if (isCurrentAudio()) return;
+        IptvStore store = new IptvStore(this);
+        final List<IptvStore.Channel> allChs = store.getChannelsOrdered("All", "", false);
+        if (allChs.isEmpty()) {
+            Toast.makeText(this, "No IPTV channels available", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final List<IptvStore.Channel> recentChs = store.getRecentChannels(8);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(UiHelper.borderedRectPx(
+                this, UiHelper.BG_MODAL, UiHelper.ACCENT_DIM, 1, 18));
+        int pad = UiHelper.dp(this, 14);
+        box.setPadding(pad, pad, pad, pad);
+
+        TextView hdr = new TextView(this);
+        hdr.setText("📡 Live Channel Switcher (" + allChs.size() + ")");
+        hdr.setTextColor(UiHelper.TEXT_PRIMARY);
+        hdr.setTextSize(16);
+        hdr.setTypeface(null, Typeface.BOLD);
+        box.addView(hdr);
+
+        EditText searchBox = new EditText(this);
+        searchBox.setHint("Search channel name or category…");
+        searchBox.setTextColor(UiHelper.TEXT_PRIMARY);
+        searchBox.setHintTextColor(UiHelper.TEXT_SECONDARY);
+        searchBox.setTextSize(13);
+        searchBox.setSingleLine(true);
+        searchBox.setPadding(UiHelper.dp(this, 12), UiHelper.dp(this, 9),
+                UiHelper.dp(this, 12), UiHelper.dp(this, 9));
+        searchBox.setBackground(UiHelper.borderedRectPx(
+                this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 12));
+        LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sbLp.topMargin = UiHelper.dp(this, 8);
+        box.addView(searchBox, sbLp);
+
+        final List<IptvStore.Channel> shown = new ArrayList<>();
+        final AlertDialog dlg = new AlertDialog.Builder(this).setView(box).create();
+        if (dlg.getWindow() != null) {
+            dlg.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        }
+
+        final ListView lv = new ListView(this);
+        lv.setDividerHeight(UiHelper.dp(this, 1));
+        final BaseAdapter adapter = new BaseAdapter() {
+            @Override public int getCount() { return shown.size(); }
+            @Override public Object getItem(int pos) { return shown.get(pos); }
+            @Override public long getItemId(int pos) { return pos; }
+            @Override public View getView(int pos, View cv, ViewGroup parent) {
+                LinearLayout row = (cv instanceof LinearLayout) ? (LinearLayout) cv : new LinearLayout(PlayerActivity.this);
+                row.removeAllViews();
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(UiHelper.dp(PlayerActivity.this, 6), UiHelper.dp(PlayerActivity.this, 8),
+                        UiHelper.dp(PlayerActivity.this, 6), UiHelper.dp(PlayerActivity.this, 8));
+                IptvStore.Channel ch = shown.get(pos);
+                TextView tv = new TextView(PlayerActivity.this);
+                String tag = ch.isFavourite ? "★ " : (ch.verifiedLive == 1 ? "● " : "");
+                tv.setText(tag + ch.name);
+                tv.setTextColor(UiHelper.TEXT_PRIMARY);
+                tv.setTextSize(13.5f);
+                tv.setTypeface(null, Typeface.BOLD);
+                tv.setSingleLine(true);
+                tv.setEllipsize(TextUtils.TruncateAt.END);
+                tv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                row.addView(tv);
+
+                TextView grp = new TextView(PlayerActivity.this);
+                grp.setText(ch.group != null ? ch.group : "Live");
+                grp.setTextColor(UiHelper.ACCENT);
+                grp.setTextSize(10.5f);
+                row.addView(grp);
+                return row;
+            }
+        };
+        lv.setAdapter(adapter);
+        lv.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            @Override public void onItemClick(AdapterView<?> p, View v, int pos, long id) {
+                if (pos >= 0 && pos < shown.size()) {
+                    dlg.dismiss();
+                    switchToIptvChannel(shown.get(pos));
+                }
+            }
+        });
+
+        final Runnable[] refreshList = new Runnable[1];
+        final int[] filterMode = {0}; // 0=All, 1=Recent, 2=Favs
+        final String[] queryHolder = {""};
+        refreshList[0] = new Runnable() {
+            @Override public void run() {
+                shown.clear();
+                String q = queryHolder[0].toLowerCase(Locale.US).trim();
+                List<IptvStore.Channel> src = (filterMode[0] == 1 && !recentChs.isEmpty()) ? recentChs : allChs;
+                for (IptvStore.Channel ch : src) {
+                    if (filterMode[0] == 2 && !ch.isFavourite) continue;
+                    if (!q.isEmpty()) {
+                        String n = ch.name != null ? ch.name.toLowerCase(Locale.US) : "";
+                        String g = ch.group != null ? ch.group.toLowerCase(Locale.US) : "";
+                        if (!n.contains(q) && !g.contains(q)) continue;
+                    }
+                    shown.add(ch);
+                    if (shown.size() >= 120) break;
+                }
+                adapter.notifyDataSetChanged();
+            }
+        };
+
+        LinearLayout tabRow = new LinearLayout(this);
+        tabRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams trLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        trLp.topMargin = UiHelper.dp(this, 8);
+        tabRow.setLayoutParams(trLp);
+        final String[] tabNames = {"All Live", "🕒 Recent", "★ Favourites"};
+        final TextView[] tabPills = new TextView[3];
+        for (int i = 0; i < 3; i++) {
+            final int ti = i;
+            TextView p = UiHelper.makePill(this, tabNames[i], i == 0);
+            p.setTextSize(11);
+            p.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            if (i > 0) lp.leftMargin = UiHelper.dp(this, 6);
+            p.setLayoutParams(lp);
+            tabPills[i] = p;
+            p.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    filterMode[0] = ti;
+                    for (int k = 0; k < 3; k++) {
+                        boolean sel = (k == ti);
+                        tabPills[k].setTextColor(sel
+                                ? (UiHelper.isLightTheme(PlayerActivity.this) ? 0xFFFFFFFF : UiHelper.BG_DARK)
+                                : UiHelper.TEXT_SECONDARY);
+                        tabPills[k].setBackground(sel
+                                ? UiHelper.roundRectPx(PlayerActivity.this, UiHelper.ACCENT, 18)
+                                : UiHelper.borderedRectPx(PlayerActivity.this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 18));
+                    }
+                    refreshList[0].run();
+                }
+            });
+            tabRow.addView(p);
+        }
+        box.addView(tabRow);
+
+        LinearLayout.LayoutParams lvLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 290));
+        lvLp.topMargin = UiHelper.dp(this, 8);
+        box.addView(lv, lvLp);
+
+        searchBox.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void afterTextChanged(Editable s) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {
+                queryHolder[0] = s != null ? s.toString() : "";
+                refreshList[0].run();
+            }
+        });
+        refreshList[0].run();
+
+        Button closeBtn = new Button(this);
+        closeBtn.setText("Close");
+        closeBtn.setAllCaps(false);
+        closeBtn.setTextColor(UiHelper.isLightTheme(this) ? 0xFFFFFFFF : UiHelper.BG_DARK);
+        closeBtn.setBackground(UiHelper.roundRectPx(this, UiHelper.ACCENT, 12));
+        LinearLayout.LayoutParams cbLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 38));
+        cbLp.topMargin = UiHelper.dp(this, 8);
+        closeBtn.setLayoutParams(cbLp);
+        closeBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { dlg.dismiss(); }
+        });
+        box.addView(closeBtn);
+        dlg.show();
     }
 
     private void showIptvErrorSimilarPopup(final String failedUri, final String failedTitle, String reason) {
@@ -5290,11 +5625,22 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         int outH;
         boolean inPip = Build.VERSION.SDK_INT >= 26 && isInPictureInPictureMode();
         boolean stretchFull = (aspectMode == ASPECT_FULL_STRETCH && !inPip);
+        boolean cropFill = (aspectMode == ASPECT_CROP_FILL && !inPip);
         boolean fixedBoxRatio = (!inPip && (aspectMode == ASPECT_16_9 || aspectMode == ASPECT_4_3));
         if (stretchFull) {
             // Stretch video edge-to-edge to full screen without cropping
             outW = containerW;
             outH = containerH;
+        } else if (cropFill) {
+            // Proportional edge-to-edge center crop (fills full AMOLED screen without stretching)
+            float containerRatio = (float) containerW / (float) containerH;
+            if (targetRatio > containerRatio) {
+                outH = containerH;
+                outW = Math.round(containerH * targetRatio);
+            } else {
+                outW = containerW;
+                outH = Math.round(containerW / targetRatio);
+            }
         } else {
             float containerRatio = (float) containerW / (float) containerH;
             if (targetRatio > containerRatio) {
@@ -6788,7 +7134,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             int clamped = ((style % 8) + 8) % 8;
             if (this.visStyle != clamped) {
                 this.visStyle = clamped;
-                invalidate();
+                if (playing) postInvalidateOnAnimation();
+                else invalidate();
             }
         }
 
@@ -6796,7 +7143,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             int clamped = ((themeIdx % 6) + 6) % 6;
             if (this.colorTheme != clamped) {
                 this.colorTheme = clamped;
-                invalidate();
+                if (playing) postInvalidateOnAnimation();
+                else invalidate();
             }
         }
 
@@ -6804,7 +7152,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             float sc = Math.max(0.5f, Math.min(1.6f, pct / 100f));
             if (Math.abs(this.intensityScale - sc) > 0.01f) {
                 this.intensityScale = sc;
-                invalidate();
+                if (playing) postInvalidateOnAnimation();
+                else invalidate();
             }
         }
 
@@ -6858,26 +7207,48 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
             float cx = w * 0.5f;
             float cy = h * 0.50f;
-            float artRadius = dp(79f);
+            float artRadius = Math.max(dp(54f), Math.min(dp(92f), Math.min(w, h) * 0.23f));
 
             if (playing) {
                 phase = (phase + 0.045f * Math.max(0.75f, intensityScale)) % 628.318f;
             }
 
             boolean spatial = atmosOn && atmos71;
-            float intensity = (playing ? (spatial ? (0.68f + 0.32f * strength) : 0.48f) : 0.22f) * intensityScale;
+            float intensity = (playing ? (spatial ? (0.72f + 0.32f * strength) : 0.56f) : 0.36f) * intensityScale;
 
+            // Subtle radial contrast halo so all 8 modes & 6 palettes stay crisp over bright or dark hero artwork
             int glowCol = pickColor(0, phase);
             glowPaint.setStyle(Paint.Style.FILL);
-            glowPaint.setColor(Color.argb(Math.min(115, Math.round(58 * intensity)),
-                    Color.red(glowCol), Color.green(glowCol), Color.blue(glowCol)));
-            canvas.drawCircle(cx, cy, artRadius * (1.40f + (playing ? 0.14f * (float) Math.sin(phase * 1.4f) : 0f)), glowPaint);
+            glowPaint.setShader(new RadialGradient(
+                    cx, cy, artRadius * 2.15f,
+                    new int[]{
+                            Color.argb(145, 6, 8, 14),
+                            Color.argb(Math.min(125, Math.round(74 * intensity)),
+                                    Color.red(glowCol), Color.green(glowCol), Color.blue(glowCol)),
+                            Color.TRANSPARENT
+                    },
+                    new float[]{0f, 0.58f, 1f},
+                    Shader.TileMode.CLAMP));
+            canvas.drawCircle(cx, cy, artRadius * 2.15f, glowPaint);
+            glowPaint.setShader(null);
 
             if (visStyle == 3) {
-                // Vinyl Turntable Mode: platter grooves + strobe dots + chrome tonearm stylus
-                ringPaint.setStrokeWidth(dp(1.2f));
+                // Vinyl Turntable Mode: translucent glossy spinning platter + grooves + themed strobe rim + tonearm
+                glowPaint.setColor(Color.argb(155, 10, 12, 18));
+                canvas.drawCircle(cx, cy, artRadius + dp(34f), glowPaint);
+                float spinDeg = (phase * 58f) % 360f;
+                ovalRect.set(cx - artRadius, cy - artRadius, cx + artRadius, cy + artRadius);
+                ringPaint.setStrokeWidth(dp(12f));
+                ringPaint.setColor(Color.argb(95, Color.red(glowCol), Color.green(glowCol), Color.blue(glowCol)));
+                canvas.drawArc(ovalRect, spinDeg, 55f, false, ringPaint);
+                canvas.drawArc(ovalRect, spinDeg + 180f, 55f, false, ringPaint);
+                nodePaint.setColor(Color.argb(230, Color.red(glowCol), Color.green(glowCol), Color.blue(glowCol)));
+                canvas.drawCircle(cx, cy, dp(16f), nodePaint);
+                nodePaint.setColor(Color.WHITE);
+                canvas.drawCircle(cx, cy, dp(4.5f), nodePaint);
+                ringPaint.setStrokeWidth(dp(1.4f));
                 for (int g = 1; g <= 4; g++) {
-                    ringPaint.setColor(Color.argb(playing ? 68 : 26, 255, 255, 255));
+                    ringPaint.setColor(Color.argb(playing ? 92 : 42, 255, 255, 255));
                     canvas.drawCircle(cx, cy, artRadius + dp(g * 9f), ringPaint);
                 }
                 int dots = 24;
@@ -6885,16 +7256,16 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 for (int d = 0; d < dots; d++) {
                     double a = (Math.PI * 2.0 * d) / dots + (playing ? phase * 0.45f : 0f);
                     int dc = pickColor(d, phase);
-                    nodePaint.setColor(Color.argb(playing ? 185 : 60, Color.red(dc), Color.green(dc), Color.blue(dc)));
-                    canvas.drawCircle(cx + (float) Math.cos(a) * rimR, cy + (float) Math.sin(a) * rimR, dp(2f), nodePaint);
+                    nodePaint.setColor(Color.argb(playing ? 235 : 110, Color.red(dc), Color.green(dc), Color.blue(dc)));
+                    canvas.drawCircle(cx + (float) Math.cos(a) * rimR, cy + (float) Math.sin(a) * rimR, dp(2.4f), nodePaint);
                 }
                 // Stylus arm from top-right resting near edge
                 float pivX = Math.min(w - dp(18f), cx + artRadius + dp(38f));
                 float pivY = Math.max(dp(18f), cy - artRadius - dp(24f));
                 float tipX = cx + artRadius * 0.72f;
                 float tipY = cy - artRadius * 0.12f;
-                beamPaint.setStrokeWidth(dp(2.6f));
-                beamPaint.setColor(Color.argb(210, 226, 232, 240));
+                beamPaint.setStrokeWidth(dp(2.8f));
+                beamPaint.setColor(Color.argb(235, 241, 245, 249));
                 canvas.drawLine(pivX, pivY, tipX, tipY, beamPaint);
                 nodePaint.setColor(glowCol);
                 canvas.drawCircle(pivX, pivY, dp(5.5f), nodePaint);

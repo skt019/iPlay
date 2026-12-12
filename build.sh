@@ -17,6 +17,10 @@ LIB_JAR="$P/libs/libvlc-core.jar"
 
 rm -rf "$OUT"; mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"
 
+if [ -f "$P/fastlane/metadata/android/en-US/changelogs/${VCODE}.txt" ]; then
+  cp "$P/fastlane/metadata/android/en-US/changelogs/${VCODE}.txt" "$P/assets/whats_new.txt"
+fi
+
 echo "1/5 Resources"
 RES=()
 if [ -d "$P/res" ] && [ -n "$(ls -A "$P/res")" ]; then
