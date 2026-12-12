@@ -1,5 +1,4 @@
-v9.15.0:
-• Effective & Distinct Sound Lab Engine DSP: each of the 7 Spatial Engines (Dolby Atmos Studio, DTS:X, Eclipsa Audio, Auro-3D, DTS Virtual, Sony 360 Reality Audio, Apple Spatial Audio) now applies its own dramatic 10-band acoustic curve (-6dB to +12dB) + native LibVLC headphone/stereo_widen spatializer modules live across Music & Video
-• Reorganized 8-Category Serial Settings Hub: cleanly organized into SOUND LAB, UI & THEMES, VIDEO PLAYBACK, GESTURES & CONTROLS, LIBRARY, STORAGE & BATTERY, LIVE IPTV (INDIA & CUSTOM M3U), and APP UPDATES (GITHUB)
-• Single Top-Right Settings Icon: removed extra 3-dot overflow button on home header so only your clean custom vector Settings cogwheel stays top-right
-• Advanced Real Controls: Video Enhance HD Preset & Smart Resume Rewind (0s–8s), Hold 2.0x & Pinch-to-Zoom toggles, Visualizer Mode & Color pickers inside UI & Themes, Default Startup Tab, and 1-tap Cache Cleaner
+v9.15.1:
+• Cleaner Sound Lab Settings: removed redundant "Browse & Compare All 7 Engines" row so SOUND LAB opens straight into the 7 spatial engines list (Dolby Atmos Studio, DTS:X, Eclipsa Audio, Auro-3D, DTS Virtual, Sony 360 Reality Audio, Apple Spatial Audio)
+• Effective 7-Engine DSP: distinct contrasted 10-band acoustic curves (-6dB to +12dB) + LibVLC headphone/stereo_widen spatializers live across Music & Video
+• Reorganized 8-Category Serial Settings Hub + Single Top-Right Settings Icon

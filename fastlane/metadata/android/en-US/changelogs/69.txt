@@ -1,0 +1,4 @@
+v9.15.1:
+• Cleaner Sound Lab Settings: removed redundant "Browse & Compare All 7 Engines" row so SOUND LAB opens straight into the 7 spatial engines list (Dolby Atmos Studio, DTS:X, Eclipsa Audio, Auro-3D, DTS Virtual, Sony 360 Reality Audio, Apple Spatial Audio)
+• Effective 7-Engine DSP: distinct contrasted 10-band acoustic curves (-6dB to +12dB) + LibVLC headphone/stereo_widen spatializers live across Music & Video
+• Reorganized 8-Category Serial Settings Hub + Single Top-Right Settings Icon

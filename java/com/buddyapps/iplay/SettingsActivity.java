@@ -277,16 +277,6 @@ public class SettingsActivity extends Activity {
 
         if (currentCategory == CAT_SOUND_LAB) {
             addSectionHeader("Sound Lab — 7 Spatial Audio Engines");
-            addActionRow("🎛 Browse & Compare All 7 Engines",
-                    (atmosEngine.isAtmosEnabled() ? "Active: " + atmosEngine.getSoundEngine() : "Sound Lab Bypass")
-                            + " • Tap any engine below to inspect its capabilities & activate at top",
-                    new Runnable() {
-                        @Override public void run() {
-                            DolbyDialogHelper.showSoundLabDialog(SettingsActivity.this, atmosEngine, 0, new Runnable() {
-                                @Override public void run() { populateSettings(); }
-                            });
-                        }
-                    });
             addSoundLabEngineCardsGrid();
 
             addSectionHeader("Active Studio & Surround");
@@ -298,7 +288,7 @@ public class SettingsActivity extends Activity {
                             DolbyDialogHelper.showEngineStudioDialog(
                                     SettingsActivity.this, atmosEngine, atmosEngine.getSoundEngine(), 0, new Runnable() {
                                         @Override public void run() { populateSettings(); }
-                                    }, true);
+                                    }, false);
                         }
                     });
             addSwitchRow("8D Auto-Orbit Surround Panning",
@@ -1359,7 +1349,7 @@ public class SettingsActivity extends Activity {
                     DolbyDialogHelper.showEngineStudioDialog(
                             SettingsActivity.this, atmosEngine, spec.name, 0, new Runnable() {
                                 @Override public void run() { populateSettings(); }
-                            }, true);
+                            }, false);
                 }
             });
             contentList.addView(card);
