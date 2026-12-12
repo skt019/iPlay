@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://skt019.github.io/iPlay/"><strong>🌐 Official Website</strong></a> •
-  <a href="https://github.com/skt019/iPlay/releases/latest"><strong>⬇ Download v9.17.2 APK</strong></a> •
+  <a href="https://github.com/skt019/iPlay/releases/latest"><strong>⬇ Download v9.17.3 APK</strong></a> •
   <a href="https://github.com/skt019/iPlay/releases"><strong>All Releases</strong></a>
 </p>
 
@@ -26,14 +26,14 @@
 - **Package ID:** `com.buddyapps.iplay`
 - **Privacy Guarantee:** **No Track • No Ads • Offline-First • Open Source (MIT)**
 - **Compatibility:** Android 8.0+ (Min SDK 26 • Target SDK 34 • ARM64 Universal Codec Engine)
-- **Developer:** Santosh Thakur (`skt019@gmail.com`)
+- **Developer:** ![Santosh ❤️ Thakur](assets/branding/santosh_thakur_dark.gif) (`skt019@gmail.com`)
 
 ---
 
 ## Download &amp; Open-Source App Stores
 
 <p align="center">
-  <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.17.2.apk"><img src="assets/badges/badge_apk.svg" alt="Download Direct APK v9.17.2" height="54" /></a>
+  <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.17.3.apk"><img src="assets/badges/badge_apk.svg" alt="Download Direct APK v9.17.3" height="54" /></a>
   <a href="https://github.com/skt019/iPlay/releases/latest"><img src="assets/badges/badge_github.svg" alt="Get it on GitHub Releases" height="54" /></a>
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.buddyapps.iplay%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fskt019%2FiPlay%22%2C%22author%22%3A%22skt019%22%2C%22name%22%3A%22iPlay%22%7D"><img src="assets/badges/badge_obtainium.png" alt="Get it on Obtainium" height="54" /></a>
   <a href="https://orionstore.pages.dev/"><img src="assets/badges/badge_orion.svg" alt="Get it on Orion Store" height="54" /></a>
@@ -42,7 +42,7 @@
 </p>
 
 - **Official Website:** [https://skt019.github.io/iPlay/](https://skt019.github.io/iPlay/)
-- **Direct Latest APK:** [iPlay-v9.17.2.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.17.2.apk)
+- **Direct Latest APK:** [iPlay-v9.17.3.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.17.3.apk)
 - **Releases Archive:** [GitHub Releases](https://github.com/skt019/iPlay/releases)
 - **Obtainium Config:** [`obtainium.json`](obtainium.json) · Source URL: `https://github.com/skt019/iPlay`
 - **License:** [MIT License](LICENSE)
@@ -51,8 +51,8 @@
 
 | Store / Platform | Status | Download / Listing Link |
 | :--- | :--- | :--- |
-| **Direct Signed APK** | ✅ Live (`v9.17.2`) | [iPlay-v9.17.2.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.17.2.apk) |
-| **GitHub Releases** | ✅ Live (`v9.17.2`) | [GitHub Releases](https://github.com/skt019/iPlay/releases/latest) |
+| **Direct Signed APK** | ✅ Live (`v9.17.3`) | [iPlay-v9.17.3.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v9.17.3.apk) |
+| **GitHub Releases** | ✅ Live (`v9.17.3`) | [GitHub Releases](https://github.com/skt019/iPlay/releases/latest) |
 | **Official Website** | ✅ Live | [skt019.github.io/iPlay](https://skt019.github.io/iPlay/) |
 | **Obtainium** | ✅ Auto-Update Live | [`obtainium.json`](obtainium.json) |
 | **Orion Store** | ✅ Catalog Listed (`id: iplay`) | [orionstore.pages.dev](https://orionstore.pages.dev/) |
@@ -63,11 +63,11 @@
 
 ---
 
-## What’s New in v9.17.2
+## What’s New in v9.17.3
 
+- **Transparent Developer Signature:** Updated the supplied animated name graphic with a transparent background and removed its center Gemini mark, keeping the original lettering and adding a small red heart.
 - **VLC Stability:** Fixed a native LibVLC abort in OGG demuxing and delayed video-surface release until VLC confirms that its output has detached.
 - **Music Seeking & Timeline Polish:** Queues seek requests while a track is preparing, preserves the current position when a touch gesture is cancelled, and adds a subtle animated playhead glow.
-- **Developer Signature:** Added a dark animated Santosh ❤️ Thakur GIF with the center logo cropped out.
 
 - **Cleaner Sound Lab Settings (`v9.15.1`):** Removed the extra "Browse & Compare All 7 Engines" row in `SOUND LAB` so it opens straight into all **7 spatial engines**.
 - **Effective & Distinct Sound Lab DSP (`v9.15.0`):** Every one of the 7 engines (*Dolby Atmos Studio, DTS:X, Eclipsa Audio, Auro-3D, DTS Virtual, Sony 360 Reality Audio, Apple Spatial Audio*) runs its own unmistakable **10-band acoustic signature curve** (`-6dB` to `+12dB`, synced identically with the drawn studio curve graph) plus live **LibVLC `headphone` binaural & `stereo_widen` hall spatializers** across Music & Video.

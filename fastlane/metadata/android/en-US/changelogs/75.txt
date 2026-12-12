@@ -1,0 +1,4 @@
+iPlay Pro v9.17.3
+
+• Reworked the supplied Santosh Thakur GIF to remove its background and center Gemini mark, preserving the original animated name lettering with a red heart.
+• The signature now blends into the app and website backgrounds instead of using a black rectangle.

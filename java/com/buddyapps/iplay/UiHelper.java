@@ -429,7 +429,8 @@ public class UiHelper {
             this.movie = movie;
             this.widthPx = widthPx;
             this.heightPx = heightPx;
-            setBackgroundColor(Color.BLACK);
+            setBackgroundColor(Color.TRANSPARENT);
+            setContentDescription("Santosh ❤️ Thakur");
         }
 
         @Override
