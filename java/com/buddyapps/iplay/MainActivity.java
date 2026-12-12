@@ -214,6 +214,7 @@ public class MainActivity extends Activity {
         privateVault = new PrivateVaultStore(this);
         iptvStore = new IptvStore(this);
         settings = new SettingsStore(this);
+        activeTab = settings.getDefaultStartupTab();
         appliedTheme = settings.getTheme();
         UiHelper.applyTheme(this);
         buildUi();
@@ -558,6 +559,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(
                 UiHelper.dp(this, 34), UiHelper.dp(this, 34));
         stLp.leftMargin = UiHelper.dp(this, 6);
+        stLp.rightMargin = UiHelper.dp(this, 4);
         settingsTopBtn.setLayoutParams(stLp);
         settingsTopBtn.setElevation(UiHelper.dp(this, 2));
         settingsTopBtn.setOnClickListener(new View.OnClickListener() {
@@ -566,28 +568,6 @@ public class MainActivity extends Activity {
             }
         });
         topBar.addView(settingsTopBtn);
-
-        final TextView moreBtn = new TextView(this);
-        moreBtn.setText("⋮");
-        moreBtn.setTextSize(18);
-        moreBtn.setTypeface(null, Typeface.BOLD);
-        moreBtn.setTextColor(Color.parseColor("#C084FC"));
-        moreBtn.setGravity(Gravity.CENTER);
-        moreBtn.setBackground(UiHelper.makeGradientCard(
-                this,
-                UiHelper.blendColor(UiHelper.BG_ELEVATED, Color.parseColor("#7C3AED"), 0.25f),
-                UiHelper.BG_ELEVATED,
-                UiHelper.withAlpha(Color.parseColor("#C084FC"), 120), 1, 18));
-        LinearLayout.LayoutParams mbLp = new LinearLayout.LayoutParams(
-                UiHelper.dp(this, 34), UiHelper.dp(this, 34));
-        mbLp.leftMargin = UiHelper.dp(this, 6);
-        mbLp.rightMargin = UiHelper.dp(this, 4);
-        moreBtn.setLayoutParams(mbLp);
-        moreBtn.setElevation(UiHelper.dp(this, 2));
-        moreBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { showTopThreeDotMenu(moreBtn); }
-        });
-        topBar.addView(moreBtn);
         rootLayout.addView(topBar);
         rootLayout.addView(UiHelper.makeDivider(this));
 

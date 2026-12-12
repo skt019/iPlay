@@ -3978,7 +3978,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 this, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
             @Override
             public boolean onScale(ScaleGestureDetector d) {
-                if (isScreenLocked || isCurrentAudio()) return false;
+                if (isScreenLocked || isCurrentAudio() || !settings.isPinchZoomEnabled()) return false;
                 videoZoom = Math.max(1.0f, Math.min(3.0f, videoZoom * d.getScaleFactor()));
                 applyVideoTransform();
                 showHud(String.format(java.util.Locale.US, "🔍 %.2fx", videoZoom));
@@ -4021,7 +4021,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
             @Override
             public void onLongPress(MotionEvent e) {
-                if (isScreenLocked || isCurrentAudio()) return;
+                if (isScreenLocked || isCurrentAudio() || !settings.isHold2xSpeedEnabled()) return;
                 hold2xActive = true;
                 applyDirectSpeedPitch(2.0f, currentPitch);
                 showHud("⏩ 2.0x Hold Speed");
@@ -4634,9 +4634,12 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 if (totalTimeTv != null) totalTimeTv.setText(VideoItem.formatDuration(dur));
 
                 if (!httpLive) {
-                    int saved = settings.getSavedPosition(uriStr);
-                    if (saved > 2000 && saved < dur - 3000) {
-                        p.seekTo(saved);
+                    if (!p.consumeSuppressResumeRestore()) {
+                        int saved = settings.getSavedPosition(uriStr);
+                        if (saved > 2000 && saved < dur - 3000) {
+                            int rwMs = settings.getAutoRewindOnResumeSec() * 1000;
+                            p.seekTo(Math.max(0, saved - rwMs));
+                        }
                     }
                     requestAudioFocus();
                     p.start();
@@ -5765,7 +5768,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             musicPlayPauseBtn.setText(ssb);
         }
 
-        boolean keepScreen = isForeground && playing && !isCurrentAudio();
+        boolean keepScreen = isForeground && playing && (!isCurrentAudio() || settings.isKeepScreenAwakeInMusic());
         if (keepScreen) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         } else {

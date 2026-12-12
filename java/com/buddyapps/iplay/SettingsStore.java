@@ -255,6 +255,28 @@ public class SettingsStore {
         prefs.edit().putFloat("audio_pitch", Math.max(0.5f, Math.min(2.0f, p))).apply();
     }
 
+    public boolean isHold2xSpeedEnabled() { return prefs.getBoolean("hold_2x_speed", true); }
+    public void setHold2xSpeedEnabled(boolean b) { prefs.edit().putBoolean("hold_2x_speed", b).apply(); }
+
+    public boolean isPinchZoomEnabled() { return prefs.getBoolean("pinch_zoom_enabled", true); }
+    public void setPinchZoomEnabled(boolean b) { prefs.edit().putBoolean("pinch_zoom_enabled", b).apply(); }
+
+    public boolean isKeepScreenAwakeInMusic() { return prefs.getBoolean("keep_screen_music", false); }
+    public void setKeepScreenAwakeInMusic(boolean b) { prefs.edit().putBoolean("keep_screen_music", b).apply(); }
+
+    public int getDefaultStartupTab() {
+        int t = prefs.getInt("default_startup_tab", 0);
+        return (t >= 0 && t <= 5) ? t : 0;
+    }
+    public void setDefaultStartupTab(int tabIdx) {
+        prefs.edit().putInt("default_startup_tab", Math.max(0, Math.min(5, tabIdx))).apply();
+    }
+
+    public int getAutoRewindOnResumeSec() { return prefs.getInt("auto_rewind_resume_sec", 0); }
+    public void setAutoRewindOnResumeSec(int sec) {
+        prefs.edit().putInt("auto_rewind_resume_sec", Math.max(0, Math.min(10, sec))).apply();
+    }
+
     public java.util.List<String> getVideoBookmarks(String uri) {
         java.util.List<String> out = new java.util.ArrayList<>();
         if (uri == null) return out;

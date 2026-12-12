@@ -676,9 +676,11 @@ public class MusicPlaybackService extends Service {
                 if (mediaPlayer != p) return;
                 isPrepared = true;
                 int dur = Math.max(0, p.getDuration());
-                int saved = settings.getSavedPosition(uriStr);
-                if (saved > 2000 && saved < dur - 3000) {
-                    p.seekTo(saved);
+                if (!p.consumeSuppressResumeRestore()) {
+                    int saved = settings.getSavedPosition(uriStr);
+                    if (saved > 2000 && saved < dur - 3000) {
+                        p.seekTo(saved);
+                    }
                 }
                 int sid = p.getAudioSessionId();
                 if (atmosEngine != null) {
