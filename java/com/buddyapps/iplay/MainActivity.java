@@ -75,6 +75,7 @@ public class MainActivity extends Activity {
     private static final int REQ_HIDE_TO_PRIVATE = 2003;
     private static final int REQ_PICK_VIDEO_FILE = 2004;
     private static final int REQ_PICK_SAF_FOLDER = 2005;
+    private static final int REQ_VOICE_CONTROL = 2006;
 
     private static final int TAB_RECENT = 0;
     private static final int TAB_FOLDERS = 1;
@@ -82,6 +83,7 @@ public class MainActivity extends Activity {
     private static final int TAB_PLAYLISTS = 3;
     private static final int TAB_IPTV = 4;
     private static final int TAB_ALL = 5;
+    private static final int TAB_RADIO = 6;
 
     private static final int RECENT_ALL = 0;
     private static final int RECENT_DOWNLOADS = 1;
@@ -111,11 +113,34 @@ public class MainActivity extends Activity {
     private PlaylistStore playlistStore;
     private PrivateVaultStore privateVault;
     private IptvStore iptvStore;
+    private EpgStore epgStore;
+    private RadioStore radioStore;
     private SettingsStore settings;
     private String iptvCategoryFilter = "All";
     private boolean iptvFavOnly = false;
     private boolean iptvAutoSyncedOnce = false;
-    private int iptvViewMode = 0; // 0=Guide, 1=Live
+    private int iptvViewMode = 0; // 0=Categories, 1=Live, 2=TV Guide
+    private int epgDayOffset = 0;
+    private boolean epgLiveOnly = false;
+    private boolean epgSyncing = false;
+    private String radioCategory = "India";
+    private boolean radioLoading = false;
+    private final List<RadioStore.Station> radioStations = new ArrayList<>();
+    private final Runnable throttledMetaRefreshRunnable = new Runnable() {
+        private boolean scheduled = false;
+        @Override public void run() {
+            if (scheduled) return;
+            scheduled = true;
+            mainHandler.postDelayed(new Runnable() {
+                @Override public void run() {
+                    scheduled = false;
+                    if (!isFinishing() && !isDestroyed() && listAdapter != null) {
+                        listAdapter.notifyDataSetChanged();
+                    }
+                }
+            }, 280L);
+        }
+    };
     private final List<Integer> tabHistory = new ArrayList<>();
     private long lastBackExitTapMs = 0L;
     private MediaRepository.LibraryData library = new MediaRepository.LibraryData();
@@ -178,15 +203,16 @@ public class MainActivity extends Activity {
     private TextView miniTitleTv;
     private TextView miniSubTv;
     private TextView miniPlayPauseBtn;
-    private final LinearLayout[] navTabs = new LinearLayout[6];
-    private final Nav3dIconView[] navIcons = new Nav3dIconView[6];
-    private final TextView[] navLabels = new TextView[6];
+    private final LinearLayout[] navTabs = new LinearLayout[7];
+    private final Nav3dIconView[] navIcons = new Nav3dIconView[7];
+    private final TextView[] navLabels = new TextView[7];
 
     private static final int GRID_MEDIA = 0;
     private static final int GRID_FOLDER = 1;
     private static final int GRID_PLAYLIST = 2;
     private static final int GRID_IPTV_CHANNEL = 3;
     private static final int GRID_IPTV_CATEGORY = 4;
+    private static final int GRID_EPG_GUIDE = 5;
 
     private static class GridRow {
         final int type;
@@ -219,6 +245,8 @@ public class MainActivity extends Activity {
         playlistStore = new PlaylistStore(this);
         privateVault = new PrivateVaultStore(this);
         iptvStore = new IptvStore(this);
+        epgStore = new EpgStore(this);
+        radioStore = new RadioStore(this);
         settings = new SettingsStore(this);
         folderMediaFilter = settings.getFolderMediaFilter();
         activeTab = settings.getDefaultStartupTab();
@@ -656,6 +684,24 @@ public class MainActivity extends Activity {
         searchWrap.addView(clearSearchTv);
         searchControlRow.addView(searchWrap);
 
+        TextView voiceControlBtn = new TextView(this);
+        voiceControlBtn.setText("🎙");
+        voiceControlBtn.setTextSize(17f);
+        voiceControlBtn.setGravity(Gravity.CENTER);
+        voiceControlBtn.setContentDescription("Voice search and playback commands");
+        voiceControlBtn.setTextColor(UiHelper.ACCENT);
+        voiceControlBtn.setBackground(UiHelper.makeGradientCard(
+                this, UiHelper.blendColor(UiHelper.BG_ELEVATED, UiHelper.ACCENT, 0.18f),
+                UiHelper.BG_ELEVATED, UiHelper.withAlpha(UiHelper.ACCENT, 115), 1, 15));
+        LinearLayout.LayoutParams voiceLp = new LinearLayout.LayoutParams(
+                UiHelper.dp(this, 42), UiHelper.dp(this, 42));
+        voiceLp.leftMargin = UiHelper.dp(this, 6);
+        voiceControlBtn.setLayoutParams(voiceLp);
+        voiceControlBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { startVoiceControl(); }
+        });
+        searchControlRow.addView(voiceControlBtn);
+
         viewModeBtn = new TextView(this);
         viewModeBtn.setTextSize(12);
         viewModeBtn.setTypeface(null, Typeface.BOLD);
@@ -968,8 +1014,8 @@ public class MainActivity extends Activity {
         navBar.setPadding(UiHelper.dp(this, 4), UiHelper.dp(this, 6),
                 UiHelper.dp(this, 4), UiHelper.dp(this, 12));
 
-        String[] labels = {"Recent", "Folders", "Music", "Playlists", "IPTV", "All"};
-        for (int i = 0; i < 6; i++) {
+        String[] labels = {"Recent", "Folders", "Music", "Playlists", "IPTV", "All", "Radio"};
+        for (int i = 0; i < 7; i++) {
             final int tabIdx = i;
             LinearLayout tabItem = new LinearLayout(this);
             tabItem.setOrientation(LinearLayout.VERTICAL);
@@ -1494,7 +1540,7 @@ public class MainActivity extends Activity {
     }
 
     private void refreshNavStyle() {
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < 7; i++) {
             boolean sel = i == activeTab;
             navIcons[i].setSelectedTab(sel);
             navIcons[i].animate().cancel();
@@ -1965,17 +2011,17 @@ public class MainActivity extends Activity {
                         @Override public void run() { syncIptvChannelsAsync(false); }
                     });
 
-            // Live / Favourite tabs (Guide is integrated directly inside Live)
+            // Live / Favourite / TV Guide tabs
             LinearLayout modeRow = new LinearLayout(this);
             modeRow.setOrientation(LinearLayout.HORIZONTAL);
             LinearLayout.LayoutParams mrLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             mrLp.topMargin = UiHelper.dp(this, 8);
             modeRow.setLayoutParams(mrLp);
-            TextView liveTab = UiHelper.makePill(this, "📺 Live", !iptvFavOnly);
+            TextView liveTab = UiHelper.makePill(this, "📺 Live", !iptvFavOnly && iptvViewMode != 2);
             liveTab.setMinHeight(UiHelper.dp(this, 44));
             LinearLayout.LayoutParams lmLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            lmLp.rightMargin = UiHelper.dp(this, 6);
+            lmLp.rightMargin = UiHelper.dp(this, 5);
             liveTab.setLayoutParams(lmLp);
             liveTab.setGravity(Gravity.CENTER);
             liveTab.setPadding(0, UiHelper.dp(this, 9), 0, UiHelper.dp(this, 9));
@@ -1990,10 +2036,11 @@ public class MainActivity extends Activity {
             });
             modeRow.addView(liveTab);
 
-            String favTabLabel = favCount > 0 ? ("★ Favourite (" + favCount + ")") : "★ Favourite";
-            TextView favTab = UiHelper.makePill(this, favTabLabel, iptvFavOnly);
+            String favTabLabel = favCount > 0 ? ("★ Fav (" + favCount + ")") : "★ Favourite";
+            TextView favTab = UiHelper.makePill(this, favTabLabel, iptvFavOnly && iptvViewMode != 2);
             favTab.setMinHeight(UiHelper.dp(this, 44));
             LinearLayout.LayoutParams fmLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            fmLp.rightMargin = UiHelper.dp(this, 5);
             favTab.setLayoutParams(fmLp);
             favTab.setGravity(Gravity.CENTER);
             favTab.setPadding(0, UiHelper.dp(this, 9), 0, UiHelper.dp(this, 9));
@@ -2007,7 +2054,90 @@ public class MainActivity extends Activity {
                 }
             });
             modeRow.addView(favTab);
+
+            TextView guideTab = UiHelper.makePill(this, "📅 TV Guide", iptvViewMode == 2);
+            guideTab.setMinHeight(UiHelper.dp(this, 44));
+            LinearLayout.LayoutParams gmLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            guideTab.setLayoutParams(gmLp);
+            guideTab.setGravity(Gravity.CENTER);
+            guideTab.setPadding(0, UiHelper.dp(this, 9), 0, UiHelper.dp(this, 9));
+            guideTab.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    iptvFavOnly = false;
+                    iptvViewMode = 2;
+                    rebuildSubHeader();
+                    rebuildVisibleRows();
+                }
+            });
+            modeRow.addView(guideTab);
             subHeaderBox.addView(modeRow);
+
+            if (iptvViewMode == 2) {
+                LinearLayout epgBar = new LinearLayout(this);
+                epgBar.setOrientation(LinearLayout.HORIZONTAL);
+                epgBar.setGravity(Gravity.CENTER_VERTICAL);
+                LinearLayout.LayoutParams ebLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                ebLp.topMargin = UiHelper.dp(this, 8);
+                epgBar.setLayoutParams(ebLp);
+
+                TextView dayChip = UiHelper.makePill(this, epgDayOffset == 0 ? "📅 Today ▾" : "📅 Tomorrow ▾", false);
+                dayChip.setTextSize(11f);
+                dayChip.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        epgDayOffset = (epgDayOffset == 0) ? 1 : 0;
+                        rebuildSubHeader();
+                        rebuildVisibleRows();
+                    }
+                });
+                epgBar.addView(dayChip);
+
+                TextView nowChip = UiHelper.makePill(this, "🕒 Now", epgLiveOnly);
+                nowChip.setTextSize(11f);
+                LinearLayout.LayoutParams ncLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                ncLp.leftMargin = UiHelper.dp(this, 6);
+                nowChip.setLayoutParams(ncLp);
+                nowChip.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        epgLiveOnly = !epgLiveOnly;
+                        rebuildSubHeader();
+                        rebuildVisibleRows();
+                    }
+                });
+                epgBar.addView(nowChip);
+
+                TextView catBtn = UiHelper.makePill(this,
+                        "All".equalsIgnoreCase(iptvCategoryFilter) ? "All channels ▾" : iptvCategoryFilter + " ▾", false);
+                catBtn.setTextSize(11f);
+                LinearLayout.LayoutParams cbLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                cbLp.leftMargin = UiHelper.dp(this, 6);
+                catBtn.setLayoutParams(cbLp);
+                catBtn.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { showEpgCategoryPicker(); }
+                });
+                epgBar.addView(catBtn);
+
+                View sp = new View(this);
+                sp.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
+                epgBar.addView(sp);
+
+                TextView addEpgBtn = new TextView(this);
+                addEpgBtn.setText(epgSyncing ? "Syncing…" : (epgStore.hasProgramsCached() ? "🔄 EPG" : "Add EPG"));
+                addEpgBtn.setTextColor(Color.parseColor("#042F2E"));
+                addEpgBtn.setTextSize(11f);
+                addEpgBtn.setTypeface(null, Typeface.BOLD);
+                addEpgBtn.setPadding(UiHelper.dp(this, 12), UiHelper.dp(this, 7),
+                        UiHelper.dp(this, 12), UiHelper.dp(this, 7));
+                addEpgBtn.setBackground(UiHelper.roundRectPx(this, Color.parseColor("#6EE7B7"), 18));
+                addEpgBtn.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { showAddEpgDialog(); }
+                });
+                epgBar.addView(addEpgBtn);
+                subHeaderBox.addView(epgBar);
+                return;
+            }
 
             if (!iptvFavOnly) {
                 HorizontalScrollView catScroll = new HorizontalScrollView(this);
@@ -2184,6 +2314,50 @@ public class MainActivity extends Activity {
                 }
                 recScroll.addView(recRow);
                 subHeaderBox.addView(recScroll);
+            }
+
+        } else if (activeTab == TAB_RADIO) {
+            addProHeroCard("📻",
+                    "Live Radio • World & India",
+                    radioStations.size() + " stations • Stream & Record live FM/AM",
+                    UiHelper.withAlpha(Color.parseColor("#10B981"), UiHelper.isLightTheme(this) ? 30 : 48),
+                    UiHelper.withAlpha(UiHelper.ACCENT, UiHelper.isLightTheme(this) ? 28 : 42),
+                    Color.parseColor("#6EE7B7"),
+                    "🔄 Refresh", new Runnable() {
+                        @Override public void run() { loadRadioStationsAsync(); }
+                    },
+                    null, null);
+
+            HorizontalScrollView rScroll = new HorizontalScrollView(this);
+            rScroll.setHorizontalScrollBarEnabled(false);
+            LinearLayout.LayoutParams rsLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rsLp.topMargin = UiHelper.dp(this, 8);
+            rScroll.setLayoutParams(rsLp);
+            LinearLayout rChips = new LinearLayout(this);
+            rChips.setOrientation(LinearLayout.HORIZONTAL);
+            final String[] rCats = {"India", "Hindi", "News", "Lo-Fi", "Jazz", "Top Global", "★ Saved"};
+            for (int i = 0; i < rCats.length; i++) {
+                final String rc = rCats[i];
+                TextView p = UiHelper.makePill(this, rc, rc.equals(radioCategory));
+                p.setTextSize(11f);
+                p.setMinHeight(UiHelper.dp(this, 40));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                if (i > 0) lp.leftMargin = UiHelper.dp(this, 6);
+                p.setLayoutParams(lp);
+                p.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        radioCategory = rc;
+                        loadRadioStationsAsync();
+                    }
+                });
+                rChips.addView(p);
+            }
+            rScroll.addView(rChips);
+            subHeaderBox.addView(rScroll);
+            if (radioStations.isEmpty() && !radioLoading) {
+                loadRadioStationsAsync();
             }
 
         } else if (activeTab == TAB_ALL) {
@@ -2744,6 +2918,7 @@ public class MainActivity extends Activity {
             case TAB_PLAYLISTS: return "Playlists & Favourites";
             case TAB_IPTV: return "IPTV";
             case TAB_ALL: return "Videos";
+            case TAB_RADIO: return "Radio";
             default: return "Recent";
         }
     }
@@ -2993,25 +3168,103 @@ public class MainActivity extends Activity {
             }
 
         } else if (activeTab == TAB_IPTV) {
-            boolean liveCategoriesHome = !iptvFavOnly && (iptvViewMode == 0)
-                    && "All".equalsIgnoreCase(iptvCategoryFilter) && searchQuery.isEmpty();
-            if (liveCategoriesHome) {
-                // JioTV-style categories inside Live tab
-                rawItems.addAll(iptvStore.getCategorySummaries());
-                rowType = GRID_IPTV_CATEGORY;
+            if (iptvViewMode == 2) {
+                if (!epgStore.hasProgramsCached()) {
+                    emptyTv.setText("No EPG added.\nAdd an EPG (XMLTV) source to fill the guide with programmes.\nTap 'Add EPG' above to load India / JioTV XMLTV.");
+                } else {
+                    List<IptvStore.Channel> chs = iptvStore.getChannelsOrdered(iptvCategoryFilter, "", false);
+                    List<EpgStore.ChannelGuide> guides = epgStore.buildChannelGuides(
+                            chs, epgDayOffset, searchQuery, epgLiveOnly);
+                    rawItems.addAll(guides);
+                    rowType = GRID_EPG_GUIDE;
+                    emptyTv.setText(epgLiveOnly
+                            ? "No live programmes airing right now for this filter."
+                            : "No matching TV Guide programmes found.");
+                }
             } else {
-                // All channels / category drilldown / search / Favourite tab
-                rawItems.addAll(iptvStore.getChannelsOrdered(iptvCategoryFilter, searchQuery, iptvFavOnly));
-                rowType = GRID_IPTV_CHANNEL;
+                boolean liveCategoriesHome = !iptvFavOnly && (iptvViewMode == 0)
+                        && "All".equalsIgnoreCase(iptvCategoryFilter) && searchQuery.isEmpty();
+                if (liveCategoriesHome) {
+                    // JioTV-style categories inside Live tab
+                    rawItems.addAll(iptvStore.getCategorySummaries());
+                    rowType = GRID_IPTV_CATEGORY;
+                } else {
+                    // All channels / category drilldown / search / Favourite tab
+                    rawItems.addAll(iptvStore.getChannelsOrdered(iptvCategoryFilter, searchQuery, iptvFavOnly));
+                    rowType = GRID_IPTV_CHANNEL;
+                }
+                if (iptvStore.getSourceUrls().isEmpty() && iptvStore.getTotalChannelCount() == 0) {
+                    emptyTv.setText("No IPTV source. Tap 🌐 URL to add an M3U URL, or Sync to load channels.");
+                } else if (liveCategoriesHome) {
+                    emptyTv.setText("No categories yet. Tap 🔄 Sync to load Live TV channels.");
+                } else {
+                    emptyTv.setText(iptvFavOnly
+                            ? "No favourite channels yet. Tap ☆ on any channel in Live to add it here."
+                            : "No channels found. Tap 🔄 Sync or try another category.");
+                }
             }
-            if (iptvStore.getSourceUrls().isEmpty() && iptvStore.getTotalChannelCount() == 0) {
-                emptyTv.setText("No IPTV source. Tap 🌐 URL to add an M3U URL, or Sync to load channels.");
-            } else if (liveCategoriesHome) {
-                emptyTv.setText("No categories yet. Tap 🔄 Sync to load Live TV channels.");
-            } else {
-                emptyTv.setText(iptvFavOnly
-                        ? "No favourite channels yet. Tap ☆ on any channel in Live to add it here."
-                        : "No channels found. Tap 🔄 Sync or try another category.");
+
+        } else if (activeTab == TAB_RADIO) {
+            String q = searchQuery.toLowerCase(java.util.Locale.US);
+            for (RadioStore.Station st : radioStations) {
+                if (!q.isEmpty()) {
+                    String hay = (st.name + " " + st.country + " " + st.tags).toLowerCase(java.util.Locale.US);
+                    if (!hay.contains(q)) continue;
+                }
+                VideoItem vi = new VideoItem();
+                vi.isAudio = true;
+                vi.uriString = st.streamUrl;
+                vi.title = st.name;
+                vi.artist = (st.country != null && !st.country.isEmpty() ? st.country : "Radio")
+                        + (st.bitrate > 0 ? " • " + st.bitrate + "kbps" : "");
+                vi.folderName = (st.tags != null && !st.tags.isEmpty()) ? st.tags : "Live Radio";
+                rawItems.add(vi);
+            }
+            emptyTv.setText(radioLoading ? "Loading live radio stations…"
+                    : "No radio stations found. Tap a category chip above to load.");
+
+        } else if (activeTab == TAB_RADIO) {
+            addProHeroCard("📻",
+                    "Live Radio • World & India",
+                    radioStations.size() + " stations • Stream & Record live FM/AM",
+                    UiHelper.withAlpha(Color.parseColor("#10B981"), UiHelper.isLightTheme(this) ? 30 : 48),
+                    UiHelper.withAlpha(UiHelper.ACCENT, UiHelper.isLightTheme(this) ? 28 : 42),
+                    Color.parseColor("#6EE7B7"),
+                    "🔄 Refresh", new Runnable() {
+                        @Override public void run() { loadRadioStationsAsync(); }
+                    },
+                    null, null);
+
+            HorizontalScrollView rScroll = new HorizontalScrollView(this);
+            rScroll.setHorizontalScrollBarEnabled(false);
+            LinearLayout.LayoutParams rsLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rsLp.topMargin = UiHelper.dp(this, 8);
+            rScroll.setLayoutParams(rsLp);
+            LinearLayout rChips = new LinearLayout(this);
+            rChips.setOrientation(LinearLayout.HORIZONTAL);
+            final String[] rCats = {"India", "Hindi", "News", "Lo-Fi", "Jazz", "Top Global", "★ Saved"};
+            for (int i = 0; i < rCats.length; i++) {
+                final String rc = rCats[i];
+                TextView p = UiHelper.makePill(this, rc, rc.equals(radioCategory));
+                p.setTextSize(11f);
+                p.setMinHeight(UiHelper.dp(this, 40));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                if (i > 0) lp.leftMargin = UiHelper.dp(this, 6);
+                p.setLayoutParams(lp);
+                p.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        radioCategory = rc;
+                        loadRadioStationsAsync();
+                    }
+                });
+                rChips.addView(p);
+            }
+            rScroll.addView(rChips);
+            subHeaderBox.addView(rScroll);
+            if (radioStations.isEmpty() && !radioLoading) {
+                loadRadioStationsAsync();
             }
 
         } else if (activeTab == TAB_ALL) {
@@ -3024,11 +3277,11 @@ public class MainActivity extends Activity {
             else if (o instanceof IptvStore.Channel) cachedChannelList.add((IptvStore.Channel) o);
         }
 
-        int cols = getActiveTabColumns();
+        int cols = (rowType == GRID_EPG_GUIDE) ? 1 : getActiveTabColumns();
         appendChunkedRows(rawItems, rowType, cols);
 
         listAdapter.notifyDataSetChanged();
-        if (hasAnyMediaPermission() || activeTab == TAB_IPTV) {
+        if (hasAnyMediaPermission() || activeTab == TAB_IPTV || activeTab == TAB_RADIO) {
             emptyTv.setVisibility(rawItems.isEmpty() ? View.VISIBLE : View.GONE);
         }
     }
@@ -3198,7 +3451,17 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQ_DELETE_MEDIA) {
+        if (requestCode == REQ_VOICE_CONTROL) {
+            if (resultCode == RESULT_OK && data != null) {
+                ArrayList<String> matches = data.getStringArrayListExtra(
+                        android.speech.RecognizerIntent.EXTRA_RESULTS);
+                if (matches != null && !matches.isEmpty()) {
+                    handleVoiceCommand(matches.get(0));
+                } else {
+                    Toast.makeText(this, "No voice command recognized", Toast.LENGTH_SHORT).show();
+                }
+            }
+        } else if (requestCode == REQ_DELETE_MEDIA) {
             if (resultCode == RESULT_OK) {
                 if (pendingDeleteItem != null) {
                     MediaRepository.purgeItemsFromPlaylists(this, Collections.singletonList(pendingDeleteItem));
@@ -3251,6 +3514,127 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "Folder added — scanning .rmvb & video files…", Toast.LENGTH_SHORT).show();
             reloadLibraryAsync(false);
         }
+    }
+
+    private void startVoiceControl() {
+        Intent intent = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, java.util.Locale.getDefault());
+        intent.putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT,
+                "Say a command or search for a song, video, or channel");
+        intent.putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        try {
+            startActivityForResult(intent, REQ_VOICE_CONTROL);
+        } catch (android.content.ActivityNotFoundException e) {
+            Toast.makeText(this, "No speech recognition service is available on this device",
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void handleVoiceCommand(String spokenText) {
+        if (spokenText == null || spokenText.trim().isEmpty()) {
+            Toast.makeText(this, "No voice command recognized", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final String command = spokenText.trim().toLowerCase(java.util.Locale.US);
+        if (command.equals("pause")) {
+            MusicPlaybackService svc = MusicPlaybackService.getInstance();
+            if (svc != null && svc.isPlaying()) {
+                MusicPlaybackService.sendAction(this, MusicPlaybackService.ACTION_TOGGLE);
+            } else {
+                Toast.makeText(this, "Music is already paused", Toast.LENGTH_SHORT).show();
+            }
+            return;
+        }
+        if (command.equals("play") || command.equals("resume") || command.equals("continue")) {
+            MusicPlaybackService svc = MusicPlaybackService.getInstance();
+            if (svc != null && svc.hasQueue() && !svc.isPlaying()) {
+                MusicPlaybackService.sendAction(this, MusicPlaybackService.ACTION_TOGGLE);
+            } else if (svc == null || !svc.hasQueue()) {
+                Toast.makeText(this, "Start a song first, then use voice playback controls",
+                        Toast.LENGTH_SHORT).show();
+            }
+            return;
+        }
+        if (command.equals("toggle playback")) {
+            MusicPlaybackService.sendAction(this, MusicPlaybackService.ACTION_TOGGLE);
+            return;
+        }
+        if (command.equals("next") || command.equals("next song") || command.equals("next track")
+                || command.equals("skip")) {
+            MusicPlaybackService.sendAction(this, MusicPlaybackService.ACTION_NEXT);
+            return;
+        }
+        if (command.equals("previous") || command.equals("previous song")
+                || command.equals("previous track") || command.equals("go back")) {
+            MusicPlaybackService.sendAction(this, MusicPlaybackService.ACTION_PREV);
+            return;
+        }
+        if (command.equals("stop") || command.equals("stop music") || command.equals("stop playback")) {
+            MusicPlaybackService.stopPlayback(this);
+            return;
+        }
+        if (command.contains("radio")) {
+            radioCategory = "India";
+            switchTabInternal(TAB_RADIO, true);
+            if (!radioLoading) loadRadioStationsAsync();
+            return;
+        }
+        if (command.contains("tv guide") || command.contains("iptv") || command.contains("live tv")) {
+            iptvViewMode = 2;
+            iptvFavOnly = false;
+            iptvCategoryFilter = "All";
+            switchTabInternal(TAB_IPTV, true);
+            return;
+        }
+        if (command.contains("music") || command.contains("songs")) {
+            switchTabInternal(TAB_MUSIC, true);
+            return;
+        }
+        if (command.contains("video") || command.contains("movies")) {
+            switchTabInternal(TAB_ALL, true);
+            return;
+        }
+        if (command.startsWith("play ")) {
+            String titleQuery = command.substring("play ".length()).trim();
+            VideoItem match = findVoiceMediaMatch(titleQuery);
+            if (match != null) {
+                List<VideoItem> queue = match.isAudio ? library.allMusic : library.allVideos;
+                int index = queue.indexOf(match);
+                if (index >= 0) {
+                    openPlayer(queue, index);
+                    return;
+                }
+            }
+        }
+
+        String query = command;
+        if (query.startsWith("search for ")) query = query.substring("search for ".length()).trim();
+        else if (query.startsWith("search ")) query = query.substring("search ".length()).trim();
+        else if (query.startsWith("find ")) query = query.substring("find ".length()).trim();
+        if (!query.isEmpty()) {
+            searchEt.setText(query);
+            searchEt.setSelection(searchEt.length());
+            Toast.makeText(this, "Searching for " + query, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private VideoItem findVoiceMediaMatch(String titleQuery) {
+        if (titleQuery == null || titleQuery.trim().isEmpty()) return null;
+        String q = titleQuery.trim().toLowerCase(java.util.Locale.US);
+        VideoItem partial = null;
+        List<List<VideoItem>> sources = new ArrayList<>();
+        sources.add(library.allMusic);
+        sources.add(library.allVideos);
+        for (List<VideoItem> source : sources) {
+            for (VideoItem item : source) {
+                String title = item.title != null ? item.title.toLowerCase(java.util.Locale.US) : "";
+                if (title.equals(q)) return item;
+                if (partial == null && (title.startsWith(q) || title.contains(q))) partial = item;
+            }
+        }
+        return partial;
     }
 
     private void addLegacyFormatAccessStrip() {
@@ -3571,7 +3955,7 @@ public class MainActivity extends Activity {
             return (position >= 0 && position < displayRows.size()) ? displayRows.get(position) : null;
         }
         @Override public long getItemId(int position) { return position; }
-        @Override public int getViewTypeCount() { return 5; }
+        @Override public int getViewTypeCount() { return 6; }
 
         @Override
         public int getItemViewType(int position) {
@@ -3591,6 +3975,7 @@ public class MainActivity extends Activity {
                 case GRID_PLAYLIST: return bindPlaylistGridRow(row, convertView);
                 case GRID_IPTV_CHANNEL: return bindIptvGridRow(row, convertView);
                 case GRID_IPTV_CATEGORY: return bindIptvCategoryGridRow(row, convertView);
+                case GRID_EPG_GUIDE: return bindEpgGuideRow(row, convertView);
                 default: return bindMediaGridRow(row, convertView);
             }
         }
@@ -3638,6 +4023,10 @@ public class MainActivity extends Activity {
                     IptvCategoryHolder ch = createIptvCategoryCell(cols);
                     slot = ch.card;
                     cellHolder = ch;
+                } else if (type == GRID_EPG_GUIDE) {
+                    EpgGuideHolder eh = createEpgGuideCell();
+                    slot = eh.card;
+                    cellHolder = eh;
                 } else {
                     MediaHolder mh = createMediaCell(cols);
                     slot = mh.card;
@@ -3917,11 +4306,10 @@ public class MainActivity extends Activity {
                 }
                 h.noteTv.setText(v.isAudio ? "♫" : "🎬");
                 h.noteTv.setVisibility(View.VISIBLE);
-                ThumbnailLoader.load(MainActivity.this, v, h.iv);
+                ThumbnailLoader.load(MainActivity.this, v, h.iv, throttledMetaRefreshRunnable);
 
                 if (!v.isAudio && v.durationMs <= 0) {
-                    String fmt = v.getFormatBadge();
-                    h.durBadge.setText(fmt.isEmpty() ? "VIDEO" : fmt);
+                    h.durBadge.setText("--:--");
                 } else {
                     h.durBadge.setText(VideoItem.formatDuration(v.durationMs));
                 }
@@ -4705,6 +5093,141 @@ public class MainActivity extends Activity {
             }
             return grh.rowRoot;
         }
+
+        private final class EpgGuideHolder {
+            LinearLayout card;
+            TextView channelTv;
+            TextView groupTv;
+            TextView goLiveBtn;
+            TextView nowTitleTv;
+            TextView nowTimeTv;
+            TextView nextTv;
+            EpgStore.ChannelGuide boundGuide;
+        }
+
+        private EpgGuideHolder createEpgGuideCell() {
+            final EpgGuideHolder h = new EpgGuideHolder();
+            h.card = new LinearLayout(MainActivity.this);
+            h.card.setOrientation(LinearLayout.VERTICAL);
+            h.card.setBackground(UiHelper.borderedRectPx(
+                    MainActivity.this, UiHelper.BG_CARD, UiHelper.BORDER_SUBTLE, 1, 14));
+            h.card.setPadding(UiHelper.dp(MainActivity.this, 13), UiHelper.dp(MainActivity.this, 11),
+                    UiHelper.dp(MainActivity.this, 13), UiHelper.dp(MainActivity.this, 11));
+
+            LinearLayout topRow = new LinearLayout(MainActivity.this);
+            topRow.setOrientation(LinearLayout.HORIZONTAL);
+            topRow.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout chCol = new LinearLayout(MainActivity.this);
+            chCol.setOrientation(LinearLayout.VERTICAL);
+            chCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            h.channelTv = new TextView(MainActivity.this);
+            h.channelTv.setTextColor(UiHelper.TEXT_PRIMARY);
+            h.channelTv.setTextSize(14.5f);
+            h.channelTv.setTypeface(null, Typeface.BOLD);
+            h.channelTv.setSingleLine(true);
+            h.channelTv.setEllipsize(TextUtils.TruncateAt.END);
+            chCol.addView(h.channelTv);
+
+            h.groupTv = new TextView(MainActivity.this);
+            h.groupTv.setTextColor(UiHelper.TEXT_SECONDARY);
+            h.groupTv.setTextSize(11f);
+            h.groupTv.setSingleLine(true);
+            chCol.addView(h.groupTv);
+            topRow.addView(chCol);
+
+            h.goLiveBtn = new TextView(MainActivity.this);
+            h.goLiveBtn.setText("● Go Live");
+            h.goLiveBtn.setTextColor(Color.parseColor("#042F2E"));
+            h.goLiveBtn.setTextSize(11.5f);
+            h.goLiveBtn.setTypeface(null, Typeface.BOLD);
+            h.goLiveBtn.setPadding(UiHelper.dp(MainActivity.this, 11), UiHelper.dp(MainActivity.this, 6),
+                    UiHelper.dp(MainActivity.this, 11), UiHelper.dp(MainActivity.this, 6));
+            h.goLiveBtn.setBackground(UiHelper.roundRectPx(MainActivity.this, Color.parseColor("#6EE7B7"), 16));
+            h.goLiveBtn.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    if (h.boundGuide != null) playIptvChannel(h.boundGuide.channel);
+                }
+            });
+            topRow.addView(h.goLiveBtn);
+            h.card.addView(topRow);
+
+            h.nowTitleTv = new TextView(MainActivity.this);
+            h.nowTitleTv.setTextColor(Color.parseColor("#6EE7B7"));
+            h.nowTitleTv.setTextSize(13f);
+            h.nowTitleTv.setTypeface(null, Typeface.BOLD);
+            h.nowTitleTv.setMaxLines(2);
+            h.nowTitleTv.setEllipsize(TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams ntLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            ntLp.topMargin = UiHelper.dp(MainActivity.this, 7);
+            h.nowTitleTv.setLayoutParams(ntLp);
+            h.card.addView(h.nowTitleTv);
+
+            h.nowTimeTv = new TextView(MainActivity.this);
+            h.nowTimeTv.setTextColor(UiHelper.TEXT_SECONDARY);
+            h.nowTimeTv.setTextSize(11.5f);
+            h.card.addView(h.nowTimeTv);
+
+            h.nextTv = new TextView(MainActivity.this);
+            h.nextTv.setTextColor(UiHelper.TEXT_SECONDARY);
+            h.nextTv.setTextSize(11.5f);
+            h.nextTv.setMaxLines(2);
+            h.nextTv.setEllipsize(TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams nxLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            nxLp.topMargin = UiHelper.dp(MainActivity.this, 4);
+            h.nextTv.setLayoutParams(nxLp);
+            h.card.addView(h.nextTv);
+            h.card.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    if (h.boundGuide != null) playIptvChannel(h.boundGuide.channel);
+                }
+            });
+            return h;
+        }
+
+        private View bindEpgGuideRow(GridRow row, View convertView) {
+            GridRowHolder grh = ensureRowShell(row, convertView);
+            EpgGuideHolder h = (EpgGuideHolder) grh.holders[0];
+            if (row.items.isEmpty()) {
+                grh.slots[0].setVisibility(View.INVISIBLE);
+                return grh.rowRoot;
+            }
+            grh.slots[0].setVisibility(View.VISIBLE);
+            EpgStore.ChannelGuide g = (EpgStore.ChannelGuide) row.items.get(0);
+            h.boundGuide = g;
+            h.channelTv.setText("📺 " + g.channel.name);
+            h.groupTv.setText(g.channel.group != null ? g.channel.group : "Live TV");
+
+            if (g.liveNow != null) {
+                h.goLiveBtn.setVisibility(View.VISIBLE);
+                h.nowTitleTv.setText("NOW: " + g.liveNow.title);
+                h.nowTitleTv.setTextColor(Color.parseColor("#6EE7B7"));
+                h.nowTimeTv.setText(EpgStore.formatTimeRange(g.liveNow.startMs, g.liveNow.stopMs));
+                h.nowTimeTv.setVisibility(View.VISIBLE);
+            } else if (!g.programs.isEmpty()) {
+                EpgStore.Program first = g.programs.get(0);
+                h.goLiveBtn.setVisibility(View.GONE);
+                h.nowTitleTv.setText(first.title);
+                h.nowTitleTv.setTextColor(UiHelper.TEXT_PRIMARY);
+                h.nowTimeTv.setText(EpgStore.formatTimeRange(first.startMs, first.stopMs));
+                h.nowTimeTv.setVisibility(View.VISIBLE);
+            } else {
+                h.goLiveBtn.setVisibility(View.GONE);
+                h.nowTitleTv.setText("Tap to watch channel");
+                h.nowTitleTv.setTextColor(UiHelper.TEXT_SECONDARY);
+                h.nowTimeTv.setVisibility(View.GONE);
+            }
+            if (g.upNext != null) {
+                h.nextTv.setText("Next: " + EpgStore.formatTimeRange(g.upNext.startMs, g.upNext.stopMs)
+                        + " • " + g.upNext.title);
+                h.nextTv.setVisibility(View.VISIBLE);
+            } else {
+                h.nextTv.setVisibility(View.GONE);
+            }
+            return grh.rowRoot;
+        }
     }
 
     private int iptvCategoryTint(String name) {
@@ -5356,9 +5879,12 @@ public class MainActivity extends Activity {
             } else if (tabIndex == 4) {
                 topCol = selected ? Color.parseColor("#FB7185") : Color.parseColor("#F43F5E");
                 botCol = selected ? Color.parseColor("#9333EA") : Color.parseColor("#BE123C");
-            } else {
+            } else if (tabIndex == 5) {
                 topCol = selected ? Color.parseColor("#C084FC") : Color.parseColor("#A855F7");
                 botCol = selected ? Color.parseColor("#38BDF8") : Color.parseColor("#3B82F6");
+            } else {
+                topCol = selected ? Color.parseColor("#6EE7B7") : Color.parseColor("#10B981");
+                botCol = selected ? Color.parseColor("#38BDF8") : Color.parseColor("#0284C7");
             }
 
             // Soft 3D ambient floor shadow below icon
@@ -5507,7 +6033,7 @@ public class MainActivity extends Activity {
                 path.lineTo(cx + dp(0.2f), cy + dp(3.6f));
                 path.close();
                 canvas.drawPath(path, paint);
-            } else {
+            } else if (tabIndex == 5) {
                 // 3D Cinema Film Strip & Sprockets
                 paint.setShader(null);
                 paint.setColor(Color.argb(170, 15, 23, 42));
@@ -5531,8 +6057,135 @@ public class MainActivity extends Activity {
                 path.lineTo(cx - dp(2.8f), cy + dp(1.8f));
                 path.close();
                 canvas.drawPath(path, paint);
+            } else {
+                // 3D Radio Tower & Broadcast Waves
+                paint.setShader(null);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(dp(1.6f));
+                paint.setColor(topCol);
+                rf.set(cx - dp(9.5f), cy - dp(8.5f), cx + dp(9.5f), cy + dp(6.5f));
+                canvas.drawArc(rf, 210f, 120f, false, paint);
+                rf.set(cx - dp(6.0f), cy - dp(5.8f), cx + dp(6.0f), cy + dp(4.5f));
+                canvas.drawArc(rf, 210f, 120f, false, paint);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setShader(bodyGrad);
+                canvas.drawCircle(cx, cy - dp(1.2f), dp(2.6f), paint);
+                paint.setShader(null);
+                paint.setColor(Color.WHITE);
+                path.reset();
+                path.moveTo(cx, cy + dp(0.5f));
+                path.lineTo(cx - dp(4.2f), cy + dp(7.8f));
+                path.lineTo(cx + dp(4.2f), cy + dp(7.8f));
+                path.close();
+                canvas.drawPath(path, paint);
             }
         }
+    }
+
+    private void showEpgCategoryPicker() {
+        final List<String> cats = new ArrayList<>();
+        cats.add("All");
+        for (IptvStore.CategorySummary cs : iptvStore.getCategorySummaries()) {
+            if (!cats.contains(cs.name)) cats.add(cs.name);
+        }
+        final String[] arr = cats.toArray(new String[0]);
+        new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("TV Guide Channels")
+                .setItems(arr, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        iptvCategoryFilter = arr[which];
+                        rebuildSubHeader();
+                        rebuildVisibleRows();
+                    }
+                })
+                .show();
+    }
+
+    private void showAddEpgDialog() {
+        List<String> urls = epgStore.getEpgUrls();
+        String cur = urls.isEmpty() ? EpgStore.DEFAULT_INDIA_EPG_URL : android.text.TextUtils.join("\n", urls);
+        final EditText et = new EditText(this);
+        et.setText(cur);
+        et.setHint(EpgStore.DEFAULT_INDIA_EPG_URL);
+        et.setTextColor(UiHelper.TEXT_PRIMARY);
+        et.setHintTextColor(UiHelper.TEXT_SECONDARY);
+        et.setMinLines(2);
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setPadding(UiHelper.dp(this, 16), UiHelper.dp(this, 8), UiHelper.dp(this, 16), 0);
+        wrap.addView(et, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Add EPG (XMLTV) Source")
+                .setMessage("Enter XMLTV (.xml or .xml.gz) URL(s), one per line. Pre-filled with India EPG from GitHub:")
+                .setView(wrap)
+                .setPositiveButton("Save & Sync EPG", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        String raw = et.getText() != null ? et.getText().toString().trim() : "";
+                        List<String> list = new ArrayList<>();
+                        for (String line : raw.split("\n")) {
+                            String t = line.trim();
+                            if (!t.isEmpty()) list.add(t);
+                        }
+                        if (list.isEmpty()) {
+                            list.add(EpgStore.DEFAULT_INDIA_EPG_URL);
+                        }
+                        epgStore.saveEpgUrls(list);
+                        epgSyncing = true;
+                        rebuildSubHeader();
+                        Toast.makeText(MainActivity.this, "Syncing XMLTV TV Guide…", Toast.LENGTH_SHORT).show();
+                        bgExecutor.execute(new Runnable() {
+                            @Override public void run() {
+                                final int count = epgStore.syncEpgFromSources(
+                                        iptvStore.getChannelsOrdered("All", "", false));
+                                mainHandler.post(new Runnable() {
+                                    @Override public void run() {
+                                        epgSyncing = false;
+                                        if (isFinishing() || isDestroyed()) return;
+                                        rebuildSubHeader();
+                                        rebuildVisibleRows();
+                                        Toast.makeText(MainActivity.this,
+                                                count > 0 ? "Loaded " + count + " TV Guide programmes"
+                                                        : "Could not load XMLTV EPG",
+                                                Toast.LENGTH_LONG).show();
+                                    }
+                                });
+                            }
+                        });
+                    }
+                })
+                .setNeutralButton("Clear EPG", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        epgStore.clearEpg();
+                        rebuildSubHeader();
+                        rebuildVisibleRows();
+                        Toast.makeText(MainActivity.this, "EPG cleared", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void loadRadioStationsAsync() {
+        radioLoading = true;
+        bgExecutor.execute(new Runnable() {
+            @Override public void run() {
+                final List<RadioStore.Station> loaded = "★ Saved".equals(radioCategory)
+                        ? radioStore.getFavouriteStations()
+                        : radioStore.fetchStations(radioCategory, searchQuery);
+                mainHandler.post(new Runnable() {
+                    @Override public void run() {
+                        radioLoading = false;
+                        if (isFinishing() || isDestroyed()) return;
+                        radioStations.clear();
+                        radioStations.addAll(loaded);
+                        if (activeTab == TAB_RADIO) {
+                            rebuildSubHeader();
+                            rebuildVisibleRows();
+                        }
+                    }
+                });
+            }
+        });
     }
 
     @Override

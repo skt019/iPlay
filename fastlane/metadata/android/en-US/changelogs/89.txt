@@ -1,0 +1,6 @@
+- IPTV TV Guide (XMLTV EPG) with Today/Tomorrow, Now live filter, category filter, Add EPG manager & Go Live button
+- Built-in Live Radio tab (India, Hindi, News, Lo-Fi, Jazz, Global) + live Radio stream Recording to Music/iPlay Radio
+- Cast to Smart TV (UPnP/DLNA discovery & remote playback + System Cast)
+- Exclude Music Folders option in Settings -> Library
+- Persistent Default Video Decoder (Auto, HW, HW+, SW) & RMVB true resolution/duration probe + badge fix
+- Fixed initial music notification cover art

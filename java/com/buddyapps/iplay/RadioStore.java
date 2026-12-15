@@ -1,0 +1,212 @@
+package com.buddyapps.iplay;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * Built-in Radio Browser directory store:
+ * Fetches global, Indian, genre, and search-matched stations from Radio Browser API,
+ * caches results locally, and persists Saved / Favourite radio stations.
+ */
+public class RadioStore {
+    private static final String[] API_HOSTS = {
+            "https://de1.api.radio-browser.info",
+            "https://fi1.api.radio-browser.info",
+            "https://at1.api.radio-browser.info",
+            "https://all.api.radio-browser.info"
+    };
+    private static final String PREFS = "iplay_radio_store";
+    private static final String KEY_CACHE = "radio_cached_json";
+    private static final String KEY_FAVS = "radio_fav_json";
+
+    public static final class Station {
+        public String id;
+        public String name;
+        public String streamUrl;
+        public String country;
+        public String tags;
+        public String codec;
+        public int bitrate;
+        public boolean isFavourite;
+    }
+
+    private final SharedPreferences prefs;
+
+    public RadioStore(Context ctx) {
+        this.prefs = ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    public List<Station> getCachedStations() {
+        return parseJsonArray(prefs.getString(KEY_CACHE, "[]"));
+    }
+
+    public List<Station> getFavouriteStations() {
+        List<Station> favs = parseJsonArray(prefs.getString(KEY_FAVS, "[]"));
+        for (Station s : favs) s.isFavourite = true;
+        return favs;
+    }
+
+    public boolean isFavourite(String streamUrl) {
+        if (streamUrl == null) return false;
+        for (Station s : getFavouriteStations()) {
+            if (streamUrl.equals(s.streamUrl)) return true;
+        }
+        return false;
+    }
+
+    public boolean toggleFavourite(Station st) {
+        if (st == null || st.streamUrl == null || st.streamUrl.isEmpty()) return false;
+        List<Station> favs = getFavouriteStations();
+        boolean removed = false;
+        for (int i = favs.size() - 1; i >= 0; i--) {
+            if (st.streamUrl.equals(favs.get(i).streamUrl)) {
+                favs.remove(i);
+                removed = true;
+            }
+        }
+        if (!removed) {
+            st.isFavourite = true;
+            favs.add(0, st);
+        } else {
+            st.isFavourite = false;
+        }
+        prefs.edit().putString(KEY_FAVS, toJsonArray(favs).toString()).apply();
+        return !removed;
+    }
+
+    public List<Station> fetchStations(String category, String searchQuery) {
+        String q = searchQuery != null ? searchQuery.trim() : "";
+        String path;
+        try {
+            if (!q.isEmpty()) {
+                path = "/json/stations/search?name=" + URLEncoder.encode(q, "UTF-8")
+                        + "&limit=60&hidebroken=true&order=clickcount&reverse=true";
+            } else if ("India".equalsIgnoreCase(category)) {
+                path = "/json/stations/bycountrycodeexact/IN?limit=60&hidebroken=true&order=clickcount&reverse=true";
+            } else if ("Hindi".equalsIgnoreCase(category) || "News".equalsIgnoreCase(category)
+                    || "Jazz".equalsIgnoreCase(category)) {
+                path = "/json/stations/bytag/" + URLEncoder.encode(category.toLowerCase(Locale.US), "UTF-8")
+                        + "?limit=60&hidebroken=true&order=clickcount&reverse=true";
+            } else if ("Lo-Fi".equalsIgnoreCase(category)) {
+                path = "/json/stations/bytag/lofi?limit=60&hidebroken=true&order=clickcount&reverse=true";
+            } else {
+                path = "/json/stations/topclick/60";
+            }
+        } catch (Throwable t) {
+            path = "/json/stations/topclick/60";
+        }
+
+        for (String host : API_HOSTS) {
+            HttpURLConnection conn = null;
+            try {
+                conn = (HttpURLConnection) new URL(host + path).openConnection();
+                conn.setConnectTimeout(6000);
+                conn.setReadTimeout(8000);
+                conn.setRequestProperty("User-Agent", "iPlay-Android/10.06");
+                if (conn.getResponseCode() != 200) continue;
+                BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+                StringBuilder sb = new StringBuilder();
+                String ln;
+                while ((ln = br.readLine()) != null) sb.append(ln);
+                br.close();
+
+                List<Station> parsed = parseRadioBrowserResponse(sb.toString());
+                if (!parsed.isEmpty()) {
+                    if (q.isEmpty()) {
+                        prefs.edit().putString(KEY_CACHE, toJsonArray(parsed).toString()).apply();
+                    }
+                    return parsed;
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }
+        return q.isEmpty() ? getCachedStations() : new ArrayList<Station>();
+    }
+
+    private List<Station> parseRadioBrowserResponse(String rawJson) {
+        List<Station> out = new ArrayList<>();
+        Set<String> favUrls = new LinkedHashSet<>();
+        for (Station f : getFavouriteStations()) favUrls.add(f.streamUrl);
+        Set<String> seenUrls = new LinkedHashSet<>();
+        try {
+            JSONArray arr = new JSONArray(rawJson);
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                if (o.optInt("lastcheckok", 1) == 0) continue;
+                String url = o.optString("url_resolved", "").trim();
+                if (url.isEmpty()) url = o.optString("url", "").trim();
+                if (!url.startsWith("http://") && !url.startsWith("https://")) continue;
+                if (seenUrls.contains(url)) continue;
+                String name = o.optString("name", "").trim();
+                if (name.isEmpty()) continue;
+
+                Station st = new Station();
+                st.id = o.optString("stationuuid", url);
+                st.name = name;
+                st.streamUrl = url;
+                st.country = o.optString("countrycode", o.optString("country", ""));
+                st.tags = o.optString("tags", "");
+                st.codec = o.optString("codec", "MP3").toUpperCase(Locale.US);
+                st.bitrate = o.optInt("bitrate", 0);
+                st.isFavourite = favUrls.contains(url);
+                seenUrls.add(url);
+                out.add(st);
+            }
+        } catch (Throwable ignored) {}
+        return out;
+    }
+
+    private List<Station> parseJsonArray(String raw) {
+        List<Station> out = new ArrayList<>();
+        try {
+            JSONArray arr = new JSONArray(raw);
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                Station s = new Station();
+                s.id = o.optString("id", "");
+                s.name = o.optString("name", "");
+                s.streamUrl = o.optString("url", "");
+                s.country = o.optString("country", "");
+                s.tags = o.optString("tags", "");
+                s.codec = o.optString("codec", "MP3");
+                s.bitrate = o.optInt("bitrate", 0);
+                if (!s.name.isEmpty() && !s.streamUrl.isEmpty()) out.add(s);
+            }
+        } catch (Throwable ignored) {}
+        return out;
+    }
+
+    private static JSONArray toJsonArray(List<Station> list) {
+        JSONArray arr = new JSONArray();
+        for (Station s : list) {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("id", s.id);
+                o.put("name", s.name);
+                o.put("url", s.streamUrl);
+                o.put("country", s.country);
+                o.put("tags", s.tags);
+                o.put("codec", s.codec);
+                o.put("bitrate", s.bitrate);
+                arr.put(o);
+            } catch (Throwable ignored) {}
+        }
+        return arr;
+    }
+}

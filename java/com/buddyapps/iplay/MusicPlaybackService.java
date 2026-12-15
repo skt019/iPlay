@@ -220,6 +220,7 @@ public class MusicPlaybackService extends Service {
     private final Random random = new Random();
     private final ExecutorService artExecutor = Executors.newSingleThreadExecutor();
     private int cachedArtIndex = -1;
+    private String cachedArtUri = "";
     private Bitmap cachedArtBitmap = null;
     private boolean noisyRegistered = false;
     private boolean deviceCbRegistered = false;
@@ -518,6 +519,9 @@ public class MusicPlaybackService extends Service {
             queueAlbumIds.addAll(pendingAlbumIds);
             currentIndex = Math.max(0, Math.min(queueUris.size() - 1, pendingStartIndex));
             speed = pendingSpeed;
+            cachedArtIndex = -1;
+            cachedArtUri = "";
+            cachedArtBitmap = null;
         }
         playAtIndex(currentIndex);
     }
@@ -665,6 +669,13 @@ public class MusicPlaybackService extends Service {
             currentIndex = audioIdx;
         }
 
+        final String uriStr = queueUris.get(currentIndex);
+        if (!uriStr.equals(cachedArtUri)) {
+            cachedArtIndex = -1;
+            cachedArtUri = "";
+            cachedArtBitmap = null;
+        }
+
         if (uiListener != null) uiListener.onTrackChanged(currentIndex);
         loadAlbumArtAsync(currentIndex);
 
@@ -672,7 +683,6 @@ public class MusicPlaybackService extends Service {
         releaseMedia();
         isPrepared = false;
 
-        final String uriStr = queueUris.get(currentIndex);
         mediaPlayer = new UniversalPlayer(this, true);
         mediaPlayer.setWakeLockEnabled(true);
         mediaPlayer.setCallbacks(new UniversalPlayer.Callbacks() {
@@ -1000,12 +1010,16 @@ public class MusicPlaybackService extends Service {
                         .build();
                 mediaSession.setPlaybackState(pb);
 
+                String curUri = (currentIndex >= 0 && currentIndex < queueUris.size()) ? queueUris.get(currentIndex) : "";
+                boolean hasArt = cachedArtIndex == currentIndex && curUri.equals(cachedArtUri)
+                        && cachedArtBitmap != null && !cachedArtBitmap.isRecycled();
                 MediaMetadata.Builder mb = new MediaMetadata.Builder()
                         .putString(MediaMetadata.METADATA_KEY_TITLE, getCurrentTitle())
                         .putString(MediaMetadata.METADATA_KEY_ARTIST, getCurrentArtist())
-                        .putString(MediaMetadata.METADATA_KEY_ALBUM, "iPlay Dolby Atmos")
+                        .putString(MediaMetadata.METADATA_KEY_ALBUM,
+                                UniversalPlayer.isHttpStream(curUri) ? "iPlay Live Radio" : "iPlay Dolby Atmos")
                         .putLong(MediaMetadata.METADATA_KEY_DURATION, getDuration());
-                if (cachedArtIndex == currentIndex && cachedArtBitmap != null && !cachedArtBitmap.isRecycled()) {
+                if (hasArt) {
                     mb.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, cachedArtBitmap);
                 }
                 mediaSession.setMetadata(mb.build());
@@ -1069,7 +1083,10 @@ public class MusicPlaybackService extends Service {
                 .addAction(nextAction)
                 .addAction(stopAction);
 
-        if (cachedArtIndex == currentIndex && cachedArtBitmap != null && !cachedArtBitmap.isRecycled()) {
+        String curUri = (currentIndex >= 0 && currentIndex < queueUris.size()) ? queueUris.get(currentIndex) : "";
+        boolean hasArt = cachedArtIndex == currentIndex && curUri.equals(cachedArtUri)
+                && cachedArtBitmap != null && !cachedArtBitmap.isRecycled();
+        if (hasArt) {
             nb.setLargeIcon(cachedArtBitmap);
         } else {
             try {
@@ -1110,12 +1127,48 @@ public class MusicPlaybackService extends Service {
         if (idx < 0 || idx >= queueUris.size()) return;
         final String uriStr = queueUris.get(idx);
         final long albumId = idx < queueAlbumIds.size() ? queueAlbumIds.get(idx) : 0L;
+        if (UniversalPlayer.isHttpStream(uriStr)) {
+            cachedArtIndex = idx;
+            cachedArtUri = uriStr;
+            cachedArtBitmap = null;
+            return;
+        }
         artExecutor.execute(new Runnable() {
             @Override
             public void run() {
                 try {
                     Bitmap bmp = null;
-                    if (albumId > 0) {
+                    Uri parsed = Uri.parse(uriStr);
+                    boolean isFile = "file".equalsIgnoreCase(parsed.getScheme());
+
+                    // 1. Always prefer the track's own embedded artwork first (matches in-player UI)
+                    MediaMetadataRetriever mmr = new MediaMetadataRetriever();
+                    try {
+                        if (isFile && parsed.getPath() != null) {
+                            mmr.setDataSource(parsed.getPath());
+                        } else {
+                            mmr.setDataSource(MusicPlaybackService.this, parsed);
+                        }
+                        byte[] data = mmr.getEmbeddedPicture();
+                        if (data != null && data.length > 0) {
+                            bmp = decodeBoundedBytes(data, 256);
+                        }
+                    } catch (Throwable ignored) {
+                    } finally {
+                        try { mmr.release(); } catch (Throwable ignored) {}
+                    }
+
+                    // 2. Fall back to MediaStore content thumbnail (API 29+)
+                    if (bmp == null && !isFile && Build.VERSION.SDK_INT >= 29) {
+                        try {
+                            Bitmap t = getContentResolver().loadThumbnail(
+                                    parsed, new android.util.Size(256, 256), null);
+                            if (t != null) bmp = t;
+                        } catch (Throwable ignored) {}
+                    }
+
+                    // 3. Last fallback: album-level art when track has no embedded image
+                    if (bmp == null && albumId > 0) {
                         InputStream is = null;
                         try {
                             Uri artUri = ContentUris.withAppendedId(
@@ -1129,25 +1182,16 @@ public class MusicPlaybackService extends Service {
                             if (is != null) try { is.close(); } catch (Throwable ignored) {}
                         }
                     }
-                    if (bmp == null) {
-                        MediaMetadataRetriever mmr = new MediaMetadataRetriever();
-                        try {
-                            mmr.setDataSource(MusicPlaybackService.this, Uri.parse(uriStr));
-                            byte[] data = mmr.getEmbeddedPicture();
-                            if (data != null && data.length > 0) {
-                                bmp = decodeBoundedBytes(data, 256);
-                            }
-                        } catch (Throwable ignored) {
-                        } finally {
-                            try { mmr.release(); } catch (Throwable ignored) {}
-                        }
-                    }
+
                     final Bitmap finalBmp = bmp;
                     handler.post(new Runnable() {
                         @Override
                         public void run() {
-                            if (idx == currentIndex && (finalBmp == null || !finalBmp.isRecycled())) {
+                            if (idx == currentIndex && currentIndex >= 0 && currentIndex < queueUris.size()
+                                    && uriStr.equals(queueUris.get(currentIndex))
+                                    && (finalBmp == null || !finalBmp.isRecycled())) {
                                 cachedArtIndex = idx;
+                                cachedArtUri = uriStr;
                                 cachedArtBitmap = finalBmp;
                                 updateNotificationAndSession();
                             }

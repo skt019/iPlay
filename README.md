@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://skt019.github.io/iPlay/"><strong>🌐 Official Website</strong></a> •
-  <a href="https://github.com/skt019/iPlay/releases/latest"><strong>⬇ Download v10.05.4 APK</strong></a> •
+  <a href="https://github.com/skt019/iPlay/releases/latest"><strong>⬇ Download v10.06.3 APK</strong></a> •
   <a href="https://github.com/skt019/iPlay/releases"><strong>All Releases</strong></a>
 </p>
 
@@ -33,7 +33,7 @@
 ## Download &amp; Open-Source App Stores
 
 <p align="center">
-  <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.05.4.apk"><img src="assets/badges/badge_apk.svg" alt="Download Direct APK v10.05.4" height="54" /></a>
+  <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.06.3.apk"><img src="assets/badges/badge_apk.svg" alt="Download Direct APK v10.06.3" height="54" /></a>
   <a href="https://github.com/skt019/iPlay/releases/latest"><img src="assets/badges/badge_github.svg" alt="Get it on GitHub Releases" height="54" /></a>
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.buddyapps.iplay%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fskt019%2FiPlay%22%2C%22author%22%3A%22skt019%22%2C%22name%22%3A%22iPlay%22%7D"><img src="assets/badges/badge_obtainium.png" alt="Get it on Obtainium" height="54" /></a>
   <a href="https://orionstore.pages.dev/"><img src="assets/badges/badge_orion.svg" alt="Get it on Orion Store" height="54" /></a>
@@ -42,7 +42,7 @@
 </p>
 
 - **Official Website:** [https://skt019.github.io/iPlay/](https://skt019.github.io/iPlay/)
-- **Direct Latest APK:** [iPlay-v10.05.4.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.05.4.apk)
+- **Direct Latest APK:** [iPlay-v10.06.3.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.06.3.apk)
 - **Releases Archive:** [GitHub Releases](https://github.com/skt019/iPlay/releases)
 - **Obtainium Config:** [`obtainium.json`](obtainium.json) · Source URL: `https://github.com/skt019/iPlay`
 - **License:** [MIT License](LICENSE)
@@ -51,8 +51,8 @@
 
 | Store / Platform | Status | Download / Listing Link |
 | :--- | :--- | :--- |
-| **Direct Signed APK** | ✅ Live (`v10.05.4`) | [iPlay-v10.05.4.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.05.4.apk) |
-| **GitHub Releases** | ✅ Live (`v10.05.4`) | [GitHub Releases](https://github.com/skt019/iPlay/releases/latest) |
+| **Direct Signed APK** | ✅ Live (`v10.06.3`) | [iPlay-v10.06.3.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.06.3.apk) |
+| **GitHub Releases** | ✅ Live (`v10.06.3`) | [GitHub Releases](https://github.com/skt019/iPlay/releases/latest) |
 | **Official Website** | ✅ Live | [skt019.github.io/iPlay](https://skt019.github.io/iPlay/) |
 | **Obtainium** | ✅ Auto-Update Live | [`obtainium.json`](obtainium.json) |
 | **Orion Store** | ✅ Catalog Listed (`id: iplay`) | [orionstore.pages.dev](https://orionstore.pages.dev/) |
@@ -63,22 +63,19 @@
 
 ---
 
-## What’s New in v10.05.4
+## What’s New in v10.06.3
 
-- **Hierarchical Folder Browser (v10.05.4):** Opens top-level parent folders first so you can enter nested subfolders step by step with Up/Back navigation, browse and play both video and audio files together (`All | Videos | Audio`), or switch to the classic `Flat List` view anytime.
-- **.rmvb & Legacy Format Support:** Optional All-Files Access + SAF Folder/File pickers for `.rmvb`/`.rm` browser visibility, paired with direct LibVLC software decoding and HW+ to SW fallback.
-- **DTS:X Pro Virtual Speaker Stage:** Interactive dark-theme 3-ring live speaker field (`LFE1/LFE2`, orange ear-level, blue height, green overhead & `0h`) reacting to your tuning mode and sliders.
-- **Hero Music UI (v10.05.1):** Full-bleed poster artwork with smooth bottom gradient fade, seamless adaptive dark backdrop, clean title/artist header with Favourite & Lyrics buttons, Hero Capsule seekbar with Audio codec/bitrate pill, translucent frosted Pause/Prev/Next controls, and warm-accented Sound & Studio utility row.
-
-- **IPTV:** Faster startup and recovery, Live Guide/Favourites, 1,708 verified channels, in-player channel search/recent/favourites, Similar Channels, reconnect and retry tools.
-- **Library:** 1–4-column layouts, pinch-to-zoom with saved per-tab preferences, and smoother scrolling.
-- **Music:** Adaptive Hero artwork, scrubbable timeline and codec details, lyrics/favourites/queue, swipe track changes, 8 visualizer styles, 6 palettes, beat reactivity and tempo/pitch presets.
-- **Spatial Audio:** Seven Sound Lab engines with individual studios, distinct EQ and software spatial effects; Dolby height/stage controls and a DTS:X Pro-inspired virtual speaker visualization.
-- **Video:** Side-edge brightness/volume controls, Crop Fill, intro skip, Clear Voice, Blackout Audio Comfort Mode, codec stats and clean PiP.
-- **Themes & Settings:** Pure-black AMOLED, theme previews, organized settings hubs, video/resume controls, visualizer options, startup-tab selection and cache cleaner.
-- **Playback stability:** VLC surface handling, OGG/OGA/Opus fallback, queued music seeking, lifecycle/memory safeguards and IPTV logo retries.
-- **Performance:** Shows the indexed library before background rescanning and losslessly compresses the bundled audio test without removing playback codecs.
-- **v10.01.0 changes:** Original full-bleed adaptive music-player layout restored; Website/GitHub shortcuts removed from App Updates settings.
+- **IPTV TV Guide:** Add an XMLTV (`.xml`/`.xml.gz`) source for live/next programme listings, Today/Tomorrow and Now filters, category/search, and Go Live on the channel airing now.
+- **Live Radio:** Search India and global stations, save favourites, listen in iPlay, and record live streams to Music/iPlay Radio.
+- **Smart TV Cast:** Discover DLNA/UPnP receivers for local audio/video; Android System Cast remains available as an alternative.
+- **Voice Controls:** Voice search media, navigate to Music/Radio/IPTV/TV Guide, and control music playback.
+- **Library & Video:** Exclude music folders and persist the preferred video decoder (Auto, HW, HW+, SW), with RMVB metadata/badge handling improvements.
+- **Playback reliability:** Correct initial notification cover art and improve media seeking and stream recovery.
+- **Music Player:** Full-bleed Hero Poster artwork, codec-aware scrubbing, lyrics/favourites, and playback-synced visualizers.
+- **Sound Lab:** Seven dedicated engine studios with distinct audio profiles, spatial tuning, and the DTS:X Pro-inspired virtual speaker stage.
+- **Video Player:** Side-edge brightness/volume gestures, Crop Fill, PiP, stream statistics, and RMVB/RM playback support.
+- **IPTV & Library:** Channel categories/favourites and in-player switching; nested video/audio folder navigation with a flat-list option.
+- **AMOLED & Stability:** Organized settings, smoother library startup, and playback lifecycle safeguards.
 
 ---
 

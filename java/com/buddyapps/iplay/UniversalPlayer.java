@@ -201,7 +201,8 @@ public class UniversalPlayer {
     private int cachedVideoH = 0;
     public static final int DECODER_AUTO = 0;
     public static final int DECODER_HW = 1;
-    public static final int DECODER_SW = 2;
+    public static final int DECODER_HW_PLUS = 2;
+    public static final int DECODER_SW = 3;
 
     private int cachedDuration = 0;
     private float currentSpeed = 1.0f;
@@ -244,8 +245,7 @@ public class UniversalPlayer {
 
     public String getShortEngineBadge() {
         if (usingVlc) {
-            boolean sw = decoderMode == DECODER_SW || vlcSwTried
-                    || (decoderMode == DECODER_AUTO && isLegacySoftwareVideo(currentUriStr));
+            boolean sw = decoderMode == DECODER_SW || vlcSwTried;
             return sw ? "SW" : "HW+";
         }
         return "HW";
@@ -253,8 +253,7 @@ public class UniversalPlayer {
 
     public String getEngineLabel() {
         if (usingVlc) {
-            boolean sw = decoderMode == DECODER_SW || vlcSwTried
-                    || (decoderMode == DECODER_AUTO && isLegacySoftwareVideo(currentUriStr));
+            boolean sw = decoderMode == DECODER_SW || vlcSwTried;
             return sw ? "Universal LibVLC SW" : "Universal LibVLC HW+";
         }
         return "Android HW MediaPlayer";
@@ -262,6 +261,8 @@ public class UniversalPlayer {
 
     public void switchDecoderMode(int mode) {
         this.decoderMode = Math.max(DECODER_AUTO, Math.min(DECODER_SW, mode));
+        this.vlcSwTried = (this.decoderMode == DECODER_SW);
+        this.fallbackTried = false;
         if (currentUriStr == null || currentUriStr.isEmpty() || released) return;
         int curPos = getCurrentPosition();
         this.pendingResumeMs = curPos;
@@ -409,6 +410,11 @@ public class UniversalPlayer {
         pendingSubUri = null;
         subtitleDelayMs = 0L;
         audioDelayMs = 0L;
+        if (!audioOnly) {
+            decoderMode = new SettingsStore(appCtx).getDefaultVideoDecoder();
+        } else {
+            decoderMode = DECODER_AUTO;
+        }
         currentUriStr = uriStr != null ? uriStr : "";
         masterUriStr = currentUriStr;
         String[] hdrs = QueueTransfer.getStreamHeaders(currentUriStr);
@@ -453,10 +459,11 @@ public class UniversalPlayer {
         }
 
         boolean useVlc = !isHttpStream(currentUriStr)
-                ? (isVlcAvailable(appCtx) && ((decoderMode == DECODER_SW && !isOggAudioSource(currentUriStr))
-                    || shouldStartWithVlc(currentUriStr)))
+                ? (isVlcAvailable(appCtx) && !isOggAudioSource(currentUriStr)
+                    && (decoderMode == DECODER_SW || decoderMode == DECODER_HW_PLUS || shouldStartWithVlc(currentUriStr)))
                 : (!isOggAudioSource(currentUriStr)
-                    && shouldUseVlcFirstForHttpStream(currentUriStr) && isVlcAvailable(appCtx));
+                    && (decoderMode == DECODER_SW || decoderMode == DECODER_HW_PLUS || shouldUseVlcFirstForHttpStream(currentUriStr))
+                    && isVlcAvailable(appCtx));
         if (useVlc) {
             startVlc(currentUriStr);
         } else {
@@ -957,17 +964,16 @@ public class UniversalPlayer {
                 }
             }
             boolean legacySw = isLegacySoftwareVideo(uriStr);
+            if (legacySw) {
+                media.addOption(":file-caching=650");
+                media.addOption(":clock-jitter=0");
+                media.addOption(":clock-synchro=0");
+            }
             if (audioOnly) {
                 media.setHWDecoderEnabled(false, false);
                 media.addOption(":no-video");
-            } else if (decoderMode == DECODER_SW || vlcSwTried || (legacySw && decoderMode != DECODER_HW)) {
+            } else if (decoderMode == DECODER_SW || vlcSwTried) {
                 media.setHWDecoderEnabled(false, false);
-                if (legacySw) {
-                    media.addOption(":file-caching=650");
-                    media.addOption(":clock-jitter=0");
-                    media.addOption(":clock-synchro=0");
-                    media.addOption(":avcodec-fast");
-                }
             } else {
                 media.setHWDecoderEnabled(true, false);
             }
@@ -1715,6 +1721,49 @@ public class UniversalPlayer {
                 }
             });
         }
+    }
+
+    public static int[] probeVideoMetadataWithVlc(Context ctx, String uriStr) {
+        if (ctx == null || uriStr == null || uriStr.isEmpty() || isHttpStream(uriStr)) return null;
+        LibVLC vlc = getSharedLibVlc(ctx);
+        if (vlc == null) return null;
+        ParcelFileDescriptor pfd = null;
+        Media media = null;
+        try {
+            if (uriStr.startsWith("/")) {
+                media = new Media(vlc, uriStr);
+            } else if (uriStr.startsWith("file://")) {
+                String p = Uri.parse(uriStr).getPath();
+                if (p != null) media = new Media(vlc, p);
+            } else if (uriStr.startsWith("content://")) {
+                pfd = ctx.getApplicationContext().getContentResolver().openFileDescriptor(Uri.parse(uriStr), "r");
+                if (pfd != null) media = new Media(vlc, pfd.getFileDescriptor());
+            }
+            if (media == null) return null;
+            media.parse(Media.Parse.ParseLocal);
+            long dur = Math.max(0L, media.getDuration());
+            int vw = 0, vh = 0;
+            int tc = media.getTrackCount();
+            for (int i = 0; i < tc; i++) {
+                IMedia.Track t = media.getTrack(i);
+                if (t instanceof IMedia.VideoTrack) {
+                    IMedia.VideoTrack vt = (IMedia.VideoTrack) t;
+                    if (vt.width > 0 && vt.height > 0) {
+                        vw = vt.width;
+                        vh = vt.height;
+                        break;
+                    }
+                }
+            }
+            if (dur > 0 || (vw > 0 && vh > 0)) {
+                return new int[]{(int) Math.min(Integer.MAX_VALUE, dur), vw, vh};
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (media != null) try { media.release(); } catch (Throwable ignored) {}
+            if (pfd != null) try { pfd.close(); } catch (Throwable ignored) {}
+        }
+        return null;
     }
 
     public void release() {

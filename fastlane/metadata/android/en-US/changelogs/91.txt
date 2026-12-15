@@ -1,0 +1,6 @@
+- IPTV TV Guide: XMLTV EPG source support with current/next programmes, day and category filters, and Go Live for the channel airing now.
+- Built-in Live Radio: Search India/global stations, save favourites, play streams, and record a broadcast to Music/iPlay Radio.
+- Smart TV Casting: Discover DLNA/UPnP receivers and cast local audio or video; Android System Cast is also available.
+- Voice Controls: Speak to search or play a library track, switch tabs, and control music playback.
+- Library & Video: Exclude unwanted music folders and retain the selected Auto/HW/HW+/SW decoder.
+- Playback Fixes: Correct RMVB thumbnail metadata and initial notification artwork; improve stream/seek reliability.

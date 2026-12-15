@@ -1,4 +1,12 @@
-• Hierarchical Folder Browser: Folders tab now opens top-level folders first so you can step into nested subfolders with Up/Back breadcrumb navigation.
-• Mixed Video & Audio in Folders: Browse and play both video and audio files together inside any folder (with All / Videos / Audio filter pills), plus a 1-tap toggle between Hierarchy and Flat List views.
-• .rmvb & Legacy Format Support: Optional All-Files Access + SAF Folder/File pickers and direct LibVLC software decoding for .rmvb/.rm files.
-• DTS:X Pro Virtual Speaker Stage & Hero Poster Music UI: Interactive 3-ring live virtual speaker field and full-bleed Hero Poster Music Player UI.
+- IPTV TV Guide: XMLTV EPG source support with current/next programmes, day/category filters, search, and Go Live for the channel airing now.
+- Built-in Live Radio: Search India/global stations, save favourites, play streams, and record a broadcast to Music/iPlay Radio.
+- Smart TV Casting: Discover DLNA/UPnP receivers for local audio/video; Android System Cast is also available.
+- Voice Controls: Speak to search or play a library track, switch tabs, and control music playback.
+- Library & Video: Exclude unwanted music folders and retain the selected Auto/HW/HW+/SW decoder.
+- Playback Fixes: Correct RMVB thumbnail metadata and initial notification artwork; improve stream and seek reliability.
+- Music Player: Full-bleed Hero Poster layout, album-art-matched backdrop, lyrics/favourites, codec-aware scrubbing, and playback-synced visualizers.
+- Sound Lab: Seven dedicated engine studios with distinct profiles, spatial DSP tuning, and the DTS:X Pro-inspired virtual speaker stage.
+- Video Player: Side-edge brightness/volume gestures, seek controls, Crop Fill, PiP, stream statistics, and legacy RMVB/RM playback support.
+- IPTV: Channel categories/favourites, in-player channel search and switching, reconnect controls, and custom M3U sources.
+- Folder Browser: Nested video/audio folders with Up/Back navigation and an optional flat-list view.
+- UI & Reliability: AMOLED themes, organized settings, smoother library loading, and lifecycle safeguards across playback.

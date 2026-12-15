@@ -174,6 +174,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private boolean variantsFetchInFlight = false;
     private Runnable pendingVariantAction = null;
     private TextView musicCodecPillTv;
+    private TextView musicRadioRecordBtn;
+    private TextView castTopBtn;
+    private CastManager castManager;
+    private final RadioRecorder radioRecorder = new RadioRecorder();
     private HorizontalScrollView videoQuickBar;
     private LinearLayout topBarTitleBox;
     private View topBarMusicSpacer;
@@ -1364,6 +1368,31 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         attachPressFeedback(musicCodecPillTv);
         timeCodecRow.addView(musicCodecPillTv);
 
+        musicRadioRecordBtn = new TextView(this);
+        musicRadioRecordBtn.setText("⏺ Record");
+        musicRadioRecordBtn.setTextColor(Color.parseColor("#FCA5A5"));
+        musicRadioRecordBtn.setTextSize(11f);
+        musicRadioRecordBtn.setTypeface(null, Typeface.BOLD);
+        musicRadioRecordBtn.setSingleLine(true);
+        musicRadioRecordBtn.setGravity(Gravity.CENTER);
+        musicRadioRecordBtn.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 4),
+                UiHelper.dp(this, 10), UiHelper.dp(this, 4));
+        musicRadioRecordBtn.setBackground(UiHelper.borderedRectPx(
+                this, Color.argb(46, 239, 68, 68), Color.argb(140, 248, 113, 113), 1, 14));
+        LinearLayout.LayoutParams recLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        recLp.leftMargin = UiHelper.dp(this, 6);
+        musicRadioRecordBtn.setLayoutParams(recLp);
+        musicRadioRecordBtn.setVisibility(View.GONE);
+        musicRadioRecordBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                toggleRadioRecording();
+            }
+        });
+        attachPressFeedback(musicRadioRecordBtn);
+        timeCodecRow.addView(musicRadioRecordBtn);
+
         View tSpacerR = new View(this);
         tSpacerR.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
         timeCodecRow.addView(tSpacerR);
@@ -1632,6 +1661,13 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         });
         topBar.addView(pipBtn);
         pipBtn.setContentDescription("Enter picture-in-picture");
+
+        castTopBtn = makeTopIconBtn(GLYPH_CAST, Color.parseColor("#6EE7B7"));
+        castTopBtn.setContentDescription("Cast to Smart TV");
+        castTopBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showCastDialog(); }
+        });
+        topBar.addView(castTopBtn);
 
         topFavBtn = makeTopIconBtn(GLYPH_STAR_OUTLINE, Color.parseColor("#FBBF24"));
         topFavBtn.setContentDescription("Toggle favourite");
@@ -3122,6 +3158,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private static final int GLYPH_SHUFFLE = 24;
     private static final int GLYPH_REPEAT = 25;
     private static final int GLYPH_REPEAT_ONE = 26;
+    private static final int GLYPH_CAST = 27;
 
     private TextView makeHeroActionCircleBtn(int glyph, int sizeDp, int tintColor) {
         TextView tv = new TextView(this);
@@ -3835,9 +3872,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         UniversalPlayer mp = activePlayer();
         if (mp == null || isCurrentAudio()) return;
         int cur = mp.getDecoderMode();
-        int next = (cur + 1) % 3;
+        int next = (cur + 1) % 4;
         mp.switchDecoderMode(next);
-        String[] dNames = {"Auto (HW + VLC)", "HW MediaPlayer", "LibVLC SW FFmpeg"};
+        settings.setDefaultVideoDecoder(next);
+        String[] dNames = {"Auto (HW + VLC)", "HW MediaPlayer", "LibVLC HW+", "LibVLC SW FFmpeg"};
         refreshHeaderState();
         showHud("Decoder: " + dNames[next]);
         scheduleHideControls();
@@ -4468,6 +4506,11 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         if (atmosBadgeTv != null) atmosBadgeTv.setVisibility(audio ? View.GONE : View.VISIBLE);
         aspectBtn.setVisibility(audio ? View.GONE : View.VISIBLE);
         if (pipBtn != null) pipBtn.setVisibility(audio ? View.GONE : View.VISIBLE);
+        boolean isRadioStream = audio && currentIndex >= 0 && currentIndex < queueUris.size()
+                && UniversalPlayer.isHttpStream(queueUris.get(currentIndex));
+        if (musicRadioRecordBtn != null) {
+            musicRadioRecordBtn.setVisibility(isRadioStream ? View.VISIBLE : View.GONE);
+        }
         if (topFavBtn != null) topFavBtn.setVisibility(audio ? View.GONE : View.VISIBLE);
         if (decoderChipTv != null) decoderChipTv.setVisibility(audio ? View.GONE : View.VISIBLE);
         if (qualityChipTv != null) qualityChipTv.setVisibility(iptv ? View.VISIBLE : View.GONE);
@@ -4579,6 +4622,13 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
     private void playAtIndex(int index) {
         if (queueUris.isEmpty()) return;
+        if (radioRecorder.isRecording()) {
+            radioRecorder.stopRecording();
+            if (musicRadioRecordBtn != null) {
+                musicRadioRecordBtn.setText("⏺ Record");
+                musicRadioRecordBtn.setTextColor(Color.parseColor("#FCA5A5"));
+            }
+        }
         saveCurrentPosition();
         abLoopStartMs = -1;
         abLoopEndMs = -1;
@@ -7065,7 +7115,190 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         if (!keepService && MusicPlaybackService.getInstance() != null) {
             MusicPlaybackService.stopPlayback(this);
         }
+        if (radioRecorder.isRecording()) {
+            radioRecorder.stopRecording();
+        }
+        if (castManager != null) {
+            castManager.release();
+            castManager = null;
+        }
         super.onDestroy();
+    }
+
+    private void toggleRadioRecording() {
+        if (radioRecorder.isRecording()) {
+            radioRecorder.stopRecording();
+            if (musicRadioRecordBtn != null) {
+                musicRadioRecordBtn.setText("⏺ Record");
+                musicRadioRecordBtn.setTextColor(Color.parseColor("#FCA5A5"));
+            }
+            return;
+        }
+        if (currentIndex < 0 || currentIndex >= queueUris.size()) return;
+        String url = queueUris.get(currentIndex);
+        if (!UniversalPlayer.isHttpStream(url)) {
+            Toast.makeText(this, "Recording is available for live radio streams", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String title = (currentIndex < queueTitles.size()) ? queueTitles.get(currentIndex) : "Radio";
+        if (musicRadioRecordBtn != null) {
+            musicRadioRecordBtn.setText("⏹ REC 0:00");
+            musicRadioRecordBtn.setTextColor(Color.WHITE);
+        }
+        radioRecorder.startRecording(this, url, title, new RadioRecorder.Listener() {
+            @Override public void onProgress(final long elapsedMs, final long bytes) {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing() || isDestroyed() || musicRadioRecordBtn == null) return;
+                        long sec = elapsedMs / 1000L;
+                        String kb = (bytes >= 1048576L)
+                                ? String.format(Locale.US, "%.1fMB", bytes / 1048576.0)
+                                : (bytes / 1024L) + "KB";
+                        musicRadioRecordBtn.setText(String.format(Locale.US, "⏹ REC %d:%02d • %s",
+                                sec / 60, sec % 60, kb));
+                    }
+                });
+            }
+
+            @Override public void onStopped(final boolean saved, final String fileName, final String error) {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing() || isDestroyed()) return;
+                        if (musicRadioRecordBtn != null) {
+                            musicRadioRecordBtn.setText("⏺ Record");
+                            musicRadioRecordBtn.setTextColor(Color.parseColor("#FCA5A5"));
+                        }
+                        if (saved) {
+                            Toast.makeText(PlayerActivity.this,
+                                    "Saved to Music/iPlay Radio/" + fileName, Toast.LENGTH_LONG).show();
+                        } else if (error != null && !error.isEmpty()) {
+                            Toast.makeText(PlayerActivity.this,
+                                    "Recording stopped: " + error, Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    private void showCastDialog() {
+        if (castManager == null) castManager = new CastManager(this);
+        final String curUri = (currentIndex >= 0 && currentIndex < queueUris.size()) ? queueUris.get(currentIndex) : "";
+        final String curTitle = (currentIndex >= 0 && currentIndex < queueTitles.size()) ? queueTitles.get(currentIndex) : "iPlay Media";
+        final boolean isAudio = isCurrentAudio();
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(UiHelper.dp(this, 18), UiHelper.dp(this, 14), UiHelper.dp(this, 18), UiHelper.dp(this, 10));
+
+        final TextView statusTv = new TextView(this);
+        statusTv.setText(castManager.isConnected()
+                ? "Connected to: " + castManager.getConnectedDevice().name
+                : "Scanning Wi-Fi for Smart TVs / DLNA renderers…");
+        statusTv.setTextColor(Color.parseColor("#6EE7B7"));
+        statusTv.setTextSize(13f);
+        statusTv.setTypeface(null, Typeface.BOLD);
+        box.addView(statusTv);
+
+        final LinearLayout listBox = new LinearLayout(this);
+        listBox.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams lbLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lbLp.topMargin = UiHelper.dp(this, 10);
+        listBox.setLayoutParams(lbLp);
+        box.addView(listBox);
+
+        if (castManager.isConnected()) {
+            LinearLayout ctrlRow = new LinearLayout(this);
+            ctrlRow.setOrientation(LinearLayout.HORIZONTAL);
+            ctrlRow.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams crLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            crLp.topMargin = UiHelper.dp(this, 10);
+            ctrlRow.setLayoutParams(crLp);
+
+            final String[] btns = {"▶ Play", "⏸ Pause", "⏹ Stop"};
+            for (int i = 0; i < btns.length; i++) {
+                final int idx = i;
+                TextView b = UiHelper.makePill(this, btns[i], false);
+                LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                bLp.rightMargin = UiHelper.dp(this, 6);
+                b.setLayoutParams(bLp);
+                b.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        CastManager.ActionCallback cb = new CastManager.ActionCallback() {
+                            @Override public void onResult(boolean ok, String msg) {
+                                Toast.makeText(PlayerActivity.this, msg, Toast.LENGTH_SHORT).show();
+                            }
+                        };
+                        if (idx == 0) castManager.sendPlay(cb);
+                        else if (idx == 1) castManager.sendPause(cb);
+                        else {
+                            castManager.sendStopAndDisconnect(cb);
+                            statusTv.setText("Disconnected from TV");
+                        }
+                    }
+                });
+                ctrlRow.addView(b);
+            }
+            box.addView(ctrlRow);
+        }
+
+        final AlertDialog dlg = new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Cast to Smart TV")
+                .setView(box)
+                .setNeutralButton("System Cast / Miracast", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        try {
+                            startActivity(new Intent(android.provider.Settings.ACTION_CAST_SETTINGS));
+                        } catch (Throwable t) {
+                            Toast.makeText(PlayerActivity.this, "Open Android Settings → Cast", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                })
+                .setNegativeButton("Close", null)
+                .create();
+        dlg.show();
+
+        castManager.discoverDevicesAsync(new CastManager.DiscoveryCallback() {
+            @Override public void onDevicesFound(java.util.List<CastManager.CastDevice> devices) {
+                if (isFinishing() || isDestroyed() || !dlg.isShowing()) return;
+                listBox.removeAllViews();
+                if (devices.isEmpty()) {
+                    statusTv.setText("No DLNA/UPnP TVs found on Wi-Fi. Use System Cast / Miracast below.");
+                    statusTv.setTextColor(Color.parseColor("#CBD5E1"));
+                    return;
+                }
+                statusTv.setText("Found " + devices.size() + " TV(s) — tap to cast:");
+                for (final CastManager.CastDevice dev : devices) {
+                    TextView row = new TextView(PlayerActivity.this);
+                    row.setText("📺  " + dev.name);
+                    row.setTextColor(Color.WHITE);
+                    row.setTextSize(14f);
+                    row.setPadding(UiHelper.dp(PlayerActivity.this, 12), UiHelper.dp(PlayerActivity.this, 10),
+                            UiHelper.dp(PlayerActivity.this, 12), UiHelper.dp(PlayerActivity.this, 10));
+                    row.setBackground(UiHelper.borderedRectPx(
+                            PlayerActivity.this, Color.parseColor("#1E293B"), Color.parseColor("#334155"), 1, 10));
+                    LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    rLp.bottomMargin = UiHelper.dp(PlayerActivity.this, 6);
+                    row.setLayoutParams(rLp);
+                    row.setOnClickListener(new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            statusTv.setText("Sending to " + dev.name + "…");
+                            castManager.castMediaAsync(dev, curUri, curTitle, isAudio, new CastManager.ActionCallback() {
+                                @Override public void onResult(boolean ok, String msg) {
+                                    Toast.makeText(PlayerActivity.this, msg, Toast.LENGTH_SHORT).show();
+                                    if (ok) dlg.dismiss();
+                                }
+                            });
+                        }
+                    });
+                    listBox.addView(row);
+                }
+            }
+        });
     }
 
     /** Sleek frosted graphical vertical OSD for Brightness & Volume swipe gestures. */
@@ -8283,6 +8516,15 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     if (type == GLYPH_REPEAT_ONE) {
                         canvas.drawLine(cx, cy - u * 0.22f, cx, cy + u * 0.22f, stroke);
                     }
+                    break;
+                case GLYPH_CAST:
+                    rf.set(cx - u * 0.84f, cy - u * 0.62f, cx + u * 0.84f, cy + u * 0.62f);
+                    canvas.drawRoundRect(rf, u * 0.16f, u * 0.16f, stroke);
+                    canvas.drawCircle(cx - u * 0.60f, cy + u * 0.42f, u * 0.10f, paint);
+                    rf.set(cx - u * 0.92f, cy + u * 0.10f, cx - u * 0.28f, cy + u * 0.74f);
+                    canvas.drawArc(rf, -90f, 90f, false, stroke);
+                    rf.set(cx - u * 1.15f, cy - u * 0.12f, cx - u * 0.05f, cy + u * 0.96f);
+                    canvas.drawArc(rf, -90f, 90f, false, stroke);
                     break;
             }
         }

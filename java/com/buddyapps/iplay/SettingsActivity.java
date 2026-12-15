@@ -442,6 +442,14 @@ public class SettingsActivity extends Activity {
                             Toast.makeText(SettingsActivity.this, "Video Preset: " + val, Toast.LENGTH_SHORT).show();
                         }
                     });
+            final String[] decoderLabels = {"Auto (Recommended)", "HW (System)", "HW+ (LibVLC HW)", "SW (LibVLC FFmpeg)"};
+            int curDec = Math.max(0, Math.min(decoderLabels.length - 1, settings.getDefaultVideoDecoder()));
+            addChoiceRow("Default Video Decoder", decoderLabels[curDec], decoderLabels, new ChoiceCb() {
+                @Override public void onPicked(int idx, String val) {
+                    settings.setDefaultVideoDecoder(idx);
+                    Toast.makeText(SettingsActivity.this, "Default Decoder: " + val, Toast.LENGTH_SHORT).show();
+                }
+            });
 
             addSectionHeader("Playback Behavior & Resume");
             final String[] speedLabels = {"0.75x", "1.0x", "1.25x", "1.5x", "2.0x"};
@@ -561,6 +569,14 @@ public class SettingsActivity extends Activity {
                     settings.isShowShortClips(), new SwitchCb() {
                         @Override public void onToggle(boolean on) { settings.setShowShortClips(on); }
                     });
+            int exclCount = settings.getExcludedMusicFolders().size();
+            addActionRow("🚫 Exclude Music Folders",
+                    exclCount == 0
+                            ? "Hide unwanted folders (e.g. Call Recordings, WhatsApp Audio) from Music tab"
+                            : exclCount + " folder(s) hidden from Music library • Tap to manage",
+                    new Runnable() {
+                        @Override public void run() { showExcludeMusicFoldersDialog(); }
+                    });
             addSwitchRow("Allow Delete Video & Music",
                     "Show Delete option in video, music, and storage manager menus",
                     settings.isAllowMediaDelete(), new SwitchCb() {
@@ -594,9 +610,10 @@ public class SettingsActivity extends Activity {
                     });
 
             addSectionHeader("Startup & Storage Maintenance");
-            final String[] startTabs = {"Recent", "Folders", "Music", "Playlists & Favourites", "Live IPTV", "Videos"};
+            final String[] startTabs = {"Recent", "Folders", "Music", "Playlists & Favourites", "Live IPTV", "Videos", "Radio"};
+            int curStart = Math.max(0, Math.min(startTabs.length - 1, settings.getDefaultStartupTab()));
             addChoiceRow("Default Launch Tab",
-                    startTabs[settings.getDefaultStartupTab()],
+                    startTabs[curStart],
                     startTabs, new ChoiceCb() {
                         @Override public void onPicked(int idx, String val) { settings.setDefaultStartupTab(idx); }
                     });
@@ -1523,5 +1540,67 @@ public class SettingsActivity extends Activity {
             @Override public void onClick(View v) { action.run(); }
         });
         contentList.addView(card);
+    }
+
+    private void showExcludeMusicFoldersDialog() {
+        Toast.makeText(this, "Loading music folders…", Toast.LENGTH_SHORT).show();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final MediaRepository.LibraryData data = MediaRepository.loadLibrary(
+                        SettingsActivity.this, settings.isShowShortClips());
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing() || isDestroyed()) return;
+                        final java.util.List<FolderItem> folders = data.allMusicFoldersUnfiltered;
+                        if (folders == null || folders.isEmpty()) {
+                            Toast.makeText(SettingsActivity.this, "No music folders found", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        java.util.Set<String> excludedSet = new java.util.HashSet<String>();
+                        for (String s : settings.getExcludedMusicFolders()) {
+                            if (s != null) excludedSet.add(s.toLowerCase(java.util.Locale.US));
+                        }
+                        final String[] labels = new String[folders.size()];
+                        final String[] keys = new String[folders.size()];
+                        final boolean[] checked = new boolean[folders.size()];
+                        for (int i = 0; i < folders.size(); i++) {
+                            FolderItem f = folders.get(i);
+                            String key = (f.path != null && !f.path.isEmpty()) ? f.path : f.name;
+                            keys[i] = key;
+                            labels[i] = f.name + " (" + f.videos.size() + " tracks)"
+                                    + (f.path != null && !f.path.isEmpty() ? "\n" + f.path : "");
+                            checked[i] = (f.path != null && excludedSet.contains(f.path.toLowerCase(java.util.Locale.US)))
+                                    || (f.name != null && excludedSet.contains(f.name.toLowerCase(java.util.Locale.US)));
+                        }
+                        new AlertDialog.Builder(SettingsActivity.this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                                .setTitle("Exclude Music Folders")
+                                .setMultiChoiceItems(labels, checked, new DialogInterface.OnMultiChoiceClickListener() {
+                                    @Override public void onClick(DialogInterface dialog, int which, boolean isChecked) {
+                                        checked[which] = isChecked;
+                                    }
+                                })
+                                .setPositiveButton("Save", new DialogInterface.OnClickListener() {
+                                    @Override public void onClick(DialogInterface dialog, int which) {
+                                        java.util.List<String> out = new java.util.ArrayList<String>();
+                                        for (int i = 0; i < keys.length; i++) {
+                                            if (checked[i] && keys[i] != null && !keys[i].trim().isEmpty()) {
+                                                out.add(keys[i]);
+                                            }
+                                        }
+                                        settings.setExcludedMusicFolders(out);
+                                        MediaRepository.markLibraryDirty();
+                                        populateSettings();
+                                        Toast.makeText(SettingsActivity.this,
+                                                out.isEmpty() ? "All music folders visible"
+                                                        : out.size() + " folder(s) excluded from Music",
+                                                Toast.LENGTH_SHORT).show();
+                                    }
+                                })
+                                .setNegativeButton("Cancel", null)
+                                .show();
+                    }
+                });
+            }
+        }).start();
     }
 }

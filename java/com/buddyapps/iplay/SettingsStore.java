@@ -266,10 +266,10 @@ public class SettingsStore {
 
     public int getDefaultStartupTab() {
         int t = prefs.getInt("default_startup_tab", 0);
-        return (t >= 0 && t <= 5) ? t : 0;
+        return (t >= 0 && t <= 6) ? t : 0;
     }
     public void setDefaultStartupTab(int tabIdx) {
-        prefs.edit().putInt("default_startup_tab", Math.max(0, Math.min(5, tabIdx))).apply();
+        prefs.edit().putInt("default_startup_tab", Math.max(0, Math.min(6, tabIdx))).apply();
     }
 
     public int getAutoRewindOnResumeSec() { return prefs.getInt("auto_rewind_resume_sec", 0); }
@@ -389,6 +389,33 @@ public class SettingsStore {
 
     public void setFolderMediaFilter(int filter) {
         prefs.edit().putInt("folder_media_filter", Math.max(0, Math.min(2, filter))).apply();
+    }
+
+    public int getDefaultVideoDecoder() {
+        int d = prefs.getInt("default_video_decoder", 0);
+        return (d >= 0 && d <= 3) ? d : 0; // 0=Auto, 1=HW, 2=HW+, 3=SW
+    }
+
+    public void setDefaultVideoDecoder(int mode) {
+        prefs.edit().putInt("default_video_decoder", Math.max(0, Math.min(3, mode))).apply();
+    }
+
+    public java.util.List<String> getExcludedMusicFolders() {
+        return readStringList("excluded_music_folders");
+    }
+
+    public void setExcludedMusicFolders(java.util.List<String> folders) {
+        writeStringList("excluded_music_folders",
+                folders != null ? folders : new java.util.ArrayList<String>());
+    }
+
+    public boolean isMusicFolderExcluded(String folderPath) {
+        if (folderPath == null || folderPath.isEmpty()) return false;
+        java.util.List<String> ex = getExcludedMusicFolders();
+        for (String p : ex) {
+            if (p.equalsIgnoreCase(folderPath)) return true;
+        }
+        return false;
     }
 
     public java.util.List<String> getSafFolderUris() {

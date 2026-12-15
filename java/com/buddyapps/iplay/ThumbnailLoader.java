@@ -3,6 +3,7 @@ package com.buddyapps.iplay;
 import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -37,10 +38,15 @@ public class ThumbnailLoader {
         }
     };
     private static final Set<String> NO_ART = Collections.synchronizedSet(new HashSet<String>());
+    private static final Set<String> META_PROBED = Collections.synchronizedSet(new HashSet<String>());
+    private static final String META_PREFS = "iplay_video_meta_cache";
     private static final ThreadPoolExecutor EXECUTOR = new ThreadPoolExecutor(
             3, 3, 10L, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>());
+    private static final ThreadPoolExecutor META_EXECUTOR = new ThreadPoolExecutor(
+            1, 1, 10L, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>());
     static {
         EXECUTOR.allowCoreThreadTimeOut(true);
+        META_EXECUTOR.allowCoreThreadTimeOut(true);
     }
     private static volatile boolean paused = false;
     private static volatile boolean flinging = false;
@@ -55,7 +61,109 @@ public class ThumbnailLoader {
     }
 
     public static void load(final Context context, final VideoItem item, final ImageView target) {
-        loadInternal(context, item, target, null, false);
+        load(context, item, target, null);
+    }
+
+    public static void load(final Context context, final VideoItem item, final ImageView target,
+                            final Runnable onMetaUpdated) {
+        loadInternal(context, item, target, null, false, null);
+        if (item != null && !item.isAudio && (item.durationMs <= 0L || item.width <= 0 || item.height <= 0)) {
+            probeVideoMetaAsync(context, item, onMetaUpdated);
+        }
+    }
+
+    public static void applyCachedVideoMeta(Context context, VideoItem item) {
+        if (context == null || item == null || item.isAudio || item.uriString == null) return;
+        if (item.durationMs > 0L && item.width > 0 && item.height > 0) return;
+        try {
+            SharedPreferences sp = context.getApplicationContext()
+                    .getSharedPreferences(META_PREFS, Context.MODE_PRIVATE);
+            String cached = sp.getString(metaCacheKey(item), null);
+            if (cached == null || cached.isEmpty()) return;
+            String[] parts = cached.split("\\|");
+            if (parts.length >= 3) {
+                long dur = Long.parseLong(parts[0]);
+                int w = Integer.parseInt(parts[1]);
+                int h = Integer.parseInt(parts[2]);
+                if (item.durationMs <= 0L && dur > 0L) item.durationMs = dur;
+                if (item.width <= 0 && w > 0) item.width = w;
+                if (item.height <= 0 && h > 0) item.height = h;
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private static String metaCacheKey(VideoItem item) {
+        return item.uriString + "|" + item.sizeBytes;
+    }
+
+    private static void probeVideoMetaAsync(final Context context, final VideoItem item, final Runnable onMetaUpdated) {
+        if (context == null || item == null || item.uriString == null) return;
+        applyCachedVideoMeta(context, item);
+        if (item.durationMs > 0L && item.width > 0 && item.height > 0) return;
+        final String key = metaCacheKey(item);
+        if (META_PROBED.contains(key)) return;
+        META_PROBED.add(key);
+        final Context appCtx = context.getApplicationContext();
+        META_EXECUTOR.execute(new Runnable() {
+            @Override public void run() {
+                if (paused || flinging) return;
+                long dur = item.durationMs;
+                int vw = item.width;
+                int vh = item.height;
+                MediaMetadataRetriever mmr = new MediaMetadataRetriever();
+                try {
+                    Uri uri = item.getUri();
+                    if ("file".equalsIgnoreCase(uri.getScheme()) && item.path != null && !item.path.isEmpty()) {
+                        mmr.setDataSource(item.path);
+                    } else {
+                        mmr.setDataSource(appCtx, uri);
+                    }
+                    if (dur <= 0L) {
+                        String ds = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+                        if (ds != null) dur = Math.max(0L, Long.parseLong(ds.trim()));
+                    }
+                    if (vw <= 0) {
+                        String ws = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH);
+                        if (ws != null) vw = Math.max(0, Integer.parseInt(ws.trim()));
+                    }
+                    if (vh <= 0) {
+                        String hs = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT);
+                        if (hs != null) vh = Math.max(0, Integer.parseInt(hs.trim()));
+                    }
+                } catch (Throwable ignored) {
+                } finally {
+                    try { mmr.release(); } catch (Throwable ignored) {}
+                }
+                if (dur <= 0L || vw <= 0 || vh <= 0) {
+                    int[] vlcMeta = UniversalPlayer.probeVideoMetadataWithVlc(appCtx, item.uriString);
+                    if (vlcMeta != null) {
+                        if (dur <= 0L && vlcMeta[0] > 0) dur = vlcMeta[0];
+                        if (vw <= 0 && vlcMeta[1] > 0) vw = vlcMeta[1];
+                        if (vh <= 0 && vlcMeta[2] > 0) vh = vlcMeta[2];
+                    }
+                }
+                if (dur > 0L || (vw > 0 && vh > 0)) {
+                    try {
+                        appCtx.getSharedPreferences(META_PREFS, Context.MODE_PRIVATE)
+                                .edit()
+                                .putString(key, dur + "|" + vw + "|" + vh)
+                                .apply();
+                    } catch (Throwable ignored) {}
+                    final long finalDur = dur;
+                    final int finalW = vw;
+                    final int finalH = vh;
+                    MAIN.post(new Runnable() {
+                        @Override public void run() {
+                            boolean changed = false;
+                            if (item.durationMs <= 0L && finalDur > 0L) { item.durationMs = finalDur; changed = true; }
+                            if (item.width <= 0 && finalW > 0) { item.width = finalW; changed = true; }
+                            if (item.height <= 0 && finalH > 0) { item.height = finalH; changed = true; }
+                            if (changed && onMetaUpdated != null) onMetaUpdated.run();
+                        }
+                    });
+                }
+            }
+        });
     }
 
     public interface ArtLoadedCallback {

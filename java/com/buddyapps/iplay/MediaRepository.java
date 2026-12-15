@@ -55,6 +55,7 @@ public class MediaRepository {
         public final List<VideoItem> recentMusic = new ArrayList<>();
         public final List<VideoItem> musicDownloads = new ArrayList<>();
         public final List<FolderItem> musicFolders = new ArrayList<>();
+        public final List<FolderItem> allMusicFoldersUnfiltered = new ArrayList<>();
         public final List<FolderItem> allMediaFolders = new ArrayList<>();
 
         public final Map<String, VideoItem> byUri = new HashMap<>();
@@ -119,7 +120,7 @@ public class MediaRepository {
             if (item.uriString != null) seenUris.add(item.uriString);
         }
         loadSafFoldersAndPickedFiles(context, data, seenUris);
-        finalizeLibraryLists(data);
+        finalizeLibraryLists(context, data);
         return data;
     }
 
@@ -658,9 +659,10 @@ public class MediaRepository {
         return new String[]{name, size};
     }
 
-    private static void finalizeLibraryLists(LibraryData data) {
+    private static void finalizeLibraryLists(Context context, LibraryData data) {
         Map<String, FolderItem> videoFolders = new LinkedHashMap<>();
         for (VideoItem item : data.allVideos) {
+            ThumbnailLoader.applyCachedVideoMeta(context, item);
             String key = (item.folderPath != null && !item.folderPath.isEmpty()) ? item.folderPath : item.bucketId;
             FolderItem f = videoFolders.get(key);
             if (f == null) {
@@ -676,6 +678,41 @@ public class MediaRepository {
         }
         data.folders.addAll(videoFolders.values());
         sortFoldersByRecent(data.folders);
+
+        SettingsStore settings = new SettingsStore(context);
+        List<String> excludedMusic = settings.getExcludedMusicFolders();
+        Map<String, FolderItem> unfilteredMusicFolders = new LinkedHashMap<>();
+        List<VideoItem> keptMusic = new ArrayList<>();
+        for (VideoItem item : data.allMusic) {
+            String key = (item.folderPath != null && !item.folderPath.isEmpty()) ? item.folderPath : item.bucketId;
+            FolderItem uf = unfilteredMusicFolders.get(key);
+            if (uf == null) {
+                uf = new FolderItem(key, item.folderName, item.folderPath);
+                unfilteredMusicFolders.put(key, uf);
+            }
+            uf.addVideo(item);
+
+            boolean excluded = false;
+            if (!excludedMusic.isEmpty()) {
+                String fp = item.folderPath != null ? item.folderPath : "";
+                for (String ex : excludedMusic) {
+                    if (ex.equalsIgnoreCase(fp) || ex.equalsIgnoreCase(key)) {
+                        excluded = true;
+                        break;
+                    }
+                }
+            }
+            if (!excluded) {
+                keptMusic.add(item);
+            } else {
+                data.byUri.remove(item.uriString);
+            }
+        }
+        data.allMusicFoldersUnfiltered.addAll(unfilteredMusicFolders.values());
+        sortFoldersByRecent(data.allMusicFoldersUnfiltered);
+
+        data.allMusic.clear();
+        data.allMusic.addAll(keptMusic);
 
         Map<String, FolderItem> musicFolders = new LinkedHashMap<>();
         for (VideoItem item : data.allMusic) {
