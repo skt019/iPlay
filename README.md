@@ -8,13 +8,32 @@
 
 <div align="center">
 
-**Universal AMOLED media studio for Android**
+**Universal AMOLED media studio for Android &amp; Android TV**
 
-Video · Music · Live IPTV · Radio · Sound Lab · Smart TV Cast
+Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV Cast
 
-[Official Website](https://skt019.github.io/iPlay/) · [Download APK](https://github.com/skt019/iPlay/releases/latest) · [Privacy Policy](privacy.html)
+[![GitHub Stars](https://img.shields.io/github/stars/skt019/iPlay?style=for-the-badge&logo=github&color=fbbf24)](https://github.com/skt019/iPlay/stargazers)
+[![Latest Release](https://img.shields.io/github/v/release/skt019/iPlay?style=for-the-badge&color=51c8ff)](https://github.com/skt019/iPlay/releases/latest)
+[![Total Downloads](https://img.shields.io/github/downloads/skt019/iPlay/total?style=for-the-badge&color=5ee5bd)](https://github.com/skt019/iPlay/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-bb83ff?style=for-the-badge)](LICENSE)
+![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3ddc84?style=for-the-badge&logo=android)
+![No Ads &amp; Zero Trackers](https://img.shields.io/badge/Privacy-No%20Ads%20%E2%80%A2%20No%20Trackers-10b981?style=for-the-badge)
+
+[Official Website](https://skt019.github.io/iPlay/) · [Download APK](https://github.com/skt019/iPlay/releases/latest) · [Report a Bug](https://github.com/skt019/iPlay/issues/new/choose) · [Privacy Policy](privacy.html)
+
+> ⭐ **If you find iPlay Pro useful, please give this repository a Star!** It helps more Android users discover an ad-free, open-source alternative.
 
 </div>
+
+## Contents
+
+- [Latest Release — v10.08.1](#latest-release--v10081)
+- [Android Download](#android-download)
+- [Why Choose iPlay Pro?](#why-choose-iplay-pro)
+- [App Highlights](#app-highlights)
+- [Screenshot Gallery](#screenshot-gallery)
+- [Build from Source](#build-from-source)
+- [Contributing &amp; License](#contributing)
 
 ---
 
@@ -67,10 +86,22 @@ ARM64 APK with Leanback launcher entry and basic D-pad playback controls.
 | :--- | :--- |
 | Direct APK | Live — v10.08.1 |
 | GitHub Releases | Live — v10.08.1 |
-| Official Website | Live |
+| Official Website | [Live — skt019.github.io/iPlay](https://skt019.github.io/iPlay/) |
 | Obtainium | Live |
+| Aptoide Connect | Submitted — Pending review |
+| Uptodown | Submitted — Pending revision |
+| APKPure | Submitted — Review pending |
 | Orion Store | Catalog listed |
-| OpenAPK | Review pending |
+
+## Why Choose iPlay Pro?
+
+| Feature | iPlay Pro | Typical Ad-Supported Players |
+| :--- | :--- | :--- |
+| **Ads &amp; Trackers** | Zero ads, zero analytics SDKs | Banner/interstitial ads &amp; telemetry |
+| **All-in-One Media** | Local Video + Music + IPTV + Radio + Cast | Separate apps required |
+| **Rare Formats** | Hardware + LibVLC (`RMVB`, `MKV`, `HEVC`, `AV1`) | Limited codec support |
+| **TV Guide &amp; Radio** | Built-in XMLTV EPG + Radio artwork &amp; recording | Usually missing |
+| **UI &amp; Privacy** | Pure AMOLED, customizable nav bar, PIN Vault | Locked layouts, no local vault |
 
 ## App Highlights
 
@@ -173,6 +204,12 @@ bash build.sh
 
 The signed APK is generated at `build/app.apk`.
 
+## Contributing
+
+Contributions, bug reports, and feature ideas are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) or open an issue using the [issue templates](https://github.com/skt019/iPlay/issues/new/choose).
+
+If this project saved you time or replaced ad-heavy media apps, consider starring the repo or sharing [https://skt019.github.io/iPlay/](https://skt019.github.io/iPlay/).
+
 ## License
 
-Released under the [MIT License](LICENSE).
+Released under the [MIT License](LICENSE). See [SECURITY.md](SECURITY.md) for reporting vulnerabilities.

@@ -9,16 +9,18 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="iPlay" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <title>iPlay Pro v10.08.1 | Universal Media Studio</title>
-  <meta name="description" content="Download iPlay Pro v10.08.1 — a private, ad-free AMOLED video, music, IPTV and Radio player for Android." />
+  <title>iPlay Pro — Free Ad-Free Android Video, Music, IPTV &amp; Radio Player</title>
+  <meta name="description" content="Download iPlay Pro (com.buddyapps.iplay) by Santosh Thakur — a free, open-source, ad-free AMOLED video, music, Live IPTV (XMLTV TV Guide), and Radio player for Android and Android TV." />
+  <meta name="keywords" content="iPlay, iPlay Pro, iPlay Android, video player APK, ad-free media player, AMOLED music player, IPTV XMLTV player, Android TV media player, LibVLC RMVB player, skt019" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="iPlay Pro v10.08.1 | Universal Media Studio" />
-  <meta property="og:description" content="Video, Music, Live TV, Radio, Sound Lab and customizable navigation in one cinematic Android app." />
+  <meta property="og:site_name" content="iPlay Pro" />
+  <meta property="og:title" content="iPlay Pro — Free Ad-Free Android Video, Music, IPTV &amp; Radio Player" />
+  <meta property="og:description" content="Video, Music, Live TV with XMLTV Guide, Radio, Spatial Audio, and customizable navigation in one open-source Android app." />
   <meta property="og:image" content="https://skt019.github.io/iPlay/screenshots/iplay-pro-promo-banner.jpg" />
   <meta property="og:url" content="https://skt019.github.io/iPlay/" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="iPlay Pro v10.08.1" />
-  <meta name="twitter:description" content="AMOLED Media Studio for Android" />
+  <meta name="twitter:title" content="iPlay Pro — Android Video, Music, IPTV &amp; Radio Player" />
+  <meta name="twitter:description" content="Free, open-source, zero-tracker AMOLED media studio for Android and Android TV." />
   <meta name="twitter:image" content="https://skt019.github.io/iPlay/screenshots/iplay-pro-promo-banner.jpg" />
   <link rel="canonical" href="https://skt019.github.io/iPlay/" />
   <meta name="robots" content="index,follow,max-image-preview:large" />
@@ -26,15 +28,46 @@
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "iPlay Pro",
-    "operatingSystem": "Android",
-    "applicationCategory": "MultimediaApplication",
-    "description": "iPlay Pro is a private, ad-free AMOLED video, music, IPTV and radio player for Android.",
-    "downloadUrl": "https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.08.1.apk",
-    "softwareVersion": "10.08.1",
-    "url": "https://skt019.github.io/iPlay/",
-    "author": {"@type": "Person", "name": "Santosh Thakur"}
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "name": "iPlay Pro",
+        "alternateName": ["iPlay", "iPlay Media Studio"],
+        "url": "https://skt019.github.io/iPlay/"
+      },
+      {
+        "@type": "SoftwareApplication",
+        "name": "iPlay Pro",
+        "alternateName": ["iPlay", "com.buddyapps.iplay"],
+        "operatingSystem": "Android 8.0+, Android TV",
+        "applicationCategory": "MultimediaApplication",
+        "applicationSubCategory": "Video & Audio Player",
+        "description": "iPlay Pro is a free, open-source, ad-free AMOLED video, music, Live IPTV (XMLTV TV Guide) and Radio player for Android and Android TV.",
+        "image": "https://skt019.github.io/iPlay/icon.png",
+        "screenshot": [
+          "https://skt019.github.io/iPlay/screenshots/01-themes-showcase.png",
+          "https://skt019.github.io/iPlay/screenshots/04-video-formats.png",
+          "https://skt019.github.io/iPlay/screenshots/09-iptv-live-hub.png",
+          "https://skt019.github.io/iPlay/screenshots/10-music-dolby-studio.png"
+        ],
+        "downloadUrl": "https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.08.1.apk",
+        "softwareVersion": "10.08.1",
+        "license": "https://github.com/skt019/iPlay/blob/main/LICENSE",
+        "url": "https://skt019.github.io/iPlay/",
+        "sameAs": [
+          "https://github.com/skt019/iPlay",
+          "https://github.com/skt019/iPlay/releases"
+        ],
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD",
+          "availability": "https://schema.org/InStock"
+        },
+        "featureList": "Universal video playback (MP4, MKV, HEVC, AV1, RMVB), Hero Music Studio, Live IPTV with XMLTV TV Guide, Live Radio with recording, Smart TV Cast, Private PIN Vault, Customizable Bottom Navigation",
+        "author": {"@type": "Person", "name": "Santosh Thakur", "url": "https://github.com/skt019"}
+      }
+    ]
   }
   </script>
   <style>
@@ -685,7 +718,7 @@
     <section class="hero">
       <div class="reveal">
         <div class="eyebrow"><i></i> No track · No ads · Open source</div>
-        <h1>One app.<br><span class="gradient-text">Every screen.</span></h1>
+        <h1>iPlay Pro.<br><span class="gradient-text">Every screen.</span></h1>
         <p class="hero-copy">
           iPlay is an <strong>AMOLED-first Android media studio</strong> for video, music, Live IPTV, Radio and spatial audio — built for speed, privacy and a clean cinematic experience.
         </p>
@@ -883,11 +916,6 @@ https://skt019.github.io/iPlay/</div>
             copyBtn.textContent = 'Copied!';
             setTimeout(function () { copyBtn.textContent = 'Copy Share Text'; }, 1800);
           });
-          if ('serviceWorker' in navigator) {
-            window.addEventListener('load', function () {
-              navigator.serviceWorker.register('./sw.js').catch(function () {});
-            });
-          }
         }
       });
     })();
