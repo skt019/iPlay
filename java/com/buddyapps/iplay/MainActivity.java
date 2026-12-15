@@ -206,6 +206,9 @@ public class MainActivity extends Activity {
     private final LinearLayout[] navTabs = new LinearLayout[7];
     private final Nav3dIconView[] navIcons = new Nav3dIconView[7];
     private final TextView[] navLabels = new TextView[7];
+    private LinearLayout navBar;
+    private final List<Integer> visibleNavTabs = new ArrayList<>();
+    private String bottomNavSignature = "";
 
     private static final int GRID_MEDIA = 0;
     private static final int GRID_FOLDER = 1;
@@ -250,6 +253,8 @@ public class MainActivity extends Activity {
         settings = new SettingsStore(this);
         folderMediaFilter = settings.getFolderMediaFilter();
         activeTab = settings.getDefaultStartupTab();
+        refreshVisibleNavTabs();
+        if (!visibleNavTabs.contains(activeTab)) activeTab = visibleNavTabs.isEmpty() ? TAB_RECENT : visibleNavTabs.get(0);
         appliedTheme = settings.getTheme();
         UiHelper.applyTheme(this);
         buildUi();
@@ -399,6 +404,12 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         ThumbnailLoader.setPaused(false);
+        String navSignature = settings.getBottomNavOrder().toString()
+                + "|iptv=" + settings.isIptvTabVisible()
+                + "|radio=" + settings.isRadioTabVisible();
+        if (!navSignature.equals(bottomNavSignature)) {
+            rebuildBottomNav();
+        }
         if (!settings.getTheme().equals(appliedTheme)) {
             appliedTheme = settings.getTheme();
             UiHelper.applyTheme(this);
@@ -489,6 +500,98 @@ public class MainActivity extends Activity {
                 Toast.makeText(this, "Media permission is needed to load videos & music.", Toast.LENGTH_LONG).show();
             }
         }
+    }
+
+    private int tabIdForLabel(String label) {
+        if ("Folders".equals(label)) return TAB_FOLDERS;
+        if ("Music".equals(label)) return TAB_MUSIC;
+        if ("Playlists".equals(label)) return TAB_PLAYLISTS;
+        if ("IPTV".equals(label)) return TAB_IPTV;
+        if ("All".equals(label)) return TAB_ALL;
+        if ("Radio".equals(label)) return TAB_RADIO;
+        return TAB_RECENT;
+    }
+
+    private String labelForTab(int tabId) {
+        switch (tabId) {
+            case TAB_FOLDERS: return "Folders";
+            case TAB_MUSIC: return "Music";
+            case TAB_PLAYLISTS: return "Playlists";
+            case TAB_IPTV: return "IPTV";
+            case TAB_ALL: return "All";
+            case TAB_RADIO: return "Radio";
+            default: return "Recent";
+        }
+    }
+
+    private void refreshVisibleNavTabs() {
+        visibleNavTabs.clear();
+        for (String label : settings.getBottomNavOrder()) {
+            int tabId = tabIdForLabel(label);
+            if (!visibleNavTabs.contains(tabId)) visibleNavTabs.add(tabId);
+        }
+        if (visibleNavTabs.isEmpty()) {
+            visibleNavTabs.add(TAB_RECENT);
+            visibleNavTabs.add(TAB_FOLDERS);
+            visibleNavTabs.add(TAB_MUSIC);
+            visibleNavTabs.add(TAB_PLAYLISTS);
+            if (settings.isIptvTabVisible()) visibleNavTabs.add(TAB_IPTV);
+            visibleNavTabs.add(TAB_ALL);
+            if (settings.isRadioTabVisible()) visibleNavTabs.add(TAB_RADIO);
+        }
+        bottomNavSignature = settings.getBottomNavOrder().toString()
+                + "|iptv=" + settings.isIptvTabVisible()
+                + "|radio=" + settings.isRadioTabVisible();
+    }
+
+    private boolean isNavTabVisible(int tabId) {
+        return visibleNavTabs.contains(tabId);
+    }
+
+    private void rebuildBottomNav() {
+        if (navBar == null) return;
+        refreshVisibleNavTabs();
+        navBar.removeAllViews();
+        for (int i = 0; i < navTabs.length; i++) {
+            navTabs[i] = null;
+            navIcons[i] = null;
+            navLabels[i] = null;
+        }
+        for (int pos = 0; pos < visibleNavTabs.size(); pos++) {
+            final int tabId = visibleNavTabs.get(pos);
+            LinearLayout tabItem = new LinearLayout(this);
+            tabItem.setOrientation(LinearLayout.VERTICAL);
+            tabItem.setGravity(Gravity.CENTER);
+            tabItem.setPadding(UiHelper.dp(this, 2), UiHelper.dp(this, 5),
+                    UiHelper.dp(this, 2), UiHelper.dp(this, 5));
+            LinearLayout.LayoutParams tiLp = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            tiLp.leftMargin = pos > 0 ? UiHelper.dp(this, 2) : 0;
+            tabItem.setLayoutParams(tiLp);
+            Nav3dIconView icon = new Nav3dIconView(this, tabId);
+            icon.setLayoutParams(new LinearLayout.LayoutParams(
+                    UiHelper.dp(this, 28), UiHelper.dp(this, 25)));
+            tabItem.addView(icon);
+            TextView label = new TextView(this);
+            label.setText(labelForTab(tabId));
+            label.setTextSize(9.8f);
+            label.setGravity(Gravity.CENTER);
+            label.setSingleLine(true);
+            LinearLayout.LayoutParams lblLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lblLp.topMargin = UiHelper.dp(this, 2);
+            label.setLayoutParams(lblLp);
+            tabItem.addView(label);
+            tabItem.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { switchTab(tabId); }
+            });
+            navTabs[pos] = tabItem;
+            navIcons[pos] = icon;
+            navLabels[pos] = label;
+            navBar.addView(tabItem);
+        }
+        if (!visibleNavTabs.contains(activeTab)) activeTab = visibleNavTabs.isEmpty() ? TAB_RECENT : visibleNavTabs.get(0);
+        refreshNavStyle();
     }
 
     private void buildUi() {
@@ -1005,50 +1108,13 @@ public class MainActivity extends Activity {
 
         rootLayout.addView(UiHelper.makeDivider(this));
 
-        // Bottom Navigation (6 tabs with glossy 3D Glass Icons — IPTV between Playlists and All)
-        LinearLayout navBar = new LinearLayout(this);
+        // Bottom navigation is rebuilt from persistent display order and visibility settings.
+        navBar = new LinearLayout(this);
         navBar.setOrientation(LinearLayout.HORIZONTAL);
         UiHelper.applyGlassDock(navBar, this, true);
         navBar.setPadding(UiHelper.dp(this, 4), UiHelper.dp(this, 6),
                 UiHelper.dp(this, 4), UiHelper.dp(this, 12));
-
-        String[] labels = {"Recent", "Folders", "Music", "Playlists", "IPTV", "All", "Radio"};
-        for (int i = 0; i < 7; i++) {
-            final int tabIdx = i;
-            LinearLayout tabItem = new LinearLayout(this);
-            tabItem.setOrientation(LinearLayout.VERTICAL);
-            tabItem.setGravity(Gravity.CENTER);
-            tabItem.setPadding(UiHelper.dp(this, 2), UiHelper.dp(this, 5),
-                    UiHelper.dp(this, 2), UiHelper.dp(this, 5));
-            LinearLayout.LayoutParams tiLp = new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            tiLp.leftMargin = i > 0 ? UiHelper.dp(this, 2) : 0;
-            tabItem.setLayoutParams(tiLp);
-
-            Nav3dIconView icon3d = new Nav3dIconView(this, i);
-            icon3d.setLayoutParams(new LinearLayout.LayoutParams(
-                    UiHelper.dp(this, 28), UiHelper.dp(this, 25)));
-            tabItem.addView(icon3d);
-
-            TextView tv = new TextView(this);
-            tv.setText(labels[i]);
-            tv.setTextSize(9.8f);
-            tv.setGravity(Gravity.CENTER);
-            tv.setSingleLine(true);
-            LinearLayout.LayoutParams lblLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lblLp.topMargin = UiHelper.dp(this, 2);
-            tv.setLayoutParams(lblLp);
-            tabItem.addView(tv);
-
-            tabItem.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { switchTab(tabIdx); }
-            });
-            navTabs[i] = tabItem;
-            navIcons[i] = icon3d;
-            navLabels[i] = tv;
-            navBar.addView(tabItem);
-        }
+        rebuildBottomNav();
         rootLayout.addView(navBar);
 
         UiHelper.applySystemBarInsets(rootLayout, topBar, navBar);
@@ -1495,6 +1561,9 @@ public class MainActivity extends Activity {
     }
 
     private void switchTabInternal(int tab, boolean recordHistory) {
+        if (!visibleNavTabs.contains(tab)) {
+            tab = visibleNavTabs.isEmpty() ? TAB_RECENT : visibleNavTabs.get(0);
+        }
         if (recordHistory && tab != activeTab) {
             tabHistory.remove(Integer.valueOf(activeTab));
             tabHistory.add(activeTab);
@@ -1538,20 +1607,27 @@ public class MainActivity extends Activity {
     }
 
     private void refreshNavStyle() {
-        for (int i = 0; i < 7; i++) {
-            boolean sel = i == activeTab;
-            navIcons[i].setSelectedTab(sel);
-            navIcons[i].animate().cancel();
-            navIcons[i].animate().scaleX(sel ? 1.14f : 1.0f).scaleY(sel ? 1.14f : 1.0f).setDuration(140).start();
-            navLabels[i].setTextColor(sel ? UiHelper.ACCENT : UiHelper.TEXT_SECONDARY);
-            navLabels[i].setTypeface(null, sel ? Typeface.BOLD : Typeface.NORMAL);
-            navTabs[i].setBackground(sel
+        for (int pos = 0; pos < visibleNavTabs.size(); pos++) {
+            if (navTabs[pos] == null || navIcons[pos] == null || navLabels[pos] == null) continue;
+            int tabId = visibleNavTabs.get(pos);
+            boolean sel = tabId == activeTab;
+            navIcons[pos].setSelectedTab(sel);
+            navIcons[pos].animate().cancel();
+            navIcons[pos].animate().scaleX(sel ? 1.14f : 1.0f).scaleY(sel ? 1.14f : 1.0f).setDuration(140).start();
+            navLabels[pos].setTextColor(sel ? UiHelper.ACCENT : UiHelper.TEXT_SECONDARY);
+            navLabels[pos].setTypeface(null, sel ? Typeface.BOLD : Typeface.NORMAL);
+            navTabs[pos].setBackground(sel
                     ? UiHelper.makeGradientCard(this,
                     UiHelper.withAlpha(UiHelper.ACCENT, UiHelper.isLightTheme(this) ? 45 : 58),
                     UiHelper.withAlpha(UiHelper.PURPLE, UiHelper.isLightTheme(this) ? 35 : 44),
                     UiHelper.ACCENT, 1, 15)
                     : null);
-            navTabs[i].setElevation(sel ? UiHelper.dp(this, 6) : 0f);
+            navTabs[pos].setElevation(sel ? UiHelper.dp(this, 6) : 0f);
+        }
+        for (int i = visibleNavTabs.size(); i < navTabs.length; i++) {
+            if (navTabs[i] != null) {
+                navTabs[i].setVisibility(View.GONE);
+            }
         }
     }
 
@@ -3573,12 +3649,20 @@ public class MainActivity extends Activity {
             return;
         }
         if (command.contains("radio")) {
+            if (!isNavTabVisible(TAB_RADIO)) {
+                Toast.makeText(this, "Radio tab is hidden in Settings", Toast.LENGTH_SHORT).show();
+                return;
+            }
             radioCategory = "India";
             switchTabInternal(TAB_RADIO, true);
             if (!radioLoading) loadRadioStationsAsync();
             return;
         }
         if (command.contains("tv guide") || command.contains("iptv") || command.contains("live tv")) {
+            if (!isNavTabVisible(TAB_IPTV)) {
+                Toast.makeText(this, "IPTV tab is hidden in Settings", Toast.LENGTH_SHORT).show();
+                return;
+            }
             iptvViewMode = 2;
             iptvFavOnly = false;
             iptvCategoryFilter = "All";
@@ -6275,10 +6359,18 @@ public class MainActivity extends Activity {
             rebuildSubHeader();
             rebuildVisibleRows();
         } else if (!tabHistory.isEmpty()) {
-            int prevTab = tabHistory.remove(tabHistory.size() - 1);
-            switchTabInternal(prevTab, false);
-        } else if (activeTab != TAB_RECENT) {
-            switchTabInternal(TAB_RECENT, false);
+            int prevTab = -1;
+            while (!tabHistory.isEmpty()) {
+                int candidate = tabHistory.remove(tabHistory.size() - 1);
+                if (visibleNavTabs.contains(candidate)) {
+                    prevTab = candidate;
+                    break;
+                }
+            }
+            if (prevTab >= 0) switchTabInternal(prevTab, false);
+            else if (!visibleNavTabs.isEmpty()) switchTabInternal(visibleNavTabs.get(0), false);
+        } else if (!visibleNavTabs.isEmpty() && activeTab != visibleNavTabs.get(0)) {
+            switchTabInternal(visibleNavTabs.get(0), false);
         } else {
             long now = System.currentTimeMillis();
             if (now - lastBackExitTapMs < 2000L) {

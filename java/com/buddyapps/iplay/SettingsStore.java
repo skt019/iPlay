@@ -272,6 +272,47 @@ public class SettingsStore {
         prefs.edit().putInt("default_startup_tab", Math.max(0, Math.min(6, tabIdx))).apply();
     }
 
+    public java.util.List<String> getBottomNavOrder() {
+        java.util.List<String> order = readStringList("bottom_nav_order");
+        String[] defaults = {"Recent", "Folders", "Music", "Playlists", "IPTV", "All", "Radio"};
+        java.util.LinkedHashSet<String> clean = new java.util.LinkedHashSet<>();
+        if (order != null) for (String s : order) if (s != null && !s.trim().isEmpty()) clean.add(s.trim());
+        for (String s : defaults) clean.add(s);
+        java.util.List<String> filtered = new java.util.ArrayList<>();
+        for (String s : clean) {
+            if ("IPTV".equals(s) && !isIptvTabVisible()) continue;
+            if ("Radio".equals(s) && !isRadioTabVisible()) continue;
+            filtered.add(s);
+        }
+        return filtered;
+    }
+
+    public void setBottomNavOrder(java.util.List<String> order) {
+        writeStringList("bottom_nav_order", order != null ? order : new java.util.ArrayList<String>());
+    }
+
+    public void resetBottomNav() {
+        prefs.edit().remove("bottom_nav_order").apply();
+        prefs.edit().putBoolean("bottom_nav_show_iptv", true).apply();
+        prefs.edit().putBoolean("bottom_nav_show_radio", true).apply();
+    }
+
+    public boolean isIptvTabVisible() {
+        return prefs.getBoolean("bottom_nav_show_iptv", true);
+    }
+
+    public void setIptvTabVisible(boolean visible) {
+        prefs.edit().putBoolean("bottom_nav_show_iptv", visible).apply();
+    }
+
+    public boolean isRadioTabVisible() {
+        return prefs.getBoolean("bottom_nav_show_radio", true);
+    }
+
+    public void setRadioTabVisible(boolean visible) {
+        prefs.edit().putBoolean("bottom_nav_show_radio", visible).apply();
+    }
+
     public int getAutoRewindOnResumeSec() { return prefs.getInt("auto_rewind_resume_sec", 0); }
     public void setAutoRewindOnResumeSec(int sec) {
         prefs.edit().putInt("auto_rewind_resume_sec", Math.max(0, Math.min(10, sec))).apply();

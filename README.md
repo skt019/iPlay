@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://skt019.github.io/iPlay/"><strong>🌐 Official Website</strong></a> •
-  <a href="https://github.com/skt019/iPlay/releases/latest"><strong>⬇ Download v10.07.0 APK</strong></a> •
+  <a href="https://github.com/skt019/iPlay/releases/latest"><strong>⬇ Download v10.08.0 APK</strong></a> •
   <a href="https://github.com/skt019/iPlay/releases"><strong>All Releases</strong></a>
 </p>
 
@@ -33,7 +33,7 @@
 ## Download &amp; Open-Source App Stores
 
 <p align="center">
-  <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.07.0.apk"><img src="assets/badges/badge_apk.svg" alt="Download Direct APK v10.07.0" height="54" /></a>
+  <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.08.0.apk"><img src="assets/badges/badge_apk.svg" alt="Download Direct APK v10.08.0" height="54" /></a>
   <a href="https://github.com/skt019/iPlay/releases/latest"><img src="assets/badges/badge_github.svg" alt="Get it on GitHub Releases" height="54" /></a>
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.buddyapps.iplay%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fskt019%2FiPlay%22%2C%22author%22%3A%22skt019%22%2C%22name%22%3A%22iPlay%22%7D"><img src="assets/badges/badge_obtainium.png" alt="Get it on Obtainium" height="54" /></a>
   <a href="https://orionstore.pages.dev/"><img src="assets/badges/badge_orion.svg" alt="Get it on Orion Store" height="54" /></a>
@@ -42,7 +42,7 @@
 </p>
 
 - **Official Website:** [https://skt019.github.io/iPlay/](https://skt019.github.io/iPlay/)
-- **Direct Latest APK:** [iPlay-v10.07.0.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.07.0.apk)
+- **Direct Latest APK:** [iPlay-v10.08.0.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.08.0.apk)
 - **Releases Archive:** [GitHub Releases](https://github.com/skt019/iPlay/releases)
 - **Obtainium Config:** [`obtainium.json`](obtainium.json) · Source URL: `https://github.com/skt019/iPlay`
 - **License:** [MIT License](LICENSE)
@@ -51,8 +51,8 @@
 
 | Store / Platform | Status | Download / Listing Link |
 | :--- | :--- | :--- |
-| **Direct Signed APK** | ✅ Live (`v10.07.0`) | [iPlay-v10.07.0.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.07.0.apk) |
-| **GitHub Releases** | ✅ Live (`v10.07.0`) | [GitHub Releases](https://github.com/skt019/iPlay/releases/latest) |
+| **Direct Signed APK** | ✅ Live (`v10.08.0`) | [iPlay-v10.08.0.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.08.0.apk) |
+| **GitHub Releases** | ✅ Live (`v10.08.0`) | [GitHub Releases](https://github.com/skt019/iPlay/releases/latest) |
 | **Official Website** | ✅ Live | [skt019.github.io/iPlay](https://skt019.github.io/iPlay/) |
 | **Obtainium** | ✅ Auto-Update Live | [`obtainium.json`](obtainium.json) |
 | **Orion Store** | ✅ Catalog Listed (`id: iplay`) | [orionstore.pages.dev](https://orionstore.pages.dev/) |
@@ -63,7 +63,7 @@
 
 ---
 
-## What’s New in v10.07.0
+## What’s New in v10.08.0
 
 - **IPTV TV Guide:** Add an XMLTV (`.xml`/`.xml.gz`) source for live/next programme listings, Today/Tomorrow and Now filters, category/search, and Go Live on the channel airing now.
 - **Live Radio:** Search India and global stations, save favourites, listen in iPlay, and record live streams to Music/iPlay Radio.

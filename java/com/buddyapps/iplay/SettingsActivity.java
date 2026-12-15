@@ -377,6 +377,28 @@ public class SettingsActivity extends Activity {
                     new Runnable() {
                         @Override public void run() { showThemeStudioDialog(); }
                     });
+            addSectionHeader("Bottom Navigation");
+            addSwitchRow("Show IPTV Tab",
+                    "Display IPTV in the bottom navigation bar",
+                    settings.isIptvTabVisible(), new SwitchCb() {
+                        @Override public void onToggle(boolean on) {
+                            settings.setIptvTabVisible(on);
+                            populateSettings();
+                        }
+                    });
+            addSwitchRow("Show Radio Tab",
+                    "Display Radio in the bottom navigation bar",
+                    settings.isRadioTabVisible(), new SwitchCb() {
+                        @Override public void onToggle(boolean on) {
+                            settings.setRadioTabVisible(on);
+                            populateSettings();
+                        }
+                    });
+            addActionRow("↕ Customize Bottom Navigation",
+                    "Move tabs forward or backward and reset to the default order",
+                    new Runnable() {
+                        @Override public void run() { showBottomNavigationCustomizer(); }
+                    });
             addChoiceRow("Player Timeline Slider",
                     SettingsStore.TIMELINE_STYLES[settings.getTimelineStyle()],
                     SettingsStore.TIMELINE_STYLES, new ChoiceCb() {
@@ -1540,6 +1562,109 @@ public class SettingsActivity extends Activity {
             @Override public void onClick(View v) { action.run(); }
         });
         contentList.addView(card);
+    }
+
+    private void showBottomNavigationCustomizer() {
+        final java.util.List<String> order = new java.util.ArrayList<>(settings.getBottomNavOrder());
+        final AlertDialog[] dlgRef = new AlertDialog[1];
+        final Runnable[] rebuildRef = new Runnable[1];
+
+        rebuildRef[0] = new Runnable() {
+            @Override public void run() {
+                ScrollView scroll = new ScrollView(SettingsActivity.this);
+                LinearLayout root = new LinearLayout(SettingsActivity.this);
+                root.setOrientation(LinearLayout.VERTICAL);
+                int pad = UiHelper.dp(SettingsActivity.this, 12);
+                root.setPadding(pad, UiHelper.dp(SettingsActivity.this, 8), pad, UiHelper.dp(SettingsActivity.this, 8));
+                scroll.addView(root);
+
+                for (int i = 0; i < order.size(); i++) {
+                    final int idx = i;
+                    final String label = order.get(i);
+                    LinearLayout row = makeRowCard();
+                    TextView name = new TextView(SettingsActivity.this);
+                    name.setText((idx + 1) + ". " + label);
+                    name.setTextColor(UiHelper.TEXT_PRIMARY);
+                    name.setTextSize(13);
+                    name.setTypeface(null, Typeface.BOLD);
+                    name.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                    row.removeAllViews();
+                    row.addView(name);
+
+                    TextView up = UiHelper.makePill(SettingsActivity.this, "↑", idx > 0);
+                    up.setClickable(idx > 0);
+                    up.setAlpha(idx > 0 ? 1f : 0.35f);
+                    up.setOnClickListener(new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            if (idx <= 0) return;
+                            java.util.Collections.swap(order, idx, idx - 1);
+                            settings.setBottomNavOrder(order);
+                            dlgRef[0].dismiss();
+                            showBottomNavigationCustomizerAfterChange(order);
+                        }
+                    });
+                    LinearLayout.LayoutParams upLp = new LinearLayout.LayoutParams(
+                            UiHelper.dp(SettingsActivity.this, 44), UiHelper.dp(SettingsActivity.this, 38));
+                    upLp.leftMargin = UiHelper.dp(SettingsActivity.this, 6);
+                    up.setLayoutParams(upLp);
+                    row.addView(up);
+
+                    TextView down = UiHelper.makePill(SettingsActivity.this, "↓", idx < order.size() - 1);
+                    down.setClickable(idx < order.size() - 1);
+                    down.setAlpha(idx < order.size() - 1 ? 1f : 0.35f);
+                    down.setOnClickListener(new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            if (idx >= order.size() - 1) return;
+                            java.util.Collections.swap(order, idx, idx + 1);
+                            settings.setBottomNavOrder(order);
+                            dlgRef[0].dismiss();
+                            showBottomNavigationCustomizerAfterChange(order);
+                        }
+                    });
+                    LinearLayout.LayoutParams downLp = new LinearLayout.LayoutParams(
+                            UiHelper.dp(SettingsActivity.this, 44), UiHelper.dp(SettingsActivity.this, 38));
+                    downLp.leftMargin = UiHelper.dp(SettingsActivity.this, 6);
+                    down.setLayoutParams(downLp);
+                    row.addView(down);
+                    root.addView(row);
+                }
+
+                TextView reset = UiHelper.makePill(SettingsActivity.this, "Reset Default Order", false);
+                reset.setGravity(Gravity.CENTER);
+                reset.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        settings.resetBottomNav();
+                        dlgRef[0].dismiss();
+                        populateSettings();
+                        Toast.makeText(SettingsActivity.this,
+                                "Bottom navigation reset", Toast.LENGTH_SHORT).show();
+                    }
+                });
+                LinearLayout.LayoutParams resetLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                resetLp.topMargin = UiHelper.dp(SettingsActivity.this, 10);
+                reset.setLayoutParams(resetLp);
+                root.addView(reset);
+
+                dlgRef[0] = new AlertDialog.Builder(SettingsActivity.this,
+                        AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                        .setTitle("Customize Bottom Navigation")
+                        .setView(scroll)
+                        .setNegativeButton("Close", null)
+                        .create();
+                dlgRef[0].show();
+                if (dlgRef[0].getWindow() != null) {
+                    dlgRef[0].getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(
+                            android.graphics.Color.TRANSPARENT));
+                }
+            }
+        };
+        rebuildRef[0].run();
+    }
+
+    private void showBottomNavigationCustomizerAfterChange(java.util.List<String> order) {
+        settings.setBottomNavOrder(order);
+        showBottomNavigationCustomizer();
     }
 
     private void showExcludeMusicFoldersDialog() {
