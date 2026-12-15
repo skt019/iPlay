@@ -20,7 +20,7 @@ Video · Music · Live IPTV · Radio · Sound Lab · Smart TV Cast
 
 ## Latest Release — v10.08.1
 
-**iPlay v10.08.1** adds Android TV support and platform-ready web app installs:
+**iPlay v10.08.1** adds Android TV support and customizable bottom navigation:
 
 - Reorder tabs with Up/Down controls.
 - Show or hide the IPTV tab independently.
@@ -62,21 +62,6 @@ ARM64 APK with Leanback launcher entry and basic D-pad playback controls.
 [Download Android TV APK](https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v10.08.1.apk) · [All releases](https://github.com/skt019/iPlay/releases)
 </details>
 
-<details>
-<summary><img src="assets/platforms/apple.svg" alt="" width="24" /> <strong> Apple iOS — Installable Web App</strong></summary>
-
-Native iOS binaries cannot be built on this Linux host. Open iPlay in Safari, then use **Share → Add to Home Screen**.
-
-[Open iPlay Web App](https://skt019.github.io/iPlay/) · [View source](https://github.com/skt019/iPlay)
-</details>
-
-<details>
-<summary><img src="assets/platforms/windows.svg" alt="" width="24" /> <strong> Windows — Installable Web App</strong></summary>
-
-Native Windows binaries cannot be built with the available Linux toolchain. Open iPlay in Edge or Chrome and use **Install app**.
-
-[Open iPlay Web App](https://skt019.github.io/iPlay/) · [View source](https://github.com/skt019/iPlay)
-</details>
 
 | Platform | Status |
 | :--- | :--- |
