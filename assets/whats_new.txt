@@ -1,12 +1,6 @@
-- IPTV TV Guide: XMLTV EPG source support with current/next programmes, day/category filters, search, and Go Live for the channel airing now.
-- Built-in Live Radio: Search India/global stations, save favourites, play streams, and record a broadcast to Music/iPlay Radio.
-- Smart TV Casting: Discover DLNA/UPnP receivers for local audio/video; Android System Cast is also available.
-- Voice Controls: Speak to search or play a library track, switch tabs, and control music playback.
-- Library & Video: Exclude unwanted music folders and retain the selected Auto/HW/HW+/SW decoder.
-- Playback Fixes: Correct RMVB thumbnail metadata and initial notification artwork; improve stream and seek reliability.
-- Music Player: Full-bleed Hero Poster layout, album-art-matched backdrop, lyrics/favourites, codec-aware scrubbing, and playback-synced visualizers.
-- Sound Lab: Seven dedicated engine studios with distinct profiles, spatial DSP tuning, and the DTS:X Pro-inspired virtual speaker stage.
-- Video Player: Side-edge brightness/volume gestures, seek controls, Crop Fill, PiP, stream statistics, and legacy RMVB/RM playback support.
-- IPTV: Channel categories/favourites, in-player channel search and switching, reconnect controls, and custom M3U sources.
-- Folder Browser: Nested video/audio folders with Up/Back navigation and an optional flat-list view.
-- UI & Reliability: AMOLED themes, organized settings, smoother library loading, and lifecycle safeguards across playback.
+- Modern 2026 IPTV UI: smaller modern iPlay branding, compact segmented tabs and cleaner control/action rows with vector-style icons.
+- Google-style voice button and refined search controls.
+- Bottom navigation redesigned from glossy 3D icons to clean flat outline icons.
+- Live Radio now loads Radio Browser station artwork/favicons and caches them for cards and the mini player.
+- Existing IPTV TV Guide, XMLTV sources, Radio recording, Smart TV casting, voice search, hierarchical folders and RMVB support remain included.
+- Bug fixes for stale radio cards, media artwork loading, UI padding, and 2026-style control sizing.

@@ -39,6 +39,7 @@ public class RadioStore {
         public String tags;
         public String codec;
         public int bitrate;
+        public String faviconUrl;
         public boolean isFavourite;
     }
 
@@ -163,6 +164,7 @@ public class RadioStore {
                 st.tags = o.optString("tags", "");
                 st.codec = o.optString("codec", "MP3").toUpperCase(Locale.US);
                 st.bitrate = o.optInt("bitrate", 0);
+                st.faviconUrl = o.optString("favicon", "").trim();
                 st.isFavourite = favUrls.contains(url);
                 seenUrls.add(url);
                 out.add(st);
@@ -186,6 +188,7 @@ public class RadioStore {
                 s.tags = o.optString("tags", "");
                 s.codec = o.optString("codec", "MP3");
                 s.bitrate = o.optInt("bitrate", 0);
+                s.faviconUrl = o.optString("favicon", "");
                 if (!s.name.isEmpty() && !s.streamUrl.isEmpty()) out.add(s);
             }
         } catch (Throwable ignored) {}
@@ -204,6 +207,7 @@ public class RadioStore {
                 o.put("tags", s.tags);
                 o.put("codec", s.codec);
                 o.put("bitrate", s.bitrate);
+                o.put("favicon", s.faviconUrl != null ? s.faviconUrl : "");
                 arr.put(o);
             } catch (Throwable ignored) {}
         }

@@ -18,6 +18,8 @@ import android.util.Size;
 import android.widget.ImageView;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
@@ -344,6 +346,34 @@ public class ThumbnailLoader {
 
     private static Bitmap fetchAlbumArt(Context context, VideoItem item, int targetDim) {
         ContentResolver cr = context.getContentResolver();
+        if (item.artUrl != null && !item.artUrl.trim().isEmpty()) {
+            HttpURLConnection conn = null;
+            InputStream in = null;
+            try {
+                conn = (HttpURLConnection) new URL(item.artUrl).openConnection();
+                conn.setConnectTimeout(5000);
+                conn.setReadTimeout(7000);
+                conn.setRequestProperty("User-Agent", "iPlay-Android/10.07");
+                if (conn.getResponseCode() >= 200 && conn.getResponseCode() < 300) {
+                    in = conn.getInputStream();
+                    ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                    byte[] buf = new byte[8192];
+                    int n;
+                    int total = 0;
+                    while ((n = in.read(buf)) > 0) {
+                        bos.write(buf, 0, n);
+                        total += n;
+                        if (total > 8 * 1024 * 1024) break;
+                    }
+                    Bitmap b = decodeBoundedBytes(bos.toByteArray(), targetDim);
+                    if (b != null) return b;
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                if (in != null) try { in.close(); } catch (Throwable ignored) {}
+                if (conn != null) conn.disconnect();
+            }
+        }
         MediaMetadataRetriever mmr = new MediaMetadataRetriever();
         try {
             mmr.setDataSource(context, item.getUri());

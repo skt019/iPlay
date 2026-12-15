@@ -504,10 +504,10 @@ public class MainActivity extends Activity {
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
         UiHelper.applyGlassDock(topBar, this, false);
-        topBar.setPadding(UiHelper.dp(this, 14), UiHelper.dp(this, 32),
-                UiHelper.dp(this, 8), UiHelper.dp(this, 10));
+        topBar.setPadding(UiHelper.dp(this, 12), UiHelper.dp(this, 30),
+                UiHelper.dp(this, 8), UiHelper.dp(this, 8));
 
-        ImageView topLogoIv = UiHelper.makeAppLogoView(this, 36);
+        ImageView topLogoIv = UiHelper.makeAppLogoView(this, 30);
         LinearLayout.LayoutParams tlLp = (LinearLayout.LayoutParams) topLogoIv.getLayoutParams();
         tlLp.rightMargin = UiHelper.dp(this, 10);
         topLogoIv.setLayoutParams(tlLp);
@@ -524,7 +524,7 @@ public class MainActivity extends Activity {
 
         TextView appTitle = new TextView(this);
         appTitle.setText("iPlay");
-        appTitle.setTextSize(20);
+        appTitle.setTextSize(18);
         appTitle.setTypeface(null, Typeface.BOLD);
         appTitle.setTextColor(UiHelper.TEXT_PRIMARY);
         titleBadgeRow.addView(appTitle);
@@ -546,7 +546,7 @@ public class MainActivity extends Activity {
 
         subtitleTv = new TextView(this);
         subtitleTv.setText("Scanning library…");
-        subtitleTv.setTextSize(11);
+        subtitleTv.setTextSize(9.5f);
         subtitleTv.setTextColor(UiHelper.TEXT_SECONDARY);
         titleCol.addView(subtitleTv);
         topBar.addView(titleCol);
@@ -566,23 +566,20 @@ public class MainActivity extends Activity {
         });
         topBar.addView(atmosPillTv);
 
-        TextView refreshBtn = new TextView(this);
-        refreshBtn.setText("↻");
+        ImageView refreshBtn = new ImageView(this);
+        refreshBtn.setScaleType(ImageView.ScaleType.CENTER);
+        refreshBtn.setImageDrawable(UiHelper.makeRefreshDrawable(this, 16, Color.parseColor("#38BDF8")));
         refreshBtn.setContentDescription("Rescan videos and music");
-        refreshBtn.setTextSize(17);
-        refreshBtn.setTypeface(null, Typeface.BOLD);
-        refreshBtn.setTextColor(Color.parseColor("#38BDF8"));
-        refreshBtn.setGravity(Gravity.CENTER);
         refreshBtn.setBackground(UiHelper.makeGradientCard(
                 this,
                 UiHelper.blendColor(UiHelper.BG_ELEVATED, Color.parseColor("#0284C7"), 0.25f),
                 UiHelper.BG_ELEVATED,
                 UiHelper.withAlpha(Color.parseColor("#38BDF8"), 120), 1, 18));
         LinearLayout.LayoutParams rbLp = new LinearLayout.LayoutParams(
-                UiHelper.dp(this, 44), UiHelper.dp(this, 44));
+                UiHelper.dp(this, 40), UiHelper.dp(this, 40));
         rbLp.leftMargin = UiHelper.dp(this, 6);
         refreshBtn.setLayoutParams(rbLp);
-        refreshBtn.setElevation(UiHelper.dp(this, 2));
+        refreshBtn.setElevation(UiHelper.dp(this, 1));
         refreshBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -598,7 +595,7 @@ public class MainActivity extends Activity {
 
         ImageView settingsTopBtn = new ImageView(this);
         settingsTopBtn.setScaleType(ImageView.ScaleType.CENTER);
-        settingsTopBtn.setImageDrawable(UiHelper.makeSettingsGearDrawable(this, 18, Color.parseColor("#38BDF8")));
+        settingsTopBtn.setImageDrawable(UiHelper.makeSettingsGearDrawable(this, 16, Color.parseColor("#38BDF8")));
         settingsTopBtn.setContentDescription("Open settings");
         settingsTopBtn.setBackground(UiHelper.makeGradientCard(
                 this,
@@ -606,7 +603,7 @@ public class MainActivity extends Activity {
                 UiHelper.BG_ELEVATED,
                 UiHelper.withAlpha(Color.parseColor("#38BDF8"), 120), 1, 18));
         LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(
-                UiHelper.dp(this, 44), UiHelper.dp(this, 44));
+                UiHelper.dp(this, 40), UiHelper.dp(this, 40));
         stLp.leftMargin = UiHelper.dp(this, 6);
         stLp.rightMargin = UiHelper.dp(this, 4);
         settingsTopBtn.setLayoutParams(stLp);
@@ -636,15 +633,18 @@ public class MainActivity extends Activity {
         searchWrap.setBackground(UiHelper.borderedRectPx(
                 this, UiHelper.BG_ELEVATED, UiHelper.blendColor(UiHelper.BORDER_SUBTLE, UiHelper.ACCENT, 0.2f), 1, 16));
         LinearLayout.LayoutParams swLp = new LinearLayout.LayoutParams(
-                0, UiHelper.dp(this, 42), 1f);
+                0, UiHelper.dp(this, 38), 1f);
         searchWrap.setLayoutParams(swLp);
         searchWrap.setElevation(UiHelper.dp(this, 3));
         searchWrap.setPadding(UiHelper.dp(this, 12), 0, UiHelper.dp(this, 10), 0);
 
-        TextView searchIcon = new TextView(this);
-        searchIcon.setText("🔍");
-        searchIcon.setTextSize(13);
-        searchIcon.setPadding(0, 0, UiHelper.dp(this, 8), 0);
+        ImageView searchIcon = new ImageView(this);
+        searchIcon.setScaleType(ImageView.ScaleType.CENTER);
+        searchIcon.setImageDrawable(UiHelper.makeSearchDrawable(this, 16, UiHelper.ACCENT));
+        LinearLayout.LayoutParams siLp = new LinearLayout.LayoutParams(
+                UiHelper.dp(this, 24), UiHelper.dp(this, 24));
+        siLp.rightMargin = UiHelper.dp(this, 4);
+        searchIcon.setLayoutParams(siLp);
         searchWrap.addView(searchIcon);
 
         searchEt = new EditText(this);
@@ -684,17 +684,15 @@ public class MainActivity extends Activity {
         searchWrap.addView(clearSearchTv);
         searchControlRow.addView(searchWrap);
 
-        TextView voiceControlBtn = new TextView(this);
-        voiceControlBtn.setText("🎙");
-        voiceControlBtn.setTextSize(17f);
-        voiceControlBtn.setGravity(Gravity.CENTER);
+        ImageView voiceControlBtn = new ImageView(this);
+        voiceControlBtn.setScaleType(ImageView.ScaleType.CENTER);
+        voiceControlBtn.setImageDrawable(UiHelper.makeVoiceDrawable(this, 20, UiHelper.ACCENT));
         voiceControlBtn.setContentDescription("Voice search and playback commands");
-        voiceControlBtn.setTextColor(UiHelper.ACCENT);
         voiceControlBtn.setBackground(UiHelper.makeGradientCard(
                 this, UiHelper.blendColor(UiHelper.BG_ELEVATED, UiHelper.ACCENT, 0.18f),
                 UiHelper.BG_ELEVATED, UiHelper.withAlpha(UiHelper.ACCENT, 115), 1, 15));
         LinearLayout.LayoutParams voiceLp = new LinearLayout.LayoutParams(
-                UiHelper.dp(this, 42), UiHelper.dp(this, 42));
+                UiHelper.dp(this, 38), UiHelper.dp(this, 38));
         voiceLp.leftMargin = UiHelper.dp(this, 6);
         voiceControlBtn.setLayoutParams(voiceLp);
         voiceControlBtn.setOnClickListener(new View.OnClickListener() {
@@ -715,7 +713,7 @@ public class MainActivity extends Activity {
                 UiHelper.withAlpha(UiHelper.ACCENT, 130), 1, 14));
         viewModeBtn.setPadding(UiHelper.dp(this, 11), 0, UiHelper.dp(this, 11), 0);
         LinearLayout.LayoutParams vmLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, UiHelper.dp(this, 42));
+                ViewGroup.LayoutParams.WRAP_CONTENT, UiHelper.dp(this, 38));
         vmLp.leftMargin = UiHelper.dp(this, 8);
         viewModeBtn.setLayoutParams(vmLp);
         viewModeBtn.setElevation(UiHelper.dp(this, 3));
@@ -2018,8 +2016,8 @@ public class MainActivity extends Activity {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             mrLp.topMargin = UiHelper.dp(this, 8);
             modeRow.setLayoutParams(mrLp);
-            TextView liveTab = UiHelper.makePill(this, "📺 Live", !iptvFavOnly && iptvViewMode != 2);
-            liveTab.setMinHeight(UiHelper.dp(this, 44));
+            TextView liveTab = UiHelper.makePill(this, "Live", !iptvFavOnly && iptvViewMode != 2);
+            liveTab.setMinHeight(UiHelper.dp(this, 40));
             LinearLayout.LayoutParams lmLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             lmLp.rightMargin = UiHelper.dp(this, 5);
             liveTab.setLayoutParams(lmLp);
@@ -2036,9 +2034,9 @@ public class MainActivity extends Activity {
             });
             modeRow.addView(liveTab);
 
-            String favTabLabel = favCount > 0 ? ("★ Fav (" + favCount + ")") : "★ Favourite";
+            String favTabLabel = favCount > 0 ? ("Favourite (" + favCount + ")") : "Favourite";
             TextView favTab = UiHelper.makePill(this, favTabLabel, iptvFavOnly && iptvViewMode != 2);
-            favTab.setMinHeight(UiHelper.dp(this, 44));
+            favTab.setMinHeight(UiHelper.dp(this, 40));
             LinearLayout.LayoutParams fmLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             fmLp.rightMargin = UiHelper.dp(this, 5);
             favTab.setLayoutParams(fmLp);
@@ -2055,8 +2053,8 @@ public class MainActivity extends Activity {
             });
             modeRow.addView(favTab);
 
-            TextView guideTab = UiHelper.makePill(this, "📅 TV Guide", iptvViewMode == 2);
-            guideTab.setMinHeight(UiHelper.dp(this, 44));
+            TextView guideTab = UiHelper.makePill(this, "TV Guide", iptvViewMode == 2);
+            guideTab.setMinHeight(UiHelper.dp(this, 40));
             LinearLayout.LayoutParams gmLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             guideTab.setLayoutParams(gmLp);
             guideTab.setGravity(Gravity.CENTER);
@@ -2162,11 +2160,11 @@ public class MainActivity extends Activity {
                     boolean selected = isCatsChip
                             ? (iptvViewMode == 0 && "All".equalsIgnoreCase(iptvCategoryFilter))
                             : (iptvViewMode == 1 && cName.equalsIgnoreCase(iptvCategoryFilter));
-                    String lbl = isCatsChip ? "🗂 Categories"
-                            : ("All".equals(cName) ? "📺 All Channels" : (categoryEmoji(cName) + " " + cName));
+                    String lbl = isCatsChip ? "Categories"
+                            : ("All".equals(cName) ? "All Channels" : cName);
                     TextView p = UiHelper.makePill(this, lbl, selected);
-                    p.setTextSize(11);
-                    p.setMinHeight(UiHelper.dp(this, 44));
+                    p.setTextSize(10.5f);
+                    p.setMinHeight(UiHelper.dp(this, 40));
                     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                     if (i > 0) lp.leftMargin = UiHelper.dp(this, 6);
@@ -2204,15 +2202,11 @@ public class MainActivity extends Activity {
             LinearLayout bar = new LinearLayout(this);
             bar.setOrientation(LinearLayout.HORIZONTAL);
             bar.setGravity(Gravity.CENTER_VERTICAL);
-            bar.setBackground(UiHelper.makeGradientCard(
-                    this,
-                    UiHelper.withAlpha(Color.parseColor("#DC2626"), UiHelper.isLightTheme(this) ? 24 : 38),
-                    UiHelper.withAlpha(UiHelper.ACCENT, UiHelper.isLightTheme(this) ? 24 : 34),
-                    UiHelper.blendColor(UiHelper.BORDER_SUBTLE, Color.parseColor("#EF4444"), 0.35f),
-                    1, 13));
-            bar.setElevation(UiHelper.dp(this, 3));
-            bar.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 8),
-                    UiHelper.dp(this, 10), UiHelper.dp(this, 8));
+            bar.setBackground(UiHelper.borderedRectPx(
+                    this, UiHelper.BG_ELEVATED, UiHelper.withAlpha(UiHelper.BORDER_SUBTLE, 160), 1, 12));
+            bar.setElevation(0);
+            bar.setPadding(UiHelper.dp(this, 7), UiHelper.dp(this, 6),
+                    UiHelper.dp(this, 7), UiHelper.dp(this, 6));
             LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             bLp.topMargin = UiHelper.dp(this, 8);
@@ -2221,7 +2215,7 @@ public class MainActivity extends Activity {
             boolean workOnly = iptvStore.isWorkingOnlyFilter();
             TextView workChip = UiHelper.makePill(this, workOnly ? "✓ Working" : "All Streams", workOnly);
             workChip.setTextSize(10.5f);
-            workChip.setMinHeight(UiHelper.dp(this, 44));
+            workChip.setMinHeight(UiHelper.dp(this, 40));
             workChip.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     iptvStore.setWorkingOnlyFilter(!iptvStore.isWorkingOnlyFilter());
@@ -2242,17 +2236,17 @@ public class MainActivity extends Activity {
             infoTv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             bar.addView(infoTv);
 
-            TextView verifyBtn = UiHelper.makePill(this, "⚡ Verify", false);
+            TextView verifyBtn = UiHelper.makePill(this, "Verify", false);
             verifyBtn.setTextSize(10.5f);
-            verifyBtn.setMinHeight(UiHelper.dp(this, 44));
+            verifyBtn.setMinHeight(UiHelper.dp(this, 40));
             verifyBtn.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { verifyIptvChannelsAsync(); }
             });
             bar.addView(verifyBtn);
 
-            TextView syncBtn = UiHelper.makePill(this, "🔄 Sync", true);
+            TextView syncBtn = UiHelper.makePill(this, "Sync", true);
             syncBtn.setTextSize(10.5f);
-            syncBtn.setMinHeight(UiHelper.dp(this, 44));
+            syncBtn.setMinHeight(UiHelper.dp(this, 40));
             LinearLayout.LayoutParams syLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             syLp.leftMargin = UiHelper.dp(this, 5);
@@ -2262,9 +2256,9 @@ public class MainActivity extends Activity {
             });
             bar.addView(syncBtn);
 
-            TextView srcBtn = UiHelper.makePill(this, "🌐 URL", false);
+            TextView srcBtn = UiHelper.makePill(this, "URL", false);
             srcBtn.setTextSize(10.5f);
-            srcBtn.setMinHeight(UiHelper.dp(this, 44));
+            srcBtn.setMinHeight(UiHelper.dp(this, 40));
             LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             sLp.leftMargin = UiHelper.dp(this, 5);
@@ -2432,13 +2426,13 @@ public class MainActivity extends Activity {
                 UiHelper.blendColor(UiHelper.BG_ELEVATED, endTint, 0.45f),
                 UiHelper.blendColor(UiHelper.BORDER_SUBTLE, accentTint, 0.45f),
                 1, 15));
-        card.setElevation(UiHelper.dp(this, 4));
-        card.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 9),
-                UiHelper.dp(this, 10), UiHelper.dp(this, 9));
+        card.setElevation(UiHelper.dp(this, 1));
+        card.setPadding(UiHelper.dp(this, 8), UiHelper.dp(this, 7),
+                UiHelper.dp(this, 8), UiHelper.dp(this, 7));
 
         TextView iconTv = new TextView(this);
         iconTv.setText(icon);
-        iconTv.setTextSize(18);
+        iconTv.setTextSize(16);
         iconTv.setGravity(Gravity.CENTER);
         iconTv.setBackground(UiHelper.makeGradientPill(
                 this,
@@ -2446,7 +2440,7 @@ public class MainActivity extends Activity {
                 UiHelper.withAlpha(UiHelper.PURPLE, UiHelper.isLightTheme(this) ? 30 : 48),
                 UiHelper.withAlpha(accentTint, 120), 12));
         iconTv.setLayoutParams(new LinearLayout.LayoutParams(
-                UiHelper.dp(this, 38), UiHelper.dp(this, 38)));
+                UiHelper.dp(this, 34), UiHelper.dp(this, 34)));
         card.addView(iconTv);
 
         LinearLayout textCol = new LinearLayout(this);
@@ -2460,7 +2454,7 @@ public class MainActivity extends Activity {
         TextView titleTv = new TextView(this);
         titleTv.setText(title);
         titleTv.setTextColor(UiHelper.TEXT_PRIMARY);
-        titleTv.setTextSize(13.5f);
+        titleTv.setTextSize(12.5f);
         titleTv.setTypeface(null, Typeface.BOLD);
         titleTv.setSingleLine(true);
         textCol.addView(titleTv);
@@ -2468,7 +2462,7 @@ public class MainActivity extends Activity {
         TextView subTv = new TextView(this);
         subTv.setText(subtitle);
         subTv.setTextColor(UiHelper.TEXT_SECONDARY);
-        subTv.setTextSize(10.5f);
+        subTv.setTextSize(9.5f);
         subTv.setSingleLine(true);
         subTv.setEllipsize(TextUtils.TruncateAt.END);
         textCol.addView(subTv);
@@ -3218,6 +3212,7 @@ public class MainActivity extends Activity {
                 vi.artist = (st.country != null && !st.country.isEmpty() ? st.country : "Radio")
                         + (st.bitrate > 0 ? " • " + st.bitrate + "kbps" : "");
                 vi.folderName = (st.tags != null && !st.tags.isEmpty()) ? st.tags : "Live Radio";
+                vi.artUrl = st.faviconUrl;
                 rawItems.add(vi);
             }
             emptyTv.setText(radioLoading ? "Loading live radio stations…"
@@ -3326,6 +3321,7 @@ public class MainActivity extends Activity {
         ArrayList<String> artists = new ArrayList<>();
         boolean[] audioFlags = new boolean[queue.size()];
         long[] albumIds = new long[queue.size()];
+        ArrayList<String> artUrls = new ArrayList<>();
         for (int i = 0; i < queue.size(); i++) {
             VideoItem v = queue.get(i);
             uris.add(v.uriString);
@@ -3333,8 +3329,9 @@ public class MainActivity extends Activity {
             artists.add(v.artist != null ? v.artist : v.folderName);
             audioFlags[i] = v.isAudio;
             albumIds[i] = v.albumId;
+            artUrls.add(v.artUrl != null ? v.artUrl : "");
         }
-        QueueTransfer.set(uris, titles, artists, audioFlags, albumIds, startIndex);
+        QueueTransfer.setWithArt(uris, titles, artists, audioFlags, albumIds, artUrls, startIndex);
         Intent intent = new Intent(this, PlayerActivity.class);
         intent.putExtra(PlayerActivity.EXTRA_START_INDEX, startIndex);
         intent.putExtra("use_queue_transfer", true);
@@ -5863,6 +5860,67 @@ public class MainActivity extends Activity {
 
             float cx = w * 0.5f;
             float cy = h * 0.5f;
+            int col = selected ? (tabIndex == 4 ? Color.parseColor("#38BDF8")
+                    : tabIndex == 2 ? Color.parseColor("#A78BFA")
+                    : tabIndex == 6 ? Color.parseColor("#34D399")
+                    : UiHelper.ACCENT)
+                    : UiHelper.TEXT_SECONDARY;
+            paint.setShader(null);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(1.7f));
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            paint.setColor(col);
+            if (tabIndex == 0) {
+                rf.set(cx - dp(8f), cy - dp(8f), cx + dp(8f), cy + dp(8f));
+                canvas.drawOval(rf, paint);
+                canvas.drawLine(cx, cy, cx, cy - dp(4.8f), paint);
+                canvas.drawLine(cx, cy, cx + dp(4.3f), cy + dp(2f), paint);
+            } else if (tabIndex == 1) {
+                rf.set(cx - dp(9f), cy - dp(6f), cx + dp(9f), cy + dp(7f));
+                canvas.drawRoundRect(rf, dp(2f), dp(2f), paint);
+                canvas.drawLine(cx - dp(8f), cy - dp(6f), cx - dp(2f), cy - dp(6f), paint);
+            } else if (tabIndex == 2) {
+                canvas.drawLine(cx - dp(3f), cy + dp(7f), cx - dp(3f), cy - dp(8f), paint);
+                canvas.drawLine(cx + dp(5f), cy + dp(5f), cx + dp(5f), cy - dp(10f), paint);
+                canvas.drawLine(cx - dp(3f), cy - dp(8f), cx + dp(5f), cy - dp(10f), paint);
+                canvas.drawOval(cx - dp(7f), cy + dp(4f), cx - dp(1f), cy + dp(9f), paint);
+                canvas.drawOval(cx + dp(1f), cy + dp(2f), cx + dp(7f), cy + dp(7f), paint);
+            } else if (tabIndex == 3) {
+                rf.set(cx - dp(9f), cy - dp(8f), cx + dp(9f), cy + dp(8f));
+                canvas.drawRoundRect(rf, dp(2f), dp(2f), paint);
+                canvas.drawLine(cx - dp(5f), cy - dp(3f), cx + dp(5f), cy - dp(3f), paint);
+                canvas.drawLine(cx - dp(5f), cy + dp(2f), cx + dp(5f), cy + dp(2f), paint);
+                canvas.drawLine(cx - dp(5f), cy + dp(6f), cx + dp(1f), cy + dp(6f), paint);
+            } else if (tabIndex == 4) {
+                rf.set(cx - dp(9f), cy - dp(6f), cx + dp(9f), cy + dp(7f));
+                canvas.drawRoundRect(rf, dp(2f), dp(2f), paint);
+                canvas.drawLine(cx - dp(3f), cy + dp(7f), cx - dp(5f), cy + dp(10f), paint);
+                canvas.drawLine(cx + dp(3f), cy + dp(7f), cx + dp(5f), cy + dp(10f), paint);
+                paint.setStyle(Paint.Style.FILL);
+                path.reset();
+                path.moveTo(cx - dp(2f), cy - dp(2f));
+                path.lineTo(cx + dp(4f), cy);
+                path.lineTo(cx - dp(2f), cy + dp(2f));
+                path.close();
+                canvas.drawPath(path, paint);
+            } else if (tabIndex == 5) {
+                rf.set(cx - dp(9f), cy - dp(7f), cx + dp(9f), cy + dp(7f));
+                canvas.drawRoundRect(rf, dp(2f), dp(2f), paint);
+                canvas.drawRect(cx - dp(7f), cy - dp(3f), cx + dp(7f), cy + dp(3f), paint);
+                paint.setStyle(Paint.Style.STROKE);
+                canvas.drawLine(cx - dp(3f), cy - dp(4f), cx - dp(3f), cy + dp(4f), paint);
+                canvas.drawLine(cx + dp(3f), cy - dp(4f), cx + dp(3f), cy + dp(4f), paint);
+            } else {
+                rf.set(cx - dp(8f), cy - dp(8f), cx + dp(8f), cy + dp(8f));
+                canvas.drawArc(rf, 210f, 120f, false, paint);
+                rf.set(cx - dp(5f), cy - dp(5f), cx + dp(5f), cy + dp(5f));
+                canvas.drawArc(rf, 210f, 120f, false, paint);
+                paint.setStyle(Paint.Style.FILL);
+                canvas.drawCircle(cx, cy, dp(2f), paint);
+            }
+            /*
+            Legacy 3D/nav drawing retained as inert source for compatibility.
             int topCol, botCol;
             if (tabIndex == 0) {
                 topCol = selected ? Color.parseColor("#38BDF8") : Color.parseColor("#0EA5E9");
@@ -6079,6 +6137,7 @@ public class MainActivity extends Activity {
                 path.close();
                 canvas.drawPath(path, paint);
             }
+            */
         }
     }
 

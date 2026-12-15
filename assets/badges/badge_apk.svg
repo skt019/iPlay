@@ -10,6 +10,6 @@
     <rect x="6" y="6" width="94" height="94" rx="22" fill="url(#apkGrad)" opacity="0.16" stroke="url(#apkGrad)" stroke-width="4"/>
     <path d="M53 26v40M36 51l17 17 17-17M30 82h46" fill="none" stroke="url(#apkGrad)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
-  <text x="196" y="96" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="27" font-weight="600" letter-spacing="1.6" fill="#94A3B8">DOWNLOAD v10.06.3</text>
+  <text x="196" y="96" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="27" font-weight="600" letter-spacing="1.6" fill="#94A3B8">DOWNLOAD v10.07.0</text>
   <text x="196" y="166" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="58" font-weight="700" fill="#FFFFFF">Direct APK</text>
 </svg>

@@ -689,20 +689,20 @@ public class UiHelper {
     public static TextView makePill(Context ctx, String text, boolean active) {
         TextView tv = new TextView(ctx);
         tv.setText(text);
-        tv.setTextSize(12);
+        tv.setTextSize(11.5f);
         tv.setGravity(Gravity.CENTER);
-        int ph = dp(ctx, 12);
-        int pv = dp(ctx, 6);
+        int ph = dp(ctx, 10);
+        int pv = dp(ctx, 5);
         tv.setPadding(ph, pv, ph, pv);
         if (active) {
             int endCol = blendColor(ACCENT, PURPLE, 0.42f);
             tv.setTextColor(contrastTextOn(blendColor(ACCENT, endCol, 0.5f)));
             tv.setTypeface(null, Typeface.BOLD);
-            tv.setBackground(makeGradientPill(ctx, ACCENT, endCol, withAlpha(Color.WHITE, 80), 18));
-            tv.setElevation(dp(ctx, 3));
+            tv.setBackground(makeGradientPill(ctx, ACCENT, endCol, withAlpha(Color.WHITE, 60), 14));
+            tv.setElevation(dp(ctx, 1));
         } else {
             tv.setTextColor(TEXT_SECONDARY);
-            tv.setBackground(borderedRectPx(ctx, BG_ELEVATED, BORDER_SUBTLE, 1, 18));
+            tv.setBackground(borderedRectPx(ctx, BG_ELEVATED, BORDER_SUBTLE, 1, 14));
         }
         return tv;
     }
@@ -1108,6 +1108,114 @@ public class UiHelper {
     /** Crisp custom-drawn vector Settings cogwheel icon (replaces system ⚙ emoji cleanly). */
     public static Drawable makeSettingsGearDrawable(Context ctx, int sizeDp, int color) {
         return new SettingsGearDrawable(ctx, sizeDp, color);
+    }
+
+    /** Google-style compact voice/waveform icon drawn as a crisp vector. */
+    public static Drawable makeVoiceDrawable(Context ctx, int sizeDp, int color) {
+        return new VoiceDrawable(ctx, sizeDp, color);
+    }
+
+    public static Drawable makeSearchDrawable(Context ctx, int sizeDp, int color) {
+        return new SearchDrawable(ctx, sizeDp, color);
+    }
+
+    public static Drawable makeRefreshDrawable(Context ctx, int sizeDp, int color) {
+        return new RefreshDrawable(ctx, sizeDp, color);
+    }
+
+    private static final class VoiceDrawable extends Drawable {
+        private final int sizePx;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        VoiceDrawable(Context ctx, int sizeDp, int color) {
+            float d = ctx.getResources().getDisplayMetrics().density;
+            sizePx = Math.round(sizeDp * d);
+            paint.setColor(color);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+        }
+        @Override public int getIntrinsicWidth() { return sizePx; }
+        @Override public int getIntrinsicHeight() { return sizePx; }
+        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
+        @Override public void setColorFilter(ColorFilter cf) { paint.setColorFilter(cf); }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+        @Override public void draw(Canvas canvas) {
+            int w = getBounds().width() > 0 ? getBounds().width() : sizePx;
+            int h = getBounds().height() > 0 ? getBounds().height() : sizePx;
+            float cx = w * 0.5f;
+            float cy = h * 0.48f;
+            float s = Math.min(w, h);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(Math.max(2f, s * 0.075f));
+            float[] left = {-0.30f, -0.18f};
+            float[] right = {0.18f, 0.30f};
+            for (int i = 0; i < left.length; i++) {
+                canvas.drawLine(cx + left[i] * s, cy - s * 0.18f,
+                        cx + left[i] * s, cy + s * 0.18f, paint);
+                canvas.drawLine(cx + right[i] * s, cy - s * 0.18f,
+                        cx + right[i] * s, cy + s * 0.18f, paint);
+            }
+            canvas.drawLine(cx, cy - s * 0.34f, cx, cy + s * 0.34f, paint);
+            paint.setStyle(Paint.Style.FILL);
+            canvas.drawRoundRect(cx - s * 0.10f, cy - s * 0.24f,
+                    cx + s * 0.10f, cy + s * 0.24f, s * 0.10f, s * 0.10f, paint);
+        }
+    }
+
+    private static final class SearchDrawable extends Drawable {
+        private final int sizePx;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        SearchDrawable(Context ctx, int sizeDp, int color) {
+            float d = ctx.getResources().getDisplayMetrics().density;
+            sizePx = Math.round(sizeDp * d);
+            paint.setColor(color);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(Math.max(2f, sizeDp * d * 0.11f));
+            paint.setStrokeCap(Paint.Cap.ROUND);
+        }
+        @Override public int getIntrinsicWidth() { return sizePx; }
+        @Override public int getIntrinsicHeight() { return sizePx; }
+        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
+        @Override public void setColorFilter(ColorFilter cf) { paint.setColorFilter(cf); }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+        @Override public void draw(Canvas canvas) {
+            int w = getBounds().width() > 0 ? getBounds().width() : sizePx;
+            int h = getBounds().height() > 0 ? getBounds().height() : sizePx;
+            float s = Math.min(w, h);
+            canvas.drawCircle(w * 0.43f, h * 0.43f, s * 0.27f, paint);
+            canvas.drawLine(w * 0.62f, h * 0.62f, w * 0.82f, h * 0.82f, paint);
+        }
+    }
+
+    private static final class RefreshDrawable extends Drawable {
+        private final int sizePx;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        RefreshDrawable(Context ctx, int sizeDp, int color) {
+            float d = ctx.getResources().getDisplayMetrics().density;
+            sizePx = Math.round(sizeDp * d);
+            paint.setColor(color);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(Math.max(2f, sizeDp * d * 0.10f));
+            paint.setStrokeCap(Paint.Cap.ROUND);
+        }
+        @Override public int getIntrinsicWidth() { return sizePx; }
+        @Override public int getIntrinsicHeight() { return sizePx; }
+        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
+        @Override public void setColorFilter(ColorFilter cf) { paint.setColorFilter(cf); }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+        @Override public void draw(Canvas canvas) {
+            int w = getBounds().width() > 0 ? getBounds().width() : sizePx;
+            int h = getBounds().height() > 0 ? getBounds().height() : sizePx;
+            float s = Math.min(w, h);
+            RectF r = new RectF(w * 0.16f, h * 0.16f, w * 0.84f, h * 0.84f);
+            canvas.drawArc(r, 35f, 270f, false, paint);
+            paint.setStyle(Paint.Style.FILL);
+            android.graphics.Path p = new android.graphics.Path();
+            p.moveTo(w * 0.82f, h * 0.20f);
+            p.lineTo(w * 0.82f, h * 0.38f);
+            p.lineTo(w * 0.64f, h * 0.38f);
+            p.close();
+            canvas.drawPath(p, paint);
+        }
     }
 
     private static final class SettingsGearDrawable extends Drawable {

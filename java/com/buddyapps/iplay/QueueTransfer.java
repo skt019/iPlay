@@ -13,6 +13,7 @@ public class QueueTransfer {
     public static ArrayList<String> artists;
     public static boolean[] isAudioFlags;
     public static long[] albumIds;
+    public static ArrayList<String> artUrls;
     public static int startIndex;
     /** Optional HTTP headers {userAgent, referrer} keyed by stream URI. */
     public static HashMap<String, String[]> streamHeaders = new HashMap<>();
@@ -30,6 +31,18 @@ public class QueueTransfer {
         isAudioFlags = flags;
         albumIds = albums;
         startIndex = idx;
+    }
+
+    public static void setWithArt(
+            ArrayList<String> u,
+            ArrayList<String> t,
+            ArrayList<String> a,
+            boolean[] flags,
+            long[] albums,
+            ArrayList<String> arts,
+            int idx) {
+        set(u, t, a, flags, albums, idx);
+        artUrls = arts;
     }
 
     public static void putStreamHeaders(String uri, String ua, String ref) {
@@ -52,6 +65,7 @@ public class QueueTransfer {
         artists = null;
         isAudioFlags = null;
         albumIds = null;
+        artUrls = null;
         startIndex = 0;
     }
 }

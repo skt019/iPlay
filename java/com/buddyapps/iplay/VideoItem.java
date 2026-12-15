@@ -26,6 +26,7 @@ public class VideoItem implements Serializable {
     public int width;
     public int height;
     public String mimeType;
+    public String artUrl;
 
     public Uri getUri() {
         return Uri.parse(uriString);

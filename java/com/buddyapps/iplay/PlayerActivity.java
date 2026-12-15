@@ -224,6 +224,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private final ArrayList<String> queueArtists = new ArrayList<>();
     private final ArrayList<Boolean> queueIsAudio = new ArrayList<>();
     private final ArrayList<Long> queueAlbumIds = new ArrayList<>();
+    private final ArrayList<String> queueArtUrls = new ArrayList<>();
     private int currentIndex = 0;
 
     private boolean isPrepared = false;
@@ -816,6 +817,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         queueArtists.clear();
         queueIsAudio.clear();
         queueAlbumIds.clear();
+        queueArtUrls.clear();
         currentIndex = 0;
 
         if (intent == null) return false;
@@ -849,10 +851,14 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             if (QueueTransfer.albumIds != null) {
                 for (long aid : QueueTransfer.albumIds) queueAlbumIds.add(aid);
             }
+            if (QueueTransfer.artUrls != null) {
+                for (String art : QueueTransfer.artUrls) queueArtUrls.add(art != null ? art : "");
+            }
             while (queueTitles.size() < queueUris.size()) queueTitles.add("Media");
             while (queueArtists.size() < queueUris.size()) queueArtists.add("Unknown Artist");
             while (queueIsAudio.size() < queueUris.size()) queueIsAudio.add(false);
             while (queueAlbumIds.size() < queueUris.size()) queueAlbumIds.add(0L);
+            while (queueArtUrls.size() < queueUris.size()) queueArtUrls.add("");
             currentIndex = Math.max(0, Math.min(queueUris.size() - 1, QueueTransfer.startIndex));
             QueueTransfer.clear();
             return false;
@@ -4553,6 +4559,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 dummy.isAudio = true;
                 dummy.uriString = queueUris.get(currentIndex);
                 dummy.albumId = (currentIndex < queueAlbumIds.size()) ? queueAlbumIds.get(currentIndex) : 0L;
+                dummy.artUrl = (currentIndex < queueArtUrls.size()) ? queueArtUrls.get(currentIndex) : "";
                 applyAdaptiveMusicBackdrop(null);
                 ThumbnailLoader.loadFullArt(this, dummy, musicArtIv, musicCenterArtIv, new ThumbnailLoader.ArtLoadedCallback() {
                     @Override public void onArtLoaded(Bitmap bitmap) {

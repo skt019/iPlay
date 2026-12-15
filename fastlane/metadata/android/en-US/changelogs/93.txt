@@ -1,0 +1,6 @@
+- Modern 2026 IPTV UI: smaller modern iPlay branding, compact segmented tabs and cleaner control/action rows with vector-style icons.
+- Google-style voice button and refined search controls.
+- Bottom navigation redesigned from glossy 3D icons to clean flat outline icons.
+- Live Radio now loads Radio Browser station artwork/favicons and caches them for cards and the mini player.
+- Existing IPTV TV Guide, XMLTV sources, Radio recording, Smart TV casting, voice search, hierarchical folders and RMVB support remain included.
+- Bug fixes for stale radio cards, media artwork loading, UI padding, and 2026-style control sizing.
