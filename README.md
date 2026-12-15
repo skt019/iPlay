@@ -31,7 +31,7 @@ Video · Music · Live IPTV · Radio · Sound Lab · Smart TV Cast
 
 The previous modern UI and all core media features remain included.
 
-## Download
+## Android Download
 
 <div align="center">
 
@@ -41,6 +41,42 @@ The previous modern UI and all core media features remain included.
 <a href="https://orionstore.pages.dev/"><img src="assets/badges/badge_orion.svg" alt="Orion Store" height="54" /></a>
 
 </div>
+
+## Choose Your Platform
+
+Tap a platform name to see its current download status. Only builds that actually exist are offered.
+
+<details>
+<summary><img src="assets/platforms/android.svg" alt="" width="24" /> <strong> Android phone &amp; tablet — Available (v10.08.0)</strong></summary>
+
+ARM64 APK for Android 8.0 and newer.
+
+[Download APK](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.08.0.apk) · [All Android releases](https://github.com/skt019/iPlay/releases)
+</details>
+
+<details>
+<summary><img src="assets/platforms/android-tv.svg" alt="" width="24" /> <strong> Android TV — Not released yet</strong></summary>
+
+The current app is a phone build. A TV launcher and remote-control experience need to be implemented and tested before an Android TV download can be offered.
+
+[Check releases](https://github.com/skt019/iPlay/releases)
+</details>
+
+<details>
+<summary><img src="assets/platforms/apple.svg" alt="" width="24" /> <strong> Apple iOS — Not released yet</strong></summary>
+
+There is no iOS app build in this project, so an App Store or IPA download is not available.
+
+[View source](https://github.com/skt019/iPlay)
+</details>
+
+<details>
+<summary><img src="assets/platforms/windows.svg" alt="" width="24" /> <strong> Windows — Not released yet</strong></summary>
+
+There is no Windows app build in this project, so no installer is available.
+
+[View source](https://github.com/skt019/iPlay)
+</details>
 
 | Platform | Status |
 | :--- | :--- |

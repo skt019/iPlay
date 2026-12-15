@@ -121,6 +121,90 @@
       box-shadow: 0 8px 26px rgba(81,200,255,.16);
       margin-left: 4px;
     }
+    .platform-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .platform-card {
+      min-width: 0;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: linear-gradient(145deg, rgba(18,24,36,.92), rgba(8,11,17,.92));
+      box-shadow: inset 0 1px rgba(255,255,255,.05);
+      transition: .25s ease;
+    }
+    .platform-card:hover, .platform-card[open] {
+      border-color: rgba(81,200,255,.32);
+      transform: translateY(-3px);
+      box-shadow: 0 18px 42px rgba(0,0,0,.28);
+    }
+    .platform-card summary {
+      min-height: 164px;
+      display: grid;
+      grid-template-columns: 52px 1fr 18px;
+      align-items: center;
+      gap: 12px;
+      padding: 20px;
+      list-style: none;
+      cursor: pointer;
+    }
+    .platform-card summary::-webkit-details-marker { display: none; }
+    .platform-logo {
+      width: 48px;
+      height: 48px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(255,255,255,.10);
+      border-radius: 15px;
+      background: rgba(255,255,255,.055);
+    }
+    .platform-logo img { width: 30px; height: 30px; display: block; }
+    .platform-copy { min-width: 0; }
+    .platform-copy strong { display: block; font-size: 1rem; letter-spacing: -.025em; }
+    .platform-copy span { display: block; margin-top: 5px; color: var(--muted); font-size: .77rem; line-height: 1.4; }
+    .platform-chevron { color: #8ea1b8; transition: transform .2s ease; }
+    .platform-card[open] .platform-chevron { transform: rotate(180deg); }
+    .platform-details {
+      padding: 0 20px 20px;
+      color: var(--muted);
+      font-size: .84rem;
+      line-height: 1.6;
+    }
+    .platform-details p { margin-bottom: 12px; }
+    .platform-action {
+      min-height: 42px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 14px;
+      border: 1px solid rgba(81,200,255,.28);
+      border-radius: 11px;
+      background: rgba(81,200,255,.10);
+      color: #c8efff;
+      font-size: .82rem;
+      font-weight: 850;
+      text-decoration: none;
+      transition: .2s ease;
+    }
+    .platform-action:hover { background: rgba(81,200,255,.18); transform: translateY(-1px); }
+    .platform-state {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: #ffc98c;
+      font-size: .78rem;
+      font-weight: 800;
+    }
+    .platform-state::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 12px currentColor;
+    }
     .release-bar {
       margin: 18px 0;
       display: flex;
@@ -425,13 +509,36 @@
     .release-list { list-style: none; display: grid; gap: 12px; }
     .release-list li {
       display: grid;
-      grid-template-columns: 26px 1fr;
-      gap: 8px;
+      grid-template-columns: 28px 1fr;
+      align-items: start;
+      gap: 10px;
+      padding: 13px 14px;
+      border: 1px solid rgba(170,211,255,.09);
+      border-radius: 14px;
+      background: rgba(255,255,255,.025);
       color: var(--muted);
       line-height: 1.55;
       font-size: .9rem;
+      transition: border-color .2s ease, background .2s ease, transform .2s ease;
     }
-    .release-list li::before { content: "•"; color: var(--cyan); }
+    .release-list li:hover {
+      transform: translateX(3px);
+      border-color: rgba(81,200,255,.22);
+      background: rgba(81,200,255,.04);
+    }
+    .release-list li::before {
+      content: "✓";
+      width: 25px;
+      height: 25px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(81,200,255,.2);
+      border-radius: 9px;
+      background: rgba(81,200,255,.08);
+      color: var(--cyan);
+      font-size: .74rem;
+      font-weight: 900;
+    }
     .release-list strong { color: #edf6ff; }
     .copy-box {
       margin-top: 10px;
@@ -503,6 +610,7 @@
       .feature.wide { grid-column: span 12; }
       .showcase { grid-template-columns: repeat(2, 1fr); }
       .bottom-grid { grid-template-columns: 1fr; }
+      .platform-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 620px) {
       .wrap { width: min(100% - 20px, 1180px); }
@@ -522,6 +630,8 @@
       .section { padding-top: 68px; }
       .feature, .feature.wide { grid-column: span 12; min-height: 220px; }
       .showcase { grid-template-columns: 1fr; }
+      .platform-grid { grid-template-columns: 1fr; }
+      .platform-card summary { min-height: 116px; }
       .release-bar { align-items: flex-start; flex-direction: column; }
       footer { flex-direction: column; justify-content: center; text-align: center; }
     }
@@ -542,7 +652,7 @@
         <a href="#features">Features</a>
         <a href="#showcase">Showcase</a>
         <a href="#release">What’s New</a>
-        <a class="download" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.08.0.apk">Download</a>
+        <a class="download" href="#downloads">Downloads</a>
       </div>
     </nav>
 
@@ -583,6 +693,61 @@
       <div><strong>Live TV</strong><span>IPTV, EPG and favourites</span></div>
       <div><strong>Privacy</strong><span>Zero trackers and ads</span></div>
     </div>
+
+    <section class="section" id="downloads">
+      <div class="section-head reveal">
+        <div class="kicker">Pick your platform</div>
+        <h2>One tap to the right version.</h2>
+        <p>Tap a platform card to see its download. The Android app is ready today; other editions are clearly marked until real builds are available.</p>
+      </div>
+      <div class="platform-grid">
+        <details class="platform-card reveal">
+          <summary>
+            <span class="platform-logo"><img src="assets/platforms/android.svg" alt="" /></span>
+            <span class="platform-copy"><strong>Android</strong><span>Phone &amp; tablet · Android 8.0+</span></span>
+            <span class="platform-chevron" aria-hidden="true">⌄</span>
+          </summary>
+          <div class="platform-details">
+            <p><span class="platform-state" style="color:var(--green)">Available · v10.08.0</span><br />ARM64 APK, signed and ready to install.</p>
+            <a class="platform-action" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.08.0.apk">Download APK</a>
+            <a class="platform-action" href="https://github.com/skt019/iPlay/releases/latest">All releases</a>
+          </div>
+        </details>
+        <details class="platform-card reveal">
+          <summary>
+            <span class="platform-logo"><img src="assets/platforms/android-tv.svg" alt="" /></span>
+            <span class="platform-copy"><strong>Android TV</strong><span>TV &amp; remote-friendly edition</span></span>
+            <span class="platform-chevron" aria-hidden="true">⌄</span>
+          </summary>
+          <div class="platform-details">
+            <p><span class="platform-state">Not released yet</span><br />A TV launcher and remote-control experience need to be built and tested before an Android TV download can be offered.</p>
+            <a class="platform-action" href="https://github.com/skt019/iPlay/releases">Check releases</a>
+          </div>
+        </details>
+        <details class="platform-card reveal">
+          <summary>
+            <span class="platform-logo"><img src="assets/platforms/apple.svg" alt="" /></span>
+            <span class="platform-copy"><strong>Apple iOS</strong><span>iPhone &amp; iPad</span></span>
+            <span class="platform-chevron" aria-hidden="true">⌄</span>
+          </summary>
+          <div class="platform-details">
+            <p><span class="platform-state">Not released yet</span><br />There is no iOS app build in this project, so an App Store or IPA download is not available.</p>
+            <a class="platform-action" href="https://github.com/skt019/iPlay">View source on GitHub</a>
+          </div>
+        </details>
+        <details class="platform-card reveal">
+          <summary>
+            <span class="platform-logo"><img src="assets/platforms/windows.svg" alt="" /></span>
+            <span class="platform-copy"><strong>Windows</strong><span>Desktop edition</span></span>
+            <span class="platform-chevron" aria-hidden="true">⌄</span>
+          </summary>
+          <div class="platform-details">
+            <p><span class="platform-state">Not released yet</span><br />There is no Windows app build in this project, so no installer is available.</p>
+            <a class="platform-action" href="https://github.com/skt019/iPlay">View source on GitHub</a>
+          </div>
+        </details>
+      </div>
+    </section>
 
     <section class="section" id="features">
       <div class="section-head reveal">
@@ -642,17 +807,16 @@
     <section class="section" id="release">
       <div class="bottom-grid">
         <article class="panel reveal">
-          <div class="kicker">Release notes</div>
+          <div class="kicker">A little more you</div>
           <h3>What’s new in v10.08.0</h3>
+          <p style="color:var(--muted);line-height:1.7;margin:-4px 0 20px">Your favorite parts of iPlay, right where you want them. Make the bottom bar feel like yours in just a few taps.</p>
           <ul class="release-list">
-            <li><strong>Custom Bottom Navigation:</strong> reorder every tab with Up/Down controls.</li>
-            <li><strong>IPTV visibility:</strong> show or hide the IPTV tab independently.</li>
-            <li><strong>Radio visibility:</strong> show or hide the Radio tab independently.</li>
-            <li><strong>Persistent settings:</strong> custom order, reset action and hidden-tab handling survive restarts.</li>
-            <li><strong>Modern 2026 UI:</strong> compact IPTV controls, flat navigation icons and a Google-style voice button.</li>
-            <li><strong>Radio artwork:</strong> station favicons and photos load from Radio Browser metadata.</li>
-            <li><strong>Playback suite:</strong> TV Guide, Radio recording, casting, RMVB support, hierarchical folders and playback fixes remain included.</li>
+            <li><strong>Put tabs in your order:</strong> move your favorite destinations to the front.</li>
+            <li><strong>Keep the bar tidy:</strong> show or hide IPTV and Radio independently.</li>
+            <li><strong>Pick up right where you left off:</strong> your layout stays saved after a restart.</li>
+            <li><strong>The good stuff is still here:</strong> XMLTV TV Guide, live radio artwork, casting, RMVB playback and more.</li>
           </ul>
+          <div style="margin-top:20px"><a class="platform-action" href="https://github.com/skt019/iPlay/releases/tag/v10.08.0">See full release notes</a></div>
         </article>
         <article class="panel reveal">
           <div class="kicker">Share iPlay</div>
