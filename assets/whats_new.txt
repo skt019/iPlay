@@ -1,5 +1,2 @@
-- Bottom Navigation Customizer: move tabs forward/backward in Settings → UI & Themes.
-- IPTV visibility switch: hide or show the IPTV tab in the bottom navigation bar.
-- Radio visibility switch: hide or show the Radio tab in the bottom navigation bar.
-- Persistent tab order and reset-to-default support.
-- Voice, startup, back history and hidden-tab handling now remain consistent with customized navigation.
+Android TV leanback launcher support and remote controls.
+Improved platform availability for iOS and Windows through installable web app support.

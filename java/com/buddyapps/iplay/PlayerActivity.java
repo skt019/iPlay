@@ -63,6 +63,7 @@ import android.text.style.ImageSpan;
 import android.util.Rational;
 import android.view.GestureDetector;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.HapticFeedbackConstants;
 import android.view.MenuItem;
 import android.view.MotionEvent;
@@ -7077,6 +7078,42 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             }
             previewRetrieverUri = "";
         }
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            switch (event.getKeyCode()) {
+                case KeyEvent.KEYCODE_DPAD_CENTER:
+                case KeyEvent.KEYCODE_ENTER:
+                case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+                    togglePlayPause();
+                    return true;
+                case KeyEvent.KEYCODE_DPAD_LEFT:
+                case KeyEvent.KEYCODE_MEDIA_REWIND:
+                    seekBy(-10000);
+                    return true;
+                case KeyEvent.KEYCODE_DPAD_RIGHT:
+                case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
+                    seekBy(10000);
+                    return true;
+                case KeyEvent.KEYCODE_VOLUME_UP:
+                    if (audioManager != null) {
+                        audioManager.adjustStreamVolume(
+                                AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0);
+                        return true;
+                    }
+                    break;
+                case KeyEvent.KEYCODE_VOLUME_DOWN:
+                    if (audioManager != null) {
+                        audioManager.adjustStreamVolume(
+                                AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, 0);
+                        return true;
+                    }
+                    break;
+            }
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     @Override

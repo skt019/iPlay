@@ -18,9 +18,9 @@ Video · Music · Live IPTV · Radio · Sound Lab · Smart TV Cast
 
 ---
 
-## Latest Release — v10.08.0
+## Latest Release — v10.08.1
 
-**iPlay v10.08.0** adds a customizable bottom navigation system:
+**iPlay v10.08.1** adds Android TV support and platform-ready web app installs:
 
 - Reorder tabs with Up/Down controls.
 - Show or hide the IPTV tab independently.
@@ -35,7 +35,7 @@ The previous modern UI and all core media features remain included.
 
 <div align="center">
 
-<a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.08.0.apk"><img src="assets/badges/badge_apk.svg" alt="Direct APK" height="54" /></a>
+<a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.08.1.apk"><img src="assets/badges/badge_apk.svg" alt="Direct APK" height="54" /></a>
 <a href="https://github.com/skt019/iPlay/releases/latest"><img src="assets/badges/badge_github.svg" alt="GitHub Releases" height="54" /></a>
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.buddyapps.iplay%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fskt019%2FiPlay%22%2C%22author%22%3A%22skt019%22%2C%22name%22%3A%22iPlay%22%7D"><img src="assets/badges/badge_obtainium.png" alt="Obtainium" height="54" /></a>
 <a href="https://orionstore.pages.dev/"><img src="assets/badges/badge_orion.svg" alt="Orion Store" height="54" /></a>
@@ -47,41 +47,41 @@ The previous modern UI and all core media features remain included.
 Tap a platform name to see its current download status. Only builds that actually exist are offered.
 
 <details>
-<summary><img src="assets/platforms/android.svg" alt="" width="24" /> <strong> Android phone &amp; tablet — Available (v10.08.0)</strong></summary>
+<summary><img src="assets/platforms/android.svg" alt="" width="24" /> <strong> Android phone &amp; tablet — Available (v10.08.1)</strong></summary>
 
 ARM64 APK for Android 8.0 and newer.
 
-[Download APK](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.08.0.apk) · [All Android releases](https://github.com/skt019/iPlay/releases)
+[Download APK](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.08.1.apk) · [All Android releases](https://github.com/skt019/iPlay/releases)
 </details>
 
 <details>
-<summary><img src="assets/platforms/android-tv.svg" alt="" width="24" /> <strong> Android TV — Not released yet</strong></summary>
+<summary><img src="assets/platforms/android-tv.svg" alt="" width="24" /> <strong> Android TV — Leanback build (v10.08.1)</strong></summary>
 
-The current app is a phone build. A TV launcher and remote-control experience need to be implemented and tested before an Android TV download can be offered.
+ARM64 APK with Leanback launcher entry and basic D-pad playback controls.
 
-[Check releases](https://github.com/skt019/iPlay/releases)
+[Download Android TV APK](https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v10.08.1.apk) · [All releases](https://github.com/skt019/iPlay/releases)
 </details>
 
 <details>
-<summary><img src="assets/platforms/apple.svg" alt="" width="24" /> <strong> Apple iOS — Not released yet</strong></summary>
+<summary><img src="assets/platforms/apple.svg" alt="" width="24" /> <strong> Apple iOS — Installable Web App</strong></summary>
 
-There is no iOS app build in this project, so an App Store or IPA download is not available.
+Native iOS binaries cannot be built on this Linux host. Open iPlay in Safari, then use **Share → Add to Home Screen**.
 
-[View source](https://github.com/skt019/iPlay)
+[Open iPlay Web App](https://skt019.github.io/iPlay/) · [View source](https://github.com/skt019/iPlay)
 </details>
 
 <details>
-<summary><img src="assets/platforms/windows.svg" alt="" width="24" /> <strong> Windows — Not released yet</strong></summary>
+<summary><img src="assets/platforms/windows.svg" alt="" width="24" /> <strong> Windows — Installable Web App</strong></summary>
 
-There is no Windows app build in this project, so no installer is available.
+Native Windows binaries cannot be built with the available Linux toolchain. Open iPlay in Edge or Chrome and use **Install app**.
 
-[View source](https://github.com/skt019/iPlay)
+[Open iPlay Web App](https://skt019.github.io/iPlay/) · [View source](https://github.com/skt019/iPlay)
 </details>
 
 | Platform | Status |
 | :--- | :--- |
-| Direct APK | Live — v10.08.0 |
-| GitHub Releases | Live — v10.08.0 |
+| Direct APK | Live — v10.08.1 |
+| GitHub Releases | Live — v10.08.1 |
 | Official Website | Live |
 | Obtainium | Live |
 | Orion Store | Catalog listed |

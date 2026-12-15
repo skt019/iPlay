@@ -31,6 +31,7 @@ import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.View;
@@ -274,6 +275,25 @@ public class MainActivity extends Activity {
         if (welcomeOverlay == null) {
             onWelcomeFinished();
         }
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN && visibleNavTabs != null && !visibleNavTabs.isEmpty()) {
+            int index = visibleNavTabs.indexOf(activeTab);
+            if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT) {
+                if (index > 0) {
+                    switchTab(visibleNavTabs.get(index - 1));
+                    return true;
+                }
+            } else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                if (index >= 0 && index + 1 < visibleNavTabs.size()) {
+                    switchTab(visibleNavTabs.get(index + 1));
+                    return true;
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     private void onWelcomeFinished() {
@@ -568,6 +588,9 @@ public class MainActivity extends Activity {
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             tiLp.leftMargin = pos > 0 ? UiHelper.dp(this, 2) : 0;
             tabItem.setLayoutParams(tiLp);
+            tabItem.setFocusable(true);
+            tabItem.setFocusableInTouchMode(false);
+            tabItem.setContentDescription(labelForTab(tabId));
             Nav3dIconView icon = new Nav3dIconView(this, tabId);
             icon.setLayoutParams(new LinearLayout.LayoutParams(
                     UiHelper.dp(this, 28), UiHelper.dp(this, 25)));

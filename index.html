@@ -4,15 +4,19 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#05070a" />
-  <title>iPlay Pro v10.08.0 | Universal Media Studio</title>
-  <meta name="description" content="Download iPlay Pro v10.08.0 — a private, ad-free AMOLED video, music, IPTV and Radio player for Android." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="iPlay" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <title>iPlay Pro v10.08.1 | Universal Media Studio</title>
+  <meta name="description" content="Download iPlay Pro v10.08.1 — a private, ad-free AMOLED video, music, IPTV and Radio player for Android." />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="iPlay Pro v10.08.0 | Universal Media Studio" />
+  <meta property="og:title" content="iPlay Pro v10.08.1 | Universal Media Studio" />
   <meta property="og:description" content="Video, Music, Live TV, Radio, Sound Lab and customizable navigation in one cinematic Android app." />
   <meta property="og:image" content="https://skt019.github.io/iPlay/screenshots/iplay-pro-promo-banner.jpg" />
   <meta property="og:url" content="https://skt019.github.io/iPlay/" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="iPlay Pro v10.08.0" />
+  <meta name="twitter:title" content="iPlay Pro v10.08.1" />
   <meta name="twitter:description" content="AMOLED Media Studio for Android" />
   <meta name="twitter:image" content="https://skt019.github.io/iPlay/screenshots/iplay-pro-promo-banner.jpg" />
   <link rel="icon" type="image/png" href="icon.png" />
@@ -646,7 +650,7 @@
       <a class="brand" href="#">
         <img src="icon.png" alt="iPlay" />
         <span class="brand-name">iPlay</span>
-        <span class="version">v10.08.0</span>
+        <span class="version">v10.08.1</span>
       </a>
       <div class="nav-links">
         <a href="#features">Features</a>
@@ -658,7 +662,7 @@
 
     <div class="release-bar">
       <div><strong>Latest release:</strong> custom bottom navigation with independent IPTV and Radio visibility controls.</div>
-      <a href="#release">Explore v10.08.0 ↓</a>
+      <a href="#release">Explore v10.08.1 ↓</a>
     </div>
 
     <section class="hero">
@@ -669,7 +673,7 @@
           iPlay is an <strong>AMOLED-first Android media studio</strong> for video, music, Live IPTV, Radio and spatial audio — built for speed, privacy and a clean cinematic experience.
         </p>
         <div class="cta-row">
-          <a class="btn primary" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.08.0.apk">↓ Download APK</a>
+          <a class="btn primary" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.08.1.apk">↓ Download APK</a>
           <a class="btn secondary" href="https://github.com/skt019/iPlay" target="_blank" rel="noopener">View on GitHub</a>
         </div>
         <div class="hero-meta">Android 8.0+ · ARM64 · MIT License · <code>com.buddyapps.iplay</code></div>
@@ -708,20 +712,21 @@
             <span class="platform-chevron" aria-hidden="true">⌄</span>
           </summary>
           <div class="platform-details">
-            <p><span class="platform-state" style="color:var(--green)">Available · v10.08.0</span><br />ARM64 APK, signed and ready to install.</p>
-            <a class="platform-action" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.08.0.apk">Download APK</a>
+            <p><span class="platform-state" style="color:var(--green)">Available · v10.08.1</span><br />ARM64 APK, signed and ready to install.</p>
+            <a class="platform-action" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.08.1.apk">Download APK</a>
             <a class="platform-action" href="https://github.com/skt019/iPlay/releases/latest">All releases</a>
           </div>
         </details>
         <details class="platform-card reveal">
           <summary>
             <span class="platform-logo"><img src="assets/platforms/android-tv.svg" alt="" /></span>
-            <span class="platform-copy"><strong>Android TV</strong><span>TV &amp; remote-friendly edition</span></span>
+            <span class="platform-copy"><strong>Android TV</strong><span>Leanback &amp; remote edition</span></span>
             <span class="platform-chevron" aria-hidden="true">⌄</span>
           </summary>
           <div class="platform-details">
-            <p><span class="platform-state">Not released yet</span><br />A TV launcher and remote-control experience need to be built and tested before an Android TV download can be offered.</p>
-            <a class="platform-action" href="https://github.com/skt019/iPlay/releases">Check releases</a>
+            <p><span class="platform-state" style="color:var(--green)">Leanback build · v10.08.1</span><br />ARM64 APK with TV launcher entry and D-pad playback controls.</p>
+            <a class="platform-action" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v10.08.1.apk">Download TV APK</a>
+            <a class="platform-action" href="https://github.com/skt019/iPlay/releases/latest">All releases</a>
           </div>
         </details>
         <details class="platform-card reveal">
@@ -731,8 +736,9 @@
             <span class="platform-chevron" aria-hidden="true">⌄</span>
           </summary>
           <div class="platform-details">
-            <p><span class="platform-state">Not released yet</span><br />There is no iOS app build in this project, so an App Store or IPA download is not available.</p>
-            <a class="platform-action" href="https://github.com/skt019/iPlay">View source on GitHub</a>
+            <p><span class="platform-state" style="color:var(--cyan)">Installable web app</span><br />Open iPlay in Safari, then use Share → Add to Home Screen.</p>
+            <a class="platform-action" href="./">Open iPlay Web App</a>
+            <a class="platform-action" href="https://github.com/skt019/iPlay">View source</a>
           </div>
         </details>
         <details class="platform-card reveal">
@@ -742,8 +748,9 @@
             <span class="platform-chevron" aria-hidden="true">⌄</span>
           </summary>
           <div class="platform-details">
-            <p><span class="platform-state">Not released yet</span><br />There is no Windows app build in this project, so no installer is available.</p>
-            <a class="platform-action" href="https://github.com/skt019/iPlay">View source on GitHub</a>
+            <p><span class="platform-state" style="color:var(--cyan)">Installable web app</span><br />Open iPlay in Edge or Chrome and use Install app from the browser menu.</p>
+            <a class="platform-action" href="./">Open iPlay Web App</a>
+            <a class="platform-action" href="https://github.com/skt019/iPlay">View source</a>
           </div>
         </details>
       </div>
@@ -808,7 +815,7 @@
       <div class="bottom-grid">
         <article class="panel reveal">
           <div class="kicker">A little more you</div>
-          <h3>What’s new in v10.08.0</h3>
+          <h3>What’s new in v10.08.1</h3>
           <p style="color:var(--muted);line-height:1.7;margin:-4px 0 20px">Your favorite parts of iPlay, right where you want them. Make the bottom bar feel like yours in just a few taps.</p>
           <ul class="release-list">
             <li><strong>Put tabs in your order:</strong> move your favorite destinations to the front.</li>
@@ -816,12 +823,12 @@
             <li><strong>Pick up right where you left off:</strong> your layout stays saved after a restart.</li>
             <li><strong>The good stuff is still here:</strong> XMLTV TV Guide, live radio artwork, casting, RMVB playback and more.</li>
           </ul>
-          <div style="margin-top:20px"><a class="platform-action" href="https://github.com/skt019/iPlay/releases/tag/v10.08.0">See full release notes</a></div>
+          <div style="margin-top:20px"><a class="platform-action" href="https://github.com/skt019/iPlay/releases/tag/v10.08.1">See full release notes</a></div>
         </article>
         <article class="panel reveal">
           <div class="kicker">Share iPlay</div>
           <h3>Send it to a friend</h3>
-          <div class="copy-box" id="shareText">iPlay Pro v10.08.0
+          <div class="copy-box" id="shareText">iPlay Pro v10.08.1
 No Track · No Ads · Universal Media
 Custom Bottom Navigation · XMLTV TV Guide
 Live Radio · Smart TV Cast · Voice Controls
@@ -883,6 +890,11 @@ https://skt019.github.io/iPlay/</div>
             copyBtn.textContent = 'Copied!';
             setTimeout(function () { copyBtn.textContent = 'Copy Share Text'; }, 1800);
           });
+          if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function () {
+              navigator.serviceWorker.register('./sw.js').catch(function () {});
+            });
+          }
         }
       });
     })();
