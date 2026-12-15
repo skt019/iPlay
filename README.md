@@ -1,117 +1,148 @@
 # iPlay Pro
 
-<p align="center">
-  <img src="screenshots/iplay-pro-promo-banner.jpg" alt="iPlay Pro — No Track, No Ads, Open Source" width="100%" />
-</p>
+<div align="center">
+  <img src="screenshots/iplay-pro-promo-banner.jpg" alt="iPlay Pro" width="100%" />
+  <br />
+  <img src="icon.png" alt="iPlay icon" width="120" />
+</div>
 
-<p align="center">
-  <img src="icon.png" alt="iPlay Logo" width="136" />
-</p>
+<div align="center">
 
-<p align="center">
-  <strong>No Track • No Ads • Pure Black AMOLED Video, Music &amp; Live IPTV Player</strong><br/>
-  Universal LibVLC + HW Playback • 1,600+ Indian Live IPTV Channels • 3D Wave Music Studio • Sound Lab (7 Spatial Audio Engines) • Clean PiP • 🔒 4-Digit PIN Vault
-</p>
+**Universal AMOLED media studio for Android**
 
-<p align="center">
-  <a href="https://skt019.github.io/iPlay/"><strong>🌐 Official Website</strong></a> •
-  <a href="https://github.com/skt019/iPlay/releases/latest"><strong>⬇ Download v10.08.0 APK</strong></a> •
-  <a href="https://github.com/skt019/iPlay/releases"><strong>All Releases</strong></a>
-</p>
+Video · Music · Live IPTV · Radio · Sound Lab · Smart TV Cast
+
+[Official Website](https://skt019.github.io/iPlay/) · [Download APK](https://github.com/skt019/iPlay/releases/latest) · [Privacy Policy](privacy.html)
+
+</div>
 
 ---
 
-**iPlay** (`com.buddyapps.iplay`) is a fast, lightweight, privacy-first (**Zero Tracking • Zero Ads**) open-source Android media studio built for effortless OLED efficiency and smooth performance. Whether you are watching 4K MKV/HEVC movies, listening to lossless FLAC/ALAC tracks with Dolby Atmos 7.1, or streaming 1,600+ live Indian IPTV channels, iPlay keeps everything responsive, clutter-free, and private.
+## Latest Release — v10.08.0
 
-- **Package ID:** `com.buddyapps.iplay`
-- **Privacy Guarantee:** **No Track • No Ads • Offline-First • Open Source (MIT)**
-- **Compatibility:** Android 8.0+ (Min SDK 26 • Target SDK 34 • ARM64 Universal Codec Engine)
-- **Developer:** Santosh Thakur (`skt019@gmail.com`)
+**iPlay v10.08.0** adds a customizable bottom navigation system:
+
+- Reorder tabs with Up/Down controls.
+- Show or hide the IPTV tab independently.
+- Show or hide the Radio tab independently.
+- Reset to the default navigation layout.
+- Custom order persists across restarts.
+- Voice commands and Back navigation stay consistent with hidden tabs.
+
+The previous modern UI and all core media features remain included.
+
+## Download
+
+<div align="center">
+
+<a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.08.0.apk"><img src="assets/badges/badge_apk.svg" alt="Direct APK" height="54" /></a>
+<a href="https://github.com/skt019/iPlay/releases/latest"><img src="assets/badges/badge_github.svg" alt="GitHub Releases" height="54" /></a>
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.buddyapps.iplay%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fskt019%2FiPlay%22%2C%22author%22%3A%22skt019%22%2C%22name%22%3A%22iPlay%22%7D"><img src="assets/badges/badge_obtainium.png" alt="Obtainium" height="54" /></a>
+<a href="https://orionstore.pages.dev/"><img src="assets/badges/badge_orion.svg" alt="Orion Store" height="54" /></a>
+
+</div>
+
+| Platform | Status |
+| :--- | :--- |
+| Direct APK | Live — v10.08.0 |
+| GitHub Releases | Live — v10.08.0 |
+| Official Website | Live |
+| Obtainium | Live |
+| Orion Store | Catalog listed |
+| OpenAPK | Review pending |
+
+## App Highlights
+
+### Custom Bottom Navigation
+
+Move Recent, Folders, Music, Playlists, IPTV, All and Radio anywhere you want from **Settings → UI & Themes → Customize Bottom Navigation**.
+
+IPTV and Radio each have a separate visibility switch, so they can be removed from the bottom bar without removing their features.
+
+### Cinema Video Player
+
+- Universal hardware plus LibVLC playback
+- RMVB/RM, MKV, MP4, AVI, FLV, MOV, TS, M2TS, HEVC, AV1 and more
+- Side-edge brightness and volume gestures
+- Crop Fill, PiP, seek controls and stream statistics
+- 2.0x hold speed, pinch zoom and video bookmarks
+- AC3, E-AC3, DTS, TrueHD, FLAC, ALAC, OPUS and DSF support
+
+### Hero Music Studio
+
+- Full-bleed album artwork
+- Adaptive backdrop and live visualizers
+- Lyrics, favourites and queue controls
+- Codec and bitrate details
+- Waveform seeking and background playback
+- DTS:X Pro-inspired virtual speaker stage
+
+### Live IPTV
+
+- Channel categories and favourites
+- XMLTV TV Guide for current and next programmes
+- Today/Tomorrow and Now filters
+- Channel-specific Go Live action
+- Custom M3U sources
+- In-player channel search, recent channels and reconnect controls
+
+### Live Radio
+
+- Radio Browser station discovery
+- India, Hindi, News, Lo-Fi, Jazz and global categories
+- Search and saved favourites
+- Live station artwork/favicons
+- Stream recording to `Music/iPlay Radio`
+
+### Smart TV Cast
+
+- DLNA/UPnP receiver discovery
+- Local audio and video casting
+- Android System Cast/Miracast alternative
+
+### Privacy
+
+- No trackers
+- No ads
+- Local media-first experience
+- MIT licensed
 
 ---
 
-## Download &amp; Open-Source App Stores
+## Screenshot Gallery
 
-<p align="center">
-  <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.08.0.apk"><img src="assets/badges/badge_apk.svg" alt="Download Direct APK v10.08.0" height="54" /></a>
-  <a href="https://github.com/skt019/iPlay/releases/latest"><img src="assets/badges/badge_github.svg" alt="Get it on GitHub Releases" height="54" /></a>
-  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.buddyapps.iplay%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fskt019%2FiPlay%22%2C%22author%22%3A%22skt019%22%2C%22name%22%3A%22iPlay%22%7D"><img src="assets/badges/badge_obtainium.png" alt="Get it on Obtainium" height="54" /></a>
-  <a href="https://orionstore.pages.dev/"><img src="assets/badges/badge_orion.svg" alt="Get it on Orion Store" height="54" /></a>
-  <a href="https://www.openapk.net/search/?q=com.buddyapps.iplay"><img src="assets/badges/badge_openapk.svg" alt="OpenAPK Directory" height="54" /></a>
-  <a href="STORE_SUBMISSION.md#3-f-droid-official"><img src="assets/badges/badge_fdroid.svg" alt="Preparing for F-Droid" height="54" /></a>
-</p>
+<div align="center">
 
-- **Official Website:** [https://skt019.github.io/iPlay/](https://skt019.github.io/iPlay/)
-- **Direct Latest APK:** [iPlay-v10.08.0.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.08.0.apk)
-- **Releases Archive:** [GitHub Releases](https://github.com/skt019/iPlay/releases)
-- **Obtainium Config:** [`obtainium.json`](obtainium.json) · Source URL: `https://github.com/skt019/iPlay`
-- **License:** [MIT License](LICENSE)
+| AMOLED &amp; Themes | UI Theme Gallery | Custom Interface |
+| :---: | :---: | :---: |
+| <img src="screenshots/01-themes-showcase.png" width="260" alt="AMOLED and themes" /> | <img src="screenshots/02-ui-themes-grid.png" width="260" alt="UI theme gallery" /> | <img src="screenshots/03-customizable-interface.png" width="260" alt="Custom interface" /> |
 
-### Store Distribution Status
+| Video Formats | Gesture Controls | Subtitles &amp; Sync |
+| :---: | :---: | :---: |
+| <img src="screenshots/04-video-formats.png" width="260" alt="Video formats" /> | <img src="screenshots/05-gesture-controls.png" width="260" alt="Gesture controls" /> | <img src="screenshots/06-subtitles-sync.png" width="260" alt="Subtitles and sync" /> |
 
-| Store / Platform | Status | Download / Listing Link |
-| :--- | :--- | :--- |
-| **Direct Signed APK** | ✅ Live (`v10.08.0`) | [iPlay-v10.08.0.apk](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.08.0.apk) |
-| **GitHub Releases** | ✅ Live (`v10.08.0`) | [GitHub Releases](https://github.com/skt019/iPlay/releases/latest) |
-| **Official Website** | ✅ Live | [skt019.github.io/iPlay](https://skt019.github.io/iPlay/) |
-| **Obtainium** | ✅ Auto-Update Live | [`obtainium.json`](obtainium.json) |
-| **Orion Store** | ✅ Catalog Listed (`id: iplay`) | [orionstore.pages.dev](https://orionstore.pages.dev/) |
-| **OpenAPK** | 🟡 Review Pending | [Submit / Search OpenAPK](https://www.openapk.net/search/?q=com.buddyapps.iplay) · [`STORE_SUBMISSION.md`](STORE_SUBMISSION.md) |
-| **F-Droid (Official)** | 🟡 Gradle Migration Planned | [`STORE_SUBMISSION.md`](STORE_SUBMISSION.md#3-f-droid-official) |
+| Private Vault | Ad-Free Open Source | Live IPTV |
+| :---: | :---: | :---: |
+| <img src="screenshots/07-private-vault.png" width="260" alt="Private vault" /> | <img src="screenshots/08-adfree-open-source.png" width="260" alt="Ad-free open source" /> | <img src="screenshots/09-iptv-live-hub.png" width="260" alt="Live IPTV" /> |
 
-> **Install note:** iPlay is distributed directly without Google Play, so Android shows a standard one-time unknown-source prompt. Tap **Install** / **Install anyway**, or track updates cleanly via **Obtainium** / **Orion Store**.
+| Music &amp; Atmos Studio |
+| :---: |
+| <img src="screenshots/10-music-dolby-studio.png" width="260" alt="Music and Atmos studio" /> |
+
+</div>
 
 ---
 
-## What’s New in v10.08.0
+## Project Details
 
-- **IPTV TV Guide:** Add an XMLTV (`.xml`/`.xml.gz`) source for live/next programme listings, Today/Tomorrow and Now filters, category/search, and Go Live on the channel airing now.
-- **Live Radio:** Search India and global stations, save favourites, listen in iPlay, and record live streams to Music/iPlay Radio.
-- **Smart TV Cast:** Discover DLNA/UPnP receivers for local audio/video; Android System Cast remains available as an alternative.
-- **Voice Controls:** Voice search media, navigate to Music/Radio/IPTV/TV Guide, and control music playback.
-- **Library & Video:** Exclude music folders and persist the preferred video decoder (Auto, HW, HW+, SW), with RMVB metadata/badge handling improvements.
-- **Playback reliability:** Correct initial notification cover art and improve media seeking and stream recovery.
-- **Music Player:** Full-bleed Hero Poster artwork, codec-aware scrubbing, lyrics/favourites, and playback-synced visualizers.
-- **Sound Lab:** Seven dedicated engine studios with distinct audio profiles, spatial tuning, and the DTS:X Pro-inspired virtual speaker stage.
-- **Video Player:** Side-edge brightness/volume gestures, Crop Fill, PiP, stream statistics, and RMVB/RM playback support.
-- **IPTV & Library:** Channel categories/favourites and in-player switching; nested video/audio folder navigation with a flat-list option.
-- **AMOLED & Stability:** Organized settings, smoother library startup, and playback lifecycle safeguards.
+- Package: `com.buddyapps.iplay`
+- Minimum Android: 8.0 (API 26)
+- Target Android: API 34/36 build support
+- Architecture: ARM64 + native LibVLC components
+- Developer: Santosh Thakur
+- Support: `skt019@gmail.com`
 
----
-
-## Core Capabilities
-
-- **🎬 Pro Video Player (`PlayerActivity` + `UniversalPlayer`):**
-  - Dual Hardware `MediaPlayer` + bundled **LibVLC FFmpeg** engine supporting `.mp4`, `.mkv`, `.avi`, `.flv`, `.wmv`, `.mov`, `.webm`, `.ts`, `.m2ts`, `.vob`, `.mpg`, `.rmvb`, `.divx`, `.xvid`, `.3gp`, `.ogv`, `.hevc`, `.av1`, plus AC3 / E-AC3 / DTS / TrueHD / FLAC / ALAC / OPUS / DSF audio.
-  - Long-press **2.0x Hold-to-Speed**, **Pinch-to-Zoom (1x–3x) & Mirror Flip**, **Clean Floating PiP**, **Live Seekbar Frame Preview**, **📸 HD Snapshots**, **🔖 Video Bookmarks**, **🔁 A-B Loop**, **Video Enhance HD Studio**, and gesture Brightness/Volume OSD.
-- **📡 Live Indian IPTV Hub (`PrismCatalogSync` + `IptvStore` + `IptvLogoLoader`):**
-  - Dedicated **Live** & **★ Favourite** IPTV tabs with **1,600+ channels** categorized cleanly, official cached PNG logos (with monogram fallback), YouTube-style **1080p / 720p / 480p / 360p Quality Picker**, **Swipe-Up Similar Channels Drawer**, **5–9s Smart Offline Recovery Popup**, and editable custom M3U URLs in Settings.
-- **🎵 3D Wave Music Studio & Background Service (`MusicPlaybackService`):**
-  - **9 Music Visualizers** including the DTS:X Pro-inspired virtual speaker stage, Up & Down Waveform Seekbar with animated playhead glow, **25 Bundled Studio Covers**, **Mood Studio** (*Slowed + Reverb*, *Nightcore*, *Deep Vocal*), `.lrc` Lyrics viewer, Sleep Timer (*Stop After Track*), and persistent lock-screen `MediaSession` notification controls.
-- **🎧 Dolby Atmos 7.1 Surround Room (`DolbyAudioEngine` + `DolbyDialogHelper`):**
-  - Interactive 7.1 speaker stage (`FL`, `FR`, `C`, `LFE`, `SL`, `SR`, `RL`, `RR`), Virtual Effect Modes (`Auto 3D`, `Binaural 7.1`, `Transaural Stage`), 6 sound profiles, Bluetooth disconnect auto-pause, and LibVLC 10-band software EQ.
-- **🔒 Private 4-Digit PIN Vault (`PrivateVaultStore`):**
-  - Move private clips out of public tabs and Gallery/file managers into an encrypted/isolated PIN-locked vault, and restore them anytime.
-
----
-
-## Feature Showcase
-
-| Choose Your Theme | UI &amp; Themes Wireframe Cards | Customizable Interface | Video Formats (4K HDR / MKV) |
-| :---: | :---: | :---: | :---: |
-| <img src="screenshots/01-themes-showcase.png" width="210" alt="iPlay Themes Showcase" /> | <img src="screenshots/02-ui-themes-grid.png" width="210" alt="iPlay UI and Themes Grid" /> | <img src="screenshots/03-customizable-interface.png" width="210" alt="iPlay Customizable Interface" /> | <img src="screenshots/04-video-formats.png" width="210" alt="iPlay Video Formats" /> |
-
-| Effortless Gestures | Subtitles &amp; Live Sync | Private 4-Digit PIN Vault | Free &amp; Open Source |
-| :---: | :---: | :---: | :---: |
-| <img src="screenshots/05-gesture-controls.png" width="210" alt="iPlay Gesture Controls" /> | <img src="screenshots/06-subtitles-sync.png" width="210" alt="iPlay Subtitles Sync" /> | <img src="screenshots/07-private-vault.png" width="210" alt="iPlay Private PIN Vault" /> | <img src="screenshots/08-adfree-open-source.png" width="210" alt="iPlay Ad-Free Open Source" /> |
-
-| 1,708+ Live Indian IPTV Hub | 9-Mode Music Visualizer &amp; Atmos 7.1.2 | | |
-| :---: | :---: | :---: | :---: |
-| <img src="screenshots/09-iptv-live-hub.png" width="210" alt="iPlay Live IPTV Hub" /> | <img src="screenshots/10-music-dolby-studio.png" width="210" alt="iPlay Music Visualizer & Dolby Atmos" /> | | |
-
----
-
-## Building from Source
+## Build from Source
 
 ```bash
 git clone https://github.com/skt019/iPlay.git
