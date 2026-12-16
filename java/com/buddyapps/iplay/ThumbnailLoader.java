@@ -40,14 +40,15 @@ public class ThumbnailLoader {
         }
     };
     private static final Set<String> NO_ART = Collections.synchronizedSet(new HashSet<String>());
-    private static final Set<String> NO_THUMB = Collections.synchronizedSet(new HashSet<String>());
     private static final Set<String> META_PROBED = Collections.synchronizedSet(new HashSet<String>());
     private static final Set<String> META_FAILED = Collections.synchronizedSet(new HashSet<String>());
     private static final String META_PREFS = "iplay_video_meta_cache";
     private static final ThreadPoolExecutor EXECUTOR = new ThreadPoolExecutor(
             3, 3, 10L, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>());
     private static final ThreadPoolExecutor META_EXECUTOR = new ThreadPoolExecutor(
-            1, 1, 10L, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>());
+            1, 1, 10L, TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingDeque<Runnable>() {
+                @Override public boolean offer(Runnable r) { return offerFirst(r); }
+            });
     static {
         EXECUTOR.allowCoreThreadTimeOut(true);
         META_EXECUTOR.allowCoreThreadTimeOut(true);
@@ -71,6 +72,11 @@ public class ThumbnailLoader {
     public static void load(final Context context, final VideoItem item, final ImageView target,
                             final Runnable onMetaUpdated) {
         loadInternal(context, item, target, null, false, null);
+        probeVideoMetaIfNeeded(context, item, onMetaUpdated);
+    }
+
+    public static void probeVideoMetaIfNeeded(final Context context, final VideoItem item,
+                                              final Runnable onMetaUpdated) {
         if (item != null && !item.isAudio && (item.durationMs <= 0L || item.width <= 0 || item.height <= 0)) {
             probeVideoMetaAsync(context, item, onMetaUpdated);
         }
@@ -139,6 +145,7 @@ public class ThumbnailLoader {
                     try { mmr.release(); } catch (Throwable ignored) {}
                 }
                 if (dur <= 0L || vw <= 0 || vh <= 0) {
+                    if (paused || flinging) { META_PROBED.remove(key); return; }
                     int[] vlcMeta = UniversalPlayer.probeVideoMetadataWithVlc(appCtx, item.uriString);
                     if (vlcMeta != null) {
                         if (dur <= 0L && vlcMeta[0] > 0) dur = vlcMeta[0];
@@ -239,7 +246,7 @@ public class ThumbnailLoader {
             target.setImageDrawable(null);
             if (secondaryTarget != null) secondaryTarget.setImageDrawable(null);
         }
-        if (NO_THUMB.contains(key) || (!fullRes && (paused || flinging)) || NO_ART.contains(key)) return;
+        if ((!fullRes && (paused || flinging)) || NO_ART.contains(key)) return;
 
         EXECUTOR.execute(new Runnable() {
             @Override

@@ -1,3 +1,4 @@
-Transparent top-left clock & battery percentage overlay during video and IPTV playback (no background box, text only).
-Cleaner splash screen: removed duplicate large "iPlay" wordmark while preserving the logo mark and "Santosh Thakur" footer.
-Targets Android API 36 (Android 16) with back-navigation compatibility, plus YouTube-style inline video previews, adaptive auto-brightness, and smoother scrolling.
+Fixed #10: RMVB resolution & duration badges now probe reliably in LIFO order and refresh immediately after scrolling stops.
+Resolved #11: Added global Radio Browser search and searchable Country picker in the Radio tab.
+Resolved #12 & #13: Default Startup Tab in Settings, full active folder name in breadcrumbs, LIVE/clean duration badges (no 0:00 or --:--), and per-tab grid layout defaults.
+Includes API 36 target, transparent top-left clock & battery during video/IPTV playback, and cleaner splash screen.

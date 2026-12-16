@@ -40,6 +40,7 @@ import android.view.animation.AccelerateDecelerateInterpolator;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.OvershootInterpolator;
 import android.widget.AbsListView;
+import android.widget.AdapterView;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
@@ -125,6 +126,9 @@ public class MainActivity extends Activity {
     private boolean epgLiveOnly = false;
     private boolean epgSyncing = false;
     private String radioCategory = "India";
+    private String radioCountryCode = "";
+    private String radioCountryName = "World";
+    private int radioSearchToken = 0;
     private boolean radioLoading = false;
     private final List<RadioStore.Station> radioStations = new ArrayList<>();
     private final Runnable throttledMetaRefreshRunnable = new Runnable() {
@@ -236,7 +240,12 @@ public class MainActivity extends Activity {
     private final java.util.HashMap<String, Integer> playlistCountCache = new java.util.HashMap<>();
     private LibraryAdapter listAdapter;
     private final Runnable searchDebounceRunnable = new Runnable() {
-        @Override public void run() { rebuildVisibleRows(); }
+        @Override public void run() {
+            rebuildVisibleRows();
+            if (activeTab == TAB_RADIO && !"★ Saved".equals(radioCategory)) {
+                loadRadioStationsAsync();
+            }
+        }
     };
     private final Runnable miniBarUpdateRunnable = new Runnable() {
         @Override public void run() { updateMiniPlayerBar(); }
@@ -818,8 +827,11 @@ public class MainActivity extends Activity {
                 mainHandler.removeCallbacks(searchDebounceRunnable);
                 if (searchQuery.isEmpty()) {
                     rebuildVisibleRows();
+                    if (activeTab == TAB_RADIO && !"★ Saved".equals(radioCategory)) {
+                        loadRadioStationsAsync();
+                    }
                 } else {
-                    mainHandler.postDelayed(searchDebounceRunnable, 160);
+                    mainHandler.postDelayed(searchDebounceRunnable, activeTab == TAB_RADIO ? 380 : 160);
                 }
             }
             @Override public void afterTextChanged(Editable s) {}
@@ -971,10 +983,8 @@ public class MainActivity extends Activity {
                 if (scrollState == SCROLL_STATE_TOUCH_SCROLL || scrollState == SCROLL_STATE_FLING) {
                     stopVideoPreview("scroll");
                 }
-                if (wasFlinging && scrollState == SCROLL_STATE_IDLE) {
-                    refreshVisibleThumbnailsOnly();
-                }
                 if (scrollState == SCROLL_STATE_IDLE) {
+                    refreshVisibleThumbnailsOnly();
                     scheduleVideoPreviewIfEligible();
                 }
                 wasFlinging = isFling;
@@ -1607,7 +1617,9 @@ public class MainActivity extends Activity {
         if (searchEt != null) {
             searchEt.setHint(tab == TAB_IPTV
                     ? "Search TV channels (Sony, Star Plus, Sony Max…)"
-                    : "Search videos, music, or folders…");
+                    : (tab == TAB_RADIO
+                            ? "Search global radio stations by name…"
+                            : "Search videos, music, or folders…"));
         }
         refreshNavStyle();
         refreshViewModeButton();
@@ -1719,6 +1731,7 @@ public class MainActivity extends Activity {
         if (searchEt != null) {
             if (activeTab == TAB_MUSIC) searchEt.setHint("Search songs, artists, or albums…");
             else if (activeTab == TAB_IPTV) searchEt.setHint("Search channels or groups…");
+            else if (activeTab == TAB_RADIO) searchEt.setHint("Search global radio stations by name…");
             else if (activeTab == TAB_FOLDERS) searchEt.setHint("Search folders or media…");
             else if (activeTab == TAB_PLAYLISTS) searchEt.setHint("Search playlists or media…");
             else searchEt.setHint("Search videos, music, or folders…");
@@ -2416,16 +2429,21 @@ public class MainActivity extends Activity {
             }
 
         } else if (activeTab == TAB_RADIO) {
+            String subDesc = radioStations.size() + " stations"
+                    + (!radioCountryCode.isEmpty() && "Country".equals(radioCategory) ? " • " + radioCountryName : "")
+                    + " • Stream & Record live FM/AM";
             addProHeroCard("📻",
-                    "Live Radio • World & India",
-                    radioStations.size() + " stations • Stream & Record live FM/AM",
+                    "Live Radio • Global Directory",
+                    subDesc,
                     UiHelper.withAlpha(Color.parseColor("#10B981"), UiHelper.isLightTheme(this) ? 30 : 48),
                     UiHelper.withAlpha(UiHelper.ACCENT, UiHelper.isLightTheme(this) ? 28 : 42),
                     Color.parseColor("#6EE7B7"),
+                    "🌍 " + (radioCountryCode.isEmpty() ? "Country" : radioCountryName), new Runnable() {
+                        @Override public void run() { showRadioCountryPickerDialog(); }
+                    },
                     "🔄 Refresh", new Runnable() {
                         @Override public void run() { loadRadioStationsAsync(); }
-                    },
-                    null, null);
+                    });
 
             HorizontalScrollView rScroll = new HorizontalScrollView(this);
             rScroll.setHorizontalScrollBarEnabled(false);
@@ -2435,10 +2453,13 @@ public class MainActivity extends Activity {
             rScroll.setLayoutParams(rsLp);
             LinearLayout rChips = new LinearLayout(this);
             rChips.setOrientation(LinearLayout.HORIZONTAL);
-            final String[] rCats = {"India", "Hindi", "News", "Lo-Fi", "Jazz", "Top Global", "★ Saved"};
+            String countryChip = "🌍 " + (radioCountryCode.isEmpty() ? "Country" : radioCountryName);
+            final String[] rCats = {countryChip, "Top Global", "India", "Hindi", "News", "Lo-Fi", "Jazz", "★ Saved"};
             for (int i = 0; i < rCats.length; i++) {
+                final int idx = i;
                 final String rc = rCats[i];
-                TextView p = UiHelper.makePill(this, rc, rc.equals(radioCategory));
+                boolean selected = (idx == 0 && "Country".equals(radioCategory)) || rc.equals(radioCategory);
+                TextView p = UiHelper.makePill(this, rc, selected);
                 p.setTextSize(11f);
                 p.setMinHeight(UiHelper.dp(this, 40));
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -2447,8 +2468,13 @@ public class MainActivity extends Activity {
                 p.setLayoutParams(lp);
                 p.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) {
-                        radioCategory = rc;
-                        loadRadioStationsAsync();
+                        if (idx == 0) {
+                            showRadioCountryPickerDialog();
+                        } else {
+                            radioCategory = rc;
+                            rebuildSubHeader();
+                            loadRadioStationsAsync();
+                        }
                     }
                 });
                 rChips.addView(p);
@@ -2498,17 +2524,42 @@ public class MainActivity extends Activity {
         });
         bar.addView(back);
 
-        TextView fname = new TextView(this);
-        fname.setText(folder.name + " (" + folder.videos.size() + ")");
-        fname.setTextColor(UiHelper.TEXT_PRIMARY);
-        fname.setTextSize(15);
-        fname.setTypeface(null, Typeface.BOLD);
-        fname.setSingleLine(true);
+        LinearLayout nameCol = new LinearLayout(this);
+        nameCol.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams fnLp = new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         fnLp.leftMargin = UiHelper.dp(this, 10);
-        fname.setLayoutParams(fnLp);
-        bar.addView(fname);
+        fnLp.rightMargin = UiHelper.dp(this, 8);
+        nameCol.setLayoutParams(fnLp);
+
+        String rawName = folder.name != null ? folder.name : "Folder";
+        String parentTrail = "";
+        String currentLeaf = rawName;
+        int lastSep = rawName.lastIndexOf(" › ");
+        if (lastSep > 0) {
+            parentTrail = rawName.substring(0, lastSep);
+            currentLeaf = rawName.substring(lastSep + 3);
+        }
+        if (!parentTrail.isEmpty()) {
+            TextView pathTv = new TextView(this);
+            pathTv.setText(parentTrail);
+            pathTv.setTextColor(UiHelper.TEXT_SECONDARY);
+            pathTv.setTextSize(10.5f);
+            pathTv.setSingleLine(true);
+            pathTv.setEllipsize(TextUtils.TruncateAt.START);
+            nameCol.addView(pathTv);
+        }
+
+        TextView fname = new TextView(this);
+        int count = items != null ? items.size() : folder.videos.size();
+        fname.setText(currentLeaf + " (" + count + ")");
+        fname.setTextColor(UiHelper.TEXT_PRIMARY);
+        fname.setTextSize(14.5f);
+        fname.setTypeface(null, Typeface.BOLD);
+        fname.setMaxLines(2);
+        fname.setEllipsize(TextUtils.TruncateAt.END);
+        nameCol.addView(fname);
+        bar.addView(nameCol);
 
         TextView playBtn = UiHelper.makePill(this, "▶ Play All", true);
         playBtn.setOnClickListener(new View.OnClickListener() {
@@ -3001,7 +3052,7 @@ public class MainActivity extends Activity {
     }
 
     private int getDefaultColumnsForTab(int tab) {
-        if (tab == TAB_IPTV) return 2;
+        if (tab == TAB_RADIO) return 1;
         return 2;
     }
 
@@ -3307,7 +3358,7 @@ public class MainActivity extends Activity {
         } else if (activeTab == TAB_RADIO) {
             String q = searchQuery.toLowerCase(java.util.Locale.US);
             for (RadioStore.Station st : radioStations) {
-                if (!q.isEmpty()) {
+                if ("★ Saved".equals(radioCategory) && !q.isEmpty()) {
                     String hay = (st.name + " " + st.country + " " + st.tags).toLowerCase(java.util.Locale.US);
                     if (!hay.contains(q)) continue;
                 }
@@ -3321,8 +3372,10 @@ public class MainActivity extends Activity {
                 vi.artUrl = st.faviconUrl;
                 rawItems.add(vi);
             }
-            emptyTv.setText(radioLoading ? "Loading live radio stations…"
-                    : "No radio stations found. Tap a category chip above to load.");
+            emptyTv.setText(radioLoading ? "Searching Radio Browser…"
+                    : (searchQuery.isEmpty()
+                            ? "No radio stations found. Try another country or category."
+                            : "No radio stations matched \"" + searchQuery + "\"."));
 
         } else if (activeTab == TAB_ALL) {
             rawItems.addAll(getFilteredAllVideos());
@@ -3446,6 +3499,39 @@ public class MainActivity extends Activity {
         videoPreviewKey = "";
     }
 
+    private void applyMediaBadges(MediaHolder h, VideoItem v, int cols) {
+        if (h == null || v == null) return;
+        boolean isLiveStream = UniversalPlayer.isHttpStream(v.uriString);
+        if (h.durBadge != null) {
+            if (isLiveStream) {
+                h.durBadge.setVisibility(View.VISIBLE);
+                h.durBadge.setText("LIVE");
+                h.durBadge.setBackground(UiHelper.roundRectPx(MainActivity.this, Color.argb(215, 185, 28, 28), 6));
+                h.durBadge.setTextColor(Color.WHITE);
+            } else if (v.durationMs > 0) {
+                h.durBadge.setVisibility(View.VISIBLE);
+                h.durBadge.setText(VideoItem.formatDuration(v.durationMs));
+                h.durBadge.setBackground(UiHelper.roundRectPx(MainActivity.this, Color.argb(200, 0, 0, 0), 6));
+                h.durBadge.setTextColor(Color.WHITE);
+            } else {
+                h.durBadge.setVisibility(View.GONE);
+            }
+        }
+        if (h.resBadge != null) {
+            if (isLiveStream && cols >= 2) {
+                h.resBadge.setVisibility(View.GONE);
+            } else {
+                String res = isLiveStream ? "RADIO" : v.getResolutionLabel();
+                if (res.isEmpty() || cols >= 4) {
+                    h.resBadge.setVisibility(View.GONE);
+                } else {
+                    h.resBadge.setVisibility(View.VISIBLE);
+                    h.resBadge.setText(res);
+                }
+            }
+        }
+    }
+
     private void refreshVisibleThumbnailsOnly() {
         if (listView == null || listAdapter == null) return;
         int first = listView.getFirstVisiblePosition();
@@ -3463,11 +3549,15 @@ public class MainActivity extends Activity {
                 if (!(hObj instanceof MediaHolder)) continue;
                 MediaHolder h = (MediaHolder) hObj;
                 if (h.boundItem == null) continue;
+                ThumbnailLoader.applyCachedVideoMeta(MainActivity.this, h.boundItem);
+                applyMediaBadges(h, h.boundItem, grh.cols);
                 Object imgTag = h.iv.getTag();
                 String expected = h.boundItem.uriString;
                 if (h.iv.getDrawable() == null || imgTag == null || !String.valueOf(imgTag).equals(expected)) {
                     h.noteTv.setVisibility(View.VISIBLE);
                     ThumbnailLoader.load(MainActivity.this, h.boundItem, h.iv, throttledMetaRefreshRunnable);
+                } else {
+                    ThumbnailLoader.probeVideoMetaIfNeeded(MainActivity.this, h.boundItem, throttledMetaRefreshRunnable);
                 }
             }
         }
@@ -4282,11 +4372,14 @@ public class MainActivity extends Activity {
     }
 
     private void showMediaInfoDialog(VideoItem v) {
+        String durText = UniversalPlayer.isHttpStream(v.uriString)
+                ? "Live Stream"
+                : (v.durationMs > 0 ? VideoItem.formatDuration(v.durationMs) : "Unknown");
         String info = "Title: " + v.displayName
                 + (v.isAudio ? "\nArtist: " + v.artist + "\nAlbum: " + v.album : "")
                 + "\nFolder: " + v.folderName
                 + "\nPath: " + v.path
-                + "\nDuration: " + VideoItem.formatDuration(v.durationMs)
+                + "\nDuration: " + durText
                 + "\nSize: " + VideoItem.formatSize(v.sizeBytes)
                 + (v.isAudio ? "" : "\nResolution: " + v.width + " × " + v.height)
                 + "\nAdded: " + MediaRepository.formatRelativeTime(Math.max(v.dateAddedSec, v.dateModifiedSec));
@@ -4660,20 +4753,8 @@ public class MainActivity extends Activity {
                 h.noteTv.setVisibility(View.VISIBLE);
                 ThumbnailLoader.load(MainActivity.this, v, h.iv, throttledMetaRefreshRunnable);
 
-                if (!v.isAudio && v.durationMs <= 0) {
-                    h.durBadge.setText("--:--");
-                } else {
-                    h.durBadge.setText(VideoItem.formatDuration(v.durationMs));
-                }
+                applyMediaBadges(h, v, cols);
                 h.titleTv.setText(v.title);
-
-                String res = v.getResolutionLabel();
-                if (res.isEmpty() || cols >= 4) {
-                    h.resBadge.setVisibility(View.GONE);
-                } else {
-                    h.resBadge.setVisibility(View.VISIBLE);
-                    h.resBadge.setText(res);
-                }
                 h.dlBadge.setVisibility(cols <= 2 && v.isInDownloadFolder() ? View.VISIBLE : View.GONE);
 
                 int savedMs = (!v.isAudio && v.durationMs > 0) ? settings.getSavedPosition(v.uriString) : 0;
@@ -5818,7 +5899,8 @@ public class MainActivity extends Activity {
         final boolean[] checked = new boolean[all.size()];
         for (int i = 0; i < all.size(); i++) {
             VideoItem v = all.get(i);
-            labels[i] = v.title + " (" + v.folderName + " • " + VideoItem.formatDuration(v.durationMs) + ")";
+            String durPart = v.durationMs > 0 ? (" • " + VideoItem.formatDuration(v.durationMs)) : "";
+            labels[i] = v.title + " (" + v.folderName + durPart + ")";
         }
         new AlertDialog.Builder(this)
                 .setTitle("🔒 Move Videos to Private")
@@ -6579,15 +6661,136 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    private void showRadioCountryPickerDialog() {
+        final LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = UiHelper.dp(this, 14);
+        box.setPadding(pad, pad, pad, pad);
+        box.setBackgroundColor(UiHelper.BG_CARD);
+
+        final EditText filterEt = new EditText(this);
+        filterEt.setHint("Search country (e.g. United States, Japan, UK, India)…");
+        filterEt.setHintTextColor(UiHelper.TEXT_SECONDARY);
+        filterEt.setTextColor(UiHelper.TEXT_PRIMARY);
+        filterEt.setTextSize(13.5f);
+        filterEt.setSingleLine(true);
+        filterEt.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 8), UiHelper.dp(this, 10), UiHelper.dp(this, 8));
+        filterEt.setBackground(UiHelper.borderedRectPx(this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 10));
+        box.addView(filterEt);
+
+        final ListView countryLv = new ListView(this);
+        countryLv.setDividerHeight(1);
+        LinearLayout.LayoutParams lvLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 320));
+        lvLp.topMargin = UiHelper.dp(this, 10);
+        countryLv.setLayoutParams(lvLp);
+        box.addView(countryLv);
+
+        final List<RadioStore.CountryOption> allCountries = new ArrayList<>();
+        final List<RadioStore.CountryOption> shownCountries = new ArrayList<>();
+        final RadioStore.CountryOption globalOpt = new RadioStore.CountryOption();
+        globalOpt.code = "";
+        globalOpt.name = "🌍 Global (All Countries)";
+        globalOpt.stationCount = 0;
+        allCountries.add(globalOpt);
+        shownCountries.add(globalOpt);
+
+        final android.widget.BaseAdapter countryAdapter = new android.widget.BaseAdapter() {
+            @Override public int getCount() { return shownCountries.size(); }
+            @Override public Object getItem(int pos) { return shownCountries.get(pos); }
+            @Override public long getItemId(int pos) { return pos; }
+            @Override public View getView(int pos, View convertView, ViewGroup parent) {
+                TextView tv = (convertView instanceof TextView) ? (TextView) convertView : new TextView(MainActivity.this);
+                RadioStore.CountryOption opt = shownCountries.get(pos);
+                String label = opt.code.isEmpty() ? opt.name : (opt.name + " (" + opt.code + ")");
+                if (opt.stationCount > 0) label += "  •  " + opt.stationCount + " stations";
+                tv.setText(label);
+                tv.setTextSize(13.5f);
+                boolean active = opt.code.equalsIgnoreCase(radioCountryCode);
+                tv.setTextColor(active ? UiHelper.ACCENT : UiHelper.TEXT_PRIMARY);
+                tv.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
+                tv.setPadding(UiHelper.dp(MainActivity.this, 8), UiHelper.dp(MainActivity.this, 11),
+                        UiHelper.dp(MainActivity.this, 8), UiHelper.dp(MainActivity.this, 11));
+                return tv;
+            }
+        };
+        countryLv.setAdapter(countryAdapter);
+
+        final Runnable applyFilter = new Runnable() {
+            @Override public void run() {
+                String q = filterEt.getText() != null ? filterEt.getText().toString().trim().toLowerCase(java.util.Locale.US) : "";
+                shownCountries.clear();
+                for (RadioStore.CountryOption c : allCountries) {
+                    if (q.isEmpty() || c.name.toLowerCase(java.util.Locale.US).contains(q)
+                            || c.code.toLowerCase(java.util.Locale.US).contains(q)) {
+                        shownCountries.add(c);
+                    }
+                }
+                countryAdapter.notifyDataSetChanged();
+            }
+        };
+        filterEt.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { applyFilter.run(); }
+            @Override public void afterTextChanged(Editable s) {}
+        });
+
+        final AlertDialog dlg = new AlertDialog.Builder(this)
+                .setTitle("🌍 Select Radio Country")
+                .setView(box)
+                .setNegativeButton("Close", null)
+                .create();
+
+        countryLv.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            @Override public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
+                if (position < 0 || position >= shownCountries.size()) return;
+                RadioStore.CountryOption picked = shownCountries.get(position);
+                if (picked.code.isEmpty()) {
+                    radioCountryCode = "";
+                    radioCountryName = "World";
+                    radioCategory = "Top Global";
+                } else {
+                    radioCountryCode = picked.code;
+                    radioCountryName = picked.name;
+                    radioCategory = "Country";
+                }
+                dlg.dismiss();
+                rebuildSubHeader();
+                loadRadioStationsAsync();
+            }
+        });
+        dlg.show();
+
+        bgExecutor.execute(new Runnable() {
+            @Override public void run() {
+                final List<RadioStore.CountryOption> fetched = radioStore.fetchCountries();
+                mainHandler.post(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing() || isDestroyed() || !dlg.isShowing()) return;
+                        allCountries.clear();
+                        allCountries.add(globalOpt);
+                        allCountries.addAll(fetched);
+                        applyFilter.run();
+                    }
+                });
+            }
+        });
+    }
+
     private void loadRadioStationsAsync() {
+        final int token = ++radioSearchToken;
+        final String cat = radioCategory;
+        final String cc = radioCountryCode;
+        final String q = searchQuery;
         radioLoading = true;
         bgExecutor.execute(new Runnable() {
             @Override public void run() {
-                final List<RadioStore.Station> loaded = "★ Saved".equals(radioCategory)
+                final List<RadioStore.Station> loaded = "★ Saved".equals(cat)
                         ? radioStore.getFavouriteStations()
-                        : radioStore.fetchStations(radioCategory, searchQuery);
+                        : radioStore.fetchStations(cat, cc, q);
                 mainHandler.post(new Runnable() {
                     @Override public void run() {
+                        if (token != radioSearchToken) return;
                         radioLoading = false;
                         if (isFinishing() || isDestroyed()) return;
                         radioStations.clear();

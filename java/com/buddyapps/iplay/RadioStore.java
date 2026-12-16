@@ -30,6 +30,13 @@ public class RadioStore {
     private static final String PREFS = "iplay_radio_store";
     private static final String KEY_CACHE = "radio_cached_json";
     private static final String KEY_FAVS = "radio_fav_json";
+    private static final String KEY_COUNTRIES = "radio_countries_json";
+
+    public static final class CountryOption {
+        public String code;
+        public String name;
+        public int stationCount;
+    }
 
     public static final class Station {
         public String id;
@@ -88,12 +95,23 @@ public class RadioStore {
     }
 
     public List<Station> fetchStations(String category, String searchQuery) {
+        return fetchStations(category, "", searchQuery);
+    }
+
+    public List<Station> fetchStations(String category, String countryCode, String searchQuery) {
         String q = searchQuery != null ? searchQuery.trim() : "";
+        String cc = countryCode != null ? countryCode.trim().toUpperCase(Locale.US) : "";
         String path;
         try {
             if (!q.isEmpty()) {
                 path = "/json/stations/search?name=" + URLEncoder.encode(q, "UTF-8")
                         + "&limit=60&hidebroken=true&order=clickcount&reverse=true";
+                if ("Country".equalsIgnoreCase(category) && !cc.isEmpty()) {
+                    path += "&countrycode=" + URLEncoder.encode(cc, "UTF-8");
+                }
+            } else if ("Country".equalsIgnoreCase(category) && !cc.isEmpty()) {
+                path = "/json/stations/bycountrycodeexact/" + URLEncoder.encode(cc, "UTF-8")
+                        + "?limit=60&hidebroken=true&order=clickcount&reverse=true";
             } else if ("India".equalsIgnoreCase(category)) {
                 path = "/json/stations/bycountrycodeexact/IN?limit=60&hidebroken=true&order=clickcount&reverse=true";
             } else if ("Hindi".equalsIgnoreCase(category) || "News".equalsIgnoreCase(category)
@@ -115,7 +133,7 @@ public class RadioStore {
                 conn = (HttpURLConnection) new URL(host + path).openConnection();
                 conn.setConnectTimeout(6000);
                 conn.setReadTimeout(8000);
-                conn.setRequestProperty("User-Agent", "iPlay-Android/10.06");
+                conn.setRequestProperty("User-Agent", "iPlay-Android/10.08");
                 if (conn.getResponseCode() != 200) continue;
                 BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
                 StringBuilder sb = new StringBuilder();
@@ -136,6 +154,78 @@ public class RadioStore {
             }
         }
         return q.isEmpty() ? getCachedStations() : new ArrayList<Station>();
+    }
+
+    public List<CountryOption> fetchCountries() {
+        List<CountryOption> cached = parseCountriesJson(prefs.getString(KEY_COUNTRIES, "[]"));
+        for (String host : API_HOSTS) {
+            HttpURLConnection conn = null;
+            try {
+                conn = (HttpURLConnection) new URL(host + "/json/countries?order=stationcount&reverse=true")
+                        .openConnection();
+                conn.setConnectTimeout(5000);
+                conn.setReadTimeout(6000);
+                conn.setRequestProperty("User-Agent", "iPlay-Android/10.08");
+                if (conn.getResponseCode() != 200) continue;
+                BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+                StringBuilder sb = new StringBuilder();
+                String ln;
+                while ((ln = br.readLine()) != null) sb.append(ln);
+                br.close();
+                List<CountryOption> parsed = parseCountriesJson(sb.toString());
+                if (!parsed.isEmpty()) {
+                    prefs.edit().putString(KEY_COUNTRIES, sb.toString()).apply();
+                    return parsed;
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }
+        return !cached.isEmpty() ? cached : defaultFallbackCountries();
+    }
+
+    private List<CountryOption> parseCountriesJson(String raw) {
+        List<CountryOption> out = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
+        try {
+            JSONArray arr = new JSONArray(raw);
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                String code = o.optString("iso_3166_1", "").trim().toUpperCase(Locale.US);
+                String name = o.optString("name", "").trim();
+                int count = o.optInt("stationcount", 0);
+                if (code.length() != 2 || name.isEmpty() || count <= 0 || seen.contains(code)) continue;
+                seen.add(code);
+                CountryOption opt = new CountryOption();
+                opt.code = code;
+                opt.name = name;
+                opt.stationCount = count;
+                out.add(opt);
+            }
+        } catch (Throwable ignored) {}
+        return out;
+    }
+
+    private List<CountryOption> defaultFallbackCountries() {
+        String[][] rows = {
+                {"US", "United States"}, {"IN", "India"}, {"GB", "United Kingdom"},
+                {"DE", "Germany"}, {"FR", "France"}, {"CA", "Canada"},
+                {"AU", "Australia"}, {"JP", "Japan"}, {"BR", "Brazil"},
+                {"ES", "Spain"}, {"IT", "Italy"}, {"NL", "Netherlands"},
+                {"RU", "Russia"}, {"MX", "Mexico"}, {"KR", "South Korea"},
+                {"AE", "United Arab Emirates"}, {"SG", "Singapore"}, {"ID", "Indonesia"}
+        };
+        List<CountryOption> out = new ArrayList<>();
+        for (String[] r : rows) {
+            CountryOption c = new CountryOption();
+            c.code = r[0];
+            c.name = r[1];
+            c.stationCount = 0;
+            out.add(c);
+        }
+        return out;
     }
 
     private List<Station> parseRadioBrowserResponse(String rawJson) {
