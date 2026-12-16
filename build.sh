@@ -10,6 +10,7 @@ prop() { [ -f "$P/app.properties" ] && sed -n "s/^$1=//p" "$P/app.properties" | 
 VCODE=$(prop versionCode); VCODE=${VCODE:-1}
 VNAME=$(prop versionName); VNAME=${VNAME:-1.0}
 MINSDK=$(prop minSdk); MINSDK=${MINSDK:-26}
+TARGETSDK=$(prop targetSdk); TARGETSDK=${TARGETSDK:-36}
 
 [ -f "$SDK_JAR" ] || { echo "android.jar missing at $SDK_JAR" >&2; exit 1; }
 LIB_JAR="$P/libs/libvlc-core.jar"
@@ -30,7 +31,7 @@ fi
 ASSETS=()
 [ -d "$P/assets" ] && ASSETS=(-A "$P/assets")
 aapt2 link -I "$SDK_JAR" --manifest "$P/AndroidManifest.xml" \
-  --min-sdk-version "$MINSDK" --target-sdk-version 34 \
+  --min-sdk-version "$MINSDK" --target-sdk-version "$TARGETSDK" \
   --version-code "$VCODE" --version-name "$VNAME" \
   "${ASSETS[@]}" --java "$OUT/gen" -o "$OUT/base.apk" "${RES[@]}"
 

@@ -146,6 +146,12 @@ public class SettingsStore {
     public boolean isSwipeGestures() { return prefs.getBoolean("swipe_gestures", true); }
     public void setSwipeGestures(boolean b) { prefs.edit().putBoolean("swipe_gestures", b).apply(); }
 
+    public boolean isVideoPreviewEnabled() { return prefs.getBoolean("video_preview_enabled", true); }
+    public void setVideoPreviewEnabled(boolean b) { prefs.edit().putBoolean("video_preview_enabled", b).apply(); }
+
+    public boolean isAutoBrightnessEnabled() { return prefs.getBoolean("auto_brightness_video", true); }
+    public void setAutoBrightnessEnabled(boolean b) { prefs.edit().putBoolean("auto_brightness_video", b).apply(); }
+
     public boolean isDoubleTapSeek() { return prefs.getBoolean("double_tap_seek", true); }
     public void setDoubleTapSeek(boolean b) { prefs.edit().putBoolean("double_tap_seek", b).apply(); }
 

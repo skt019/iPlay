@@ -15,6 +15,11 @@ import android.content.IntentFilter;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.content.BroadcastReceiver;
+import android.content.IntentFilter;
+import android.os.BatteryManager;
+import android.os.SystemClock;
+import android.view.OrientationEventListener;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -37,6 +42,10 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.Icon;
 import android.graphics.drawable.LayerDrawable;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioFocusRequest;
@@ -53,6 +62,7 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.SpannableStringBuilder;
@@ -170,6 +180,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private TextView quickIntroSkipChipTv;
     private TextView quickVoiceChipTv;
     private TextView quickStatsChipTv;
+    private TextView autoBrightChipTv;
     private int selectedQualityHeight = 0;
     private final List<UniversalPlayer.StreamVariant> currentStreamVariants = new ArrayList<>();
     private boolean variantsFetchInFlight = false;
@@ -278,6 +289,21 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private MusicVirtualEffectView musicVirtualView;
     private TextView gestureHudTv;
     private SwipeOsdView swipeOsdView;
+
+    private TextView statusTimeTv;
+    private TextView statusBatteryTv;
+    private LinearLayout statusInfoBar;
+    private LinearLayout cornerStatusBar;
+    private TextView cornerTimeTv;
+    private TextView cornerBatteryTv;
+    private final Runnable statusClockRunnable = new Runnable() {
+        @Override public void run() {
+            updateStatusInfo();
+            if (handler != null) handler.postDelayed(this, 30000);
+        }
+    };
+    private OrientationEventListener autoRotateListener;
+    private long lastAutoRotateAt = 0L;
     private FrameLayout seekPreviewCard;
     private ImageView seekPreviewIv;
     private TextView seekPreviewTimeTv;
@@ -516,6 +542,12 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private boolean isForeground = false;
     private long lastClockBatteryMs = 0L;
     private AudioManager audioManager;
+    private SensorManager sensorManager;
+    private Sensor lightSensor;
+    private boolean lightSensorRegistered;
+    private boolean manualBrightnessOverride;
+    private float smoothedAmbientLux = -1f;
+    private float lastAppliedAutoBrightness = -1f;
     private AudioFocusRequest audioFocusRequest;
     private boolean audioFocusForAudio = false;
     private boolean pausedByAudioFocus = false;
@@ -614,6 +646,18 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private int startVolume;
     private float startBrightness;
 
+    private final SensorEventListener ambientLightListener = new SensorEventListener() {
+        @Override public void onSensorChanged(SensorEvent event) {
+            if (event == null || event.values == null || event.values.length == 0) return;
+            float lux = Math.max(0f, event.values[0]);
+            smoothedAmbientLux = smoothedAmbientLux < 0f
+                    ? lux : smoothedAmbientLux * 0.78f + lux * 0.22f;
+            applyAmbientBrightness();
+        }
+
+        @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+    };
+
     private final Runnable routeReattachRunnable = new Runnable() {
         @Override
         public void run() {
@@ -689,6 +733,35 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         UiHelper.applyTheme(this);
         ThumbnailLoader.setPaused(false);
         audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        sensorManager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
+        lightSensor = sensorManager != null
+                ? sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT) : null;
+
+        autoRotateListener = new OrientationEventListener(this) {
+            @Override
+            public void onOrientationChanged(int orientation) {
+                if (orientation == OrientationEventListener.ORIENTATION_UNKNOWN) return;
+                if (isFinishing() || isDestroyed()) return;
+                if (isScreenLocked || manualRotateState != 0) return;
+                if (isInPipMode() || isCurrentAudio()) return;
+                if (settings == null) return;
+                String lock = settings.getRotateMode();
+                if (SettingsStore.ROTATE_LANDSCAPE.equals(lock) || SettingsStore.ROTATE_PORTRAIT.equals(lock)) return;
+                long now = SystemClock.uptimeMillis();
+                if (now - lastAutoRotateAt < 1400) return;
+                int current = getResources().getConfiguration().orientation;
+                boolean wantLandscape = (orientation >= 60 && orientation <= 120) || (orientation >= 240 && orientation <= 300);
+                boolean wantPortrait = (orientation >= 345 || orientation <= 15);
+                if (wantLandscape && current != Configuration.ORIENTATION_LANDSCAPE) {
+                    lastAutoRotateAt = now;
+                    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+                } else if (wantPortrait && current != Configuration.ORIENTATION_PORTRAIT) {
+                    lastAutoRotateAt = now;
+                    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+                }
+            }
+        };
+        manualBrightnessOverride = !settings.isAutoBrightnessEnabled();
         atmosEngine = new DolbyAudioEngine(this);
 
         aspectMode = Math.max(0, Math.min(ASPECT_LABELS.length - 1, settings.getDefaultAspect()));
@@ -755,6 +828,13 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         UiHelper.applyTheme(this);
         ThumbnailLoader.setPaused(false);
         isForeground = true;
+        registerAmbientLightListener();
+        if (autoRotateListener != null && autoRotateListener.canDetectOrientation()) {
+            try { autoRotateListener.enable(); } catch (Throwable ignored) {}
+        }
+        updateStatusInfo();
+        handler.removeCallbacks(statusClockRunnable);
+        handler.postDelayed(statusClockRunnable, 30000);
         if (isCurrentAudio()) {
             MusicPlaybackService.setListener(serviceListener);
             if (MusicPlaybackService.getInstance() != null && MusicPlaybackService.getInstance().hasQueue()) {
@@ -775,8 +855,94 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 eng.applySpeakerBalance(mp);
             } catch (Exception ignored) {}
         }
+        if (!isCurrentAudio() && activePrepared() && mp != null && mp.isPlaying() && !isInPipMode()) {
+            applyAmbientBrightness();
+        }
         syncMusicVirtualView();
         updatePlayPauseLabels();
+    }
+
+    private void registerAmbientLightListener() {
+        if (lightSensorRegistered || lightSensor == null || sensorManager == null) return;
+        lightSensorRegistered = sensorManager.registerListener(
+                ambientLightListener, lightSensor, SensorManager.SENSOR_DELAY_NORMAL);
+    }
+
+    private void unregisterAmbientLightListener() {
+        if (!lightSensorRegistered || sensorManager == null) return;
+        sensorManager.unregisterListener(ambientLightListener, lightSensor);
+        lightSensorRegistered = false;
+    }
+
+    private void applyAmbientBrightness() {
+        if (!isForeground || manualBrightnessOverride || isCurrentAudio()) return;
+        if (settings != null && !settings.isAutoBrightnessEnabled()) return;
+        UniversalPlayer player = activePlayer();
+        if (!activePrepared() || player == null || !player.isPlaying()) return;
+        if (smoothedAmbientLux < 0f) {
+            // Sensor not ready yet; keep listener active and wait for first lux sample.
+            updateAutoBrightnessUi();
+            return;
+        }
+
+        float normalizedLux = (float) (Math.log10(smoothedAmbientLux + 1f) / 4.3f);
+        float brightness = Math.max(0.06f, Math.min(1f, 0.08f + normalizedLux * 0.92f));
+        if (lastAppliedAutoBrightness >= 0f
+                && Math.abs(brightness - lastAppliedAutoBrightness) < 0.025f) return;
+
+        WindowManager.LayoutParams params = getWindow().getAttributes();
+        params.screenBrightness = brightness;
+        getWindow().setAttributes(params);
+        lastAppliedAutoBrightness = brightness;
+        if (swipeOsdView != null) {
+            swipeOsdView.setAutoBrightness(true);
+            swipeOsdView.setState(true, brightness, Math.round(brightness * 100f));
+        }
+    }
+
+    private float getCurrentWindowBrightness() {
+        float brightness = getWindow().getAttributes().screenBrightness;
+        if (brightness >= 0f) return brightness;
+        return Math.max(0.06f, Math.min(1f,
+                Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 128)
+                        / 255f));
+    }
+
+    private void toggleAutoBrightness() {
+        manualBrightnessOverride = !manualBrightnessOverride;
+        if (!manualBrightnessOverride && settings != null) {
+            settings.setAutoBrightnessEnabled(true);
+        }
+        if (manualBrightnessOverride) {
+            lastAppliedAutoBrightness = getCurrentWindowBrightness();
+            if (smoothedAmbientLux < 0f) {
+                WindowManager.LayoutParams params = getWindow().getAttributes();
+                params.screenBrightness = lastAppliedAutoBrightness;
+                getWindow().setAttributes(params);
+            }
+            showHud("Auto brightness paused · swipe to adjust");
+        } else {
+            lastAppliedAutoBrightness = -1f;
+            applyAmbientBrightness();
+            showHud(lightSensor == null
+                    ? "Auto brightness uses device setting"
+                    : "Auto brightness resumed");
+        }
+        if (swipeOsdView != null) {
+            swipeOsdView.setAutoBrightness(!manualBrightnessOverride);
+        }
+        updateAutoBrightnessUi();
+    }
+
+    private void updateAutoBrightnessUi() {
+        if (autoBrightChipTv != null) {
+            boolean auto = !manualBrightnessOverride;
+            autoBrightChipTv.setText(auto ? "☀ Auto" : "☀ Manual");
+            autoBrightChipTv.setBackground(UiHelper.borderedRectPx(
+                    this, UiHelper.withAlpha(auto ? Color.parseColor("#10B981") : UiHelper.TEXT_SECONDARY, 90),
+                    UiHelper.withAlpha(auto ? Color.parseColor("#6EE7B7") : Color.WHITE, 110), 1, 11));
+            autoBrightChipTv.setAlpha(auto ? 1f : 0.82f);
+        }
     }
 
     @Override
@@ -1606,6 +1772,36 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         clockBatteryTv.setLayoutParams(cbLp);
         subRow.addView(clockBatteryTv);
         titleBox.addView(subRow);
+
+        statusInfoBar = new LinearLayout(this);
+        statusInfoBar.setOrientation(LinearLayout.HORIZONTAL);
+        statusInfoBar.setGravity(Gravity.CENTER_VERTICAL);
+        statusInfoBar.setPadding(UiHelper.dp(this, 4), UiHelper.dp(this, 2), UiHelper.dp(this, 4), UiHelper.dp(this, 2));
+        statusInfoBar.setBackgroundColor(Color.TRANSPARENT);
+
+        statusTimeTv = new TextView(this);
+        statusTimeTv.setTextColor(Color.WHITE);
+        statusTimeTv.setTextSize(11);
+        statusTimeTv.setTypeface(null, Typeface.BOLD);
+        statusTimeTv.setSingleLine(true);
+        statusTimeTv.setShadowLayer(3f, 0f, 1.5f, Color.BLACK);
+        statusInfoBar.addView(statusTimeTv);
+
+        statusBatteryTv = new TextView(this);
+        statusBatteryTv.setTextColor(Color.parseColor("#D1FAE5"));
+        statusBatteryTv.setTextSize(10.5f);
+        statusBatteryTv.setSingleLine(true);
+        statusBatteryTv.setShadowLayer(3f, 0f, 1.5f, Color.BLACK);
+        statusBatteryTv.setPadding(UiHelper.dp(this, 6), 0, 0, 0);
+        statusInfoBar.addView(statusBatteryTv);
+
+        LinearLayout.LayoutParams sibLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sibLp.leftMargin = UiHelper.dp(this, 2);
+        sibLp.rightMargin = UiHelper.dp(this, 8);
+        statusInfoBar.setLayoutParams(sibLp);
+        topBar.addView(statusInfoBar);
+
         topBar.addView(titleBox);
 
         topBarMusicSpacer = new View(this);
@@ -1725,6 +1921,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             @Override public void onClick(View v) { showLiveChannelBrowserDialog(); }
         });
         vqRow.addView(quickChannelsChipTv);
+        autoBrightChipTv = makeKmpChip("☀ Auto", new View.OnClickListener() {
+            @Override public void onClick(View v) { toggleAutoBrightness(); }
+        });
+        vqRow.addView(autoBrightChipTv);
         quickIptvFavChipTv = makeKmpChip("☆ Fav TV", new View.OnClickListener() {
             @Override public void onClick(View v) { toggleCurrentIptvFav(); }
         });
@@ -1870,6 +2070,15 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 Gravity.LEFT | Gravity.CENTER_VERTICAL);
         osdLp.leftMargin = UiHelper.dp(this, 18);
         swipeOsdView.setLayoutParams(osdLp);
+        swipeOsdView.setClickable(true);
+        swipeOsdView.setContentDescription("Brightness. Tap to toggle automatic brightness.");
+        swipeOsdView.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (swipeOsdView != null && swipeOsdView.isBrightnessMode()) {
+                    toggleAutoBrightness();
+                }
+            }
+        });
         swipeOsdView.setVisibility(View.GONE);
         rootLayout.addView(swipeOsdView);
 
@@ -2150,6 +2359,39 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         shLp.bottomMargin = UiHelper.dp(this, 14);
         rootLayout.addView(iptvSwipeHintTv, shLp);
 
+        // Persistent compact top-left clock & battery text while video/IPTV plays (no background)
+        cornerStatusBar = new LinearLayout(this);
+        cornerStatusBar.setOrientation(LinearLayout.HORIZONTAL);
+        cornerStatusBar.setGravity(Gravity.CENTER_VERTICAL);
+        cornerStatusBar.setPadding(0, 0, 0, 0);
+        cornerStatusBar.setBackgroundColor(Color.TRANSPARENT);
+        cornerStatusBar.setClickable(false);
+        cornerStatusBar.setFocusable(false);
+
+        cornerTimeTv = new TextView(this);
+        cornerTimeTv.setTextColor(Color.parseColor("#F8FAFC"));
+        cornerTimeTv.setTextSize(10f);
+        cornerTimeTv.setTypeface(null, Typeface.BOLD);
+        cornerTimeTv.setSingleLine(true);
+        cornerTimeTv.setShadowLayer(3f, 0f, 1.5f, Color.BLACK);
+        cornerStatusBar.addView(cornerTimeTv);
+
+        cornerBatteryTv = new TextView(this);
+        cornerBatteryTv.setTextColor(Color.parseColor("#D1FAE5"));
+        cornerBatteryTv.setTextSize(9.5f);
+        cornerBatteryTv.setSingleLine(true);
+        cornerBatteryTv.setShadowLayer(3f, 0f, 1.5f, Color.BLACK);
+        cornerBatteryTv.setPadding(UiHelper.dp(this, 5), 0, 0, 0);
+        cornerStatusBar.addView(cornerBatteryTv);
+
+        cornerStatusBar.setVisibility(View.GONE);
+        FrameLayout.LayoutParams csLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP | Gravity.LEFT);
+        csLp.leftMargin = UiHelper.dp(this, 10);
+        csLp.topMargin = UiHelper.dp(this, 8);
+        rootLayout.addView(cornerStatusBar, csLp);
+
         // Blackout Audio Comfort Mode overlay (pure black screen while video audio continues)
         blackoutOverlay = new FrameLayout(this);
         blackoutOverlay.setBackgroundColor(Color.BLACK);
@@ -2218,6 +2460,12 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                             top + UiHelper.dp(PlayerActivity.this, 8),
                             right + UiHelper.dp(PlayerActivity.this, 8),
                             UiHelper.dp(PlayerActivity.this, 10));
+                }
+                if (cornerStatusBar != null) {
+                    FrameLayout.LayoutParams csLp = (FrameLayout.LayoutParams) cornerStatusBar.getLayoutParams();
+                    csLp.leftMargin = left + UiHelper.dp(PlayerActivity.this, 10);
+                    csLp.topMargin = top + UiHelper.dp(PlayerActivity.this, 8);
+                    cornerStatusBar.setLayoutParams(csLp);
                 }
                 if (videoQuickBar != null) {
                     FrameLayout.LayoutParams qLp = (FrameLayout.LayoutParams) videoQuickBar.getLayoutParams();
@@ -4195,8 +4443,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     UniversalPlayer mp = activePlayer();
                     swipingVolBoostPct = (mp != null) ? mp.getSoftwareVolumePercent() : 100;
                     swipeSeekTargetMs = (activePrepared() && mp != null) ? mp.getCurrentPosition() : 0;
-                    WindowManager.LayoutParams wlp = getWindow().getAttributes();
-                    startBrightness = wlp.screenBrightness < 0 ? 0.5f : wlp.screenBrightness;
+                    startBrightness = getCurrentWindowBrightness();
                 } else if (action == MotionEvent.ACTION_MOVE) {
                     float dx = event.getX() - swipeStartX;
                     float dy = swipeStartY - event.getY();
@@ -4236,10 +4483,16 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                         if (swipingSimilarTriggered) return true;
                         float delta = dy / (h * 0.65f);
                         if (swipeStartX < rootLayout.getWidth() * 0.5f) {
+                            if (!manualBrightnessOverride) {
+                                manualBrightnessOverride = true;
+                                if (swipeOsdView != null) swipeOsdView.setAutoBrightness(false);
+                                showHud("Auto brightness paused · manual control");
+                            }
                             float nb = Math.max(0.05f, Math.min(1.0f, startBrightness + delta));
                             WindowManager.LayoutParams wlp = getWindow().getAttributes();
                             wlp.screenBrightness = nb;
                             getWindow().setAttributes(wlp);
+                            lastAppliedAutoBrightness = nb;
                             int pct = Math.round(nb * 100);
                             showSwipeOsd(true, nb, pct);
                         } else {
@@ -4267,6 +4520,46 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         });
     }
 
+    private void updateStatusInfo() {
+        String timeText = "";
+        try {
+            String pattern = android.text.format.DateFormat.is24HourFormat(this) ? "HH:mm" : "h:mm";
+            java.text.SimpleDateFormat fmt = new java.text.SimpleDateFormat(pattern, java.util.Locale.getDefault());
+            timeText = fmt.format(new java.util.Date());
+        } catch (Throwable ignored) {}
+        String batteryText = "";
+        try {
+            IntentFilter f = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
+            Intent b = registerReceiver(null, f);
+            if (b != null) {
+                int level = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+                int scale = b.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
+                int status = b.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+                if (level >= 0 && scale > 0) {
+                    int pct = Math.round((level * 100f) / scale);
+                    boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL;
+                    batteryText = (charging ? "⚡" : "🔋") + pct + "%";
+                }
+            }
+        } catch (Throwable ignored) {}
+        if (batteryText.isEmpty()) batteryText = "🔋--";
+        if (statusTimeTv != null) statusTimeTv.setText(timeText);
+        if (statusBatteryTv != null) statusBatteryTv.setText(batteryText);
+        if (cornerTimeTv != null) cornerTimeTv.setText(timeText);
+        if (cornerBatteryTv != null) cornerBatteryTv.setText(batteryText);
+    }
+
+    private void updateCornerStatusVisibility() {
+        if (cornerStatusBar == null) return;
+        boolean show = settings.isShowClockBattery()
+                && !isCurrentAudio()
+                && !controlsVisible
+                && !isInPipMode()
+                && !isBlackoutMode;
+        cornerStatusBar.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (show) updateStatusInfo();
+    }
+
     private void showHud(String text) {
         if (isInPipMode()) return;
         gestureHudTv.setText(text);
@@ -4290,6 +4583,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         }
         swipeOsdView.animate().cancel();
         swipeOsdView.setAlpha(1f);
+        swipeOsdView.setAutoBrightness(!manualBrightnessOverride);
         swipeOsdView.setState(brightness, fraction, pct);
         if (swipeOsdView.getVisibility() != View.VISIBLE) {
             swipeOsdView.setVisibility(View.VISIBLE);
@@ -4379,7 +4673,13 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             g.setBounds(0, 0, g.getIntrinsicWidth(), g.getIntrinsicHeight());
             enhanceBtn.setCompoundDrawables(null, g, null, null);
         }
-        clockBatteryTv.setVisibility(settings.isShowClockBattery() ? View.VISIBLE : View.GONE);
+        if (clockBatteryTv != null) clockBatteryTv.setVisibility(View.GONE);
+        if (statusInfoBar != null) {
+            boolean show = settings.isShowClockBattery() && !isCurrentAudio();
+            statusInfoBar.setVisibility(show ? View.VISIBLE : View.GONE);
+            if (show) updateStatusInfo();
+        }
+        updateCornerStatusVisibility();
         if (decoderChipTv != null) {
             UniversalPlayer ap = activePlayer();
             decoderChipTv.setVisibility(isCurrentAudio() ? View.GONE : View.VISIBLE);
@@ -4396,6 +4696,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             quickVoiceChipTv.setText(voiceOn ? "🎙 Voice ON" : "🎙 Clear Voice");
             quickVoiceChipTv.setTextColor(voiceOn ? UiHelper.ACCENT : Color.parseColor("#E2E8F0"));
         }
+        updateAutoBrightnessUi();
         updateMusicCodecPillText();
         if (isServiceAudioActive()) {
             MusicPlaybackService.getInstance().refreshNotification();
@@ -4533,6 +4834,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         if (videoQuickBar != null) {
             videoQuickBar.setVisibility((!audio && controlsVisible && !isInPipMode()) ? View.VISIBLE : View.GONE);
         }
+        updateCornerStatusVisibility();
         refreshFavIcon();
         if (bottomActionRow != null) bottomActionRow.setVisibility(audio ? View.GONE : View.VISIBLE);
         if (audioTrackBtn != null) audioTrackBtn.setVisibility(audio ? View.GONE : View.VISIBLE);
@@ -4814,6 +5116,9 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 updatePlayPauseLabels();
                 scheduleHideControls();
                 scheduleSystemAudioBlockCheck();
+                if (!audio && !isInPipMode()) {
+                    applyAmbientBrightness();
+                }
             }
 
             @Override
@@ -4890,6 +5195,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         pendingVariantAction = null;
         updateModeVisibility();
         updateQualityChipLabel();
+        updateAutoBrightnessUi();
         if (isHttpLive) {
             handler.postDelayed(iptvTimeoutRunnable, 8800L);
         }
@@ -6653,6 +6959,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         if (blackoutOverlay != null) blackoutOverlay.setVisibility(View.GONE);
         if (iptvLoadingBox != null) iptvLoadingBox.setVisibility(View.GONE);
         if (iptvSwipeHintTv != null) { iptvSwipeHintTv.animate().cancel(); iptvSwipeHintTv.setVisibility(View.GONE); }
+        if (cornerStatusBar != null) cornerStatusBar.setVisibility(View.GONE);
     }
 
     private void setControlsVisible(final boolean visible) {
@@ -6699,6 +7006,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 @Override public void run() { if (!controlsVisible || isCurrentAudio()) centerControls.setVisibility(View.GONE); }
             }).start();
         }
+        updateCornerStatusVisibility();
     }
 
     private void scheduleHideControls() {
@@ -6854,6 +7162,9 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     protected void onPause() {
         super.onPause();
         isForeground = false;
+        unregisterAmbientLightListener();
+        if (autoRotateListener != null) { try { autoRotateListener.disable(); } catch (Throwable ignored) {} }
+        handler.removeCallbacks(statusClockRunnable);
         handler.removeCallbacks(progressRunnable);
         handler.removeCallbacks(eqVisRunnable);
         if (!isServiceAudioActive()) {
@@ -7083,24 +7394,38 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            android.view.View focus = getCurrentFocus();
+            boolean textEditing = focus instanceof android.widget.EditText;
             switch (event.getKeyCode()) {
                 case KeyEvent.KEYCODE_DPAD_CENTER:
                 case KeyEvent.KEYCODE_ENTER:
+                    if (textEditing || (overlayContainer != null && overlayContainer.getVisibility() == View.VISIBLE)) {
+                        return super.dispatchKeyEvent(event);
+                    }
+                    togglePlayPause();
+                    return true;
                 case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
                     togglePlayPause();
                     return true;
                 case KeyEvent.KEYCODE_DPAD_LEFT:
                 case KeyEvent.KEYCODE_MEDIA_REWIND:
+                    if (textEditing) return super.dispatchKeyEvent(event);
                     seekBy(-10000);
                     return true;
                 case KeyEvent.KEYCODE_DPAD_RIGHT:
                 case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
+                    if (textEditing) return super.dispatchKeyEvent(event);
                     seekBy(10000);
                     return true;
                 case KeyEvent.KEYCODE_VOLUME_UP:
                     if (audioManager != null) {
                         audioManager.adjustStreamVolume(
                                 AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0);
+                        showSwipeOsd(false,
+                                Math.min(1f, audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                                        / (float) Math.max(1, audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC))),
+                                Math.round(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) * 100f
+                                        / Math.max(1, audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC))));
                         return true;
                     }
                     break;
@@ -7108,6 +7433,11 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     if (audioManager != null) {
                         audioManager.adjustStreamVolume(
                                 AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, 0);
+                        showSwipeOsd(false,
+                                Math.min(1f, audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                                        / (float) Math.max(1, audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC))),
+                                Math.round(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) * 100f
+                                        / Math.max(1, audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC))));
                         return true;
                     }
                     break;
@@ -7134,6 +7464,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
     @Override
     protected void onDestroy() {
+        unregisterAmbientLightListener();
         saveCurrentPosition();
         handler.removeCallbacksAndMessages(null);
         if (pipReceiverRegistered) {
@@ -7349,6 +7680,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private static final class SwipeOsdView extends View {
         private final float density;
         private boolean isBrightness = true;
+        private boolean autoBrightness = true;
         private float level = 0.5f;
         private int percent = 50;
         private int gradHeight = -1;
@@ -7409,6 +7741,17 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             isBrightness = brightness;
             level = Math.max(0f, Math.min(1f, fraction));
             percent = Math.max(0, Math.min(200, pct));
+            invalidate();
+        }
+
+        boolean isBrightnessMode() {
+            return isBrightness;
+        }
+
+        void setAutoBrightness(boolean enabled) {
+            autoBrightness = enabled;
+            setContentDescription("Brightness " + (enabled ? "automatic" : "manual")
+                    + ". Tap to toggle.");
             invalidate();
         }
 
@@ -7478,7 +7821,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             subPaint.setTextSize(dp(8.3f));
             String valStr = (!isBrightness && percent == 0) ? "MUTE" : (percent + "%");
             canvas.drawText(valStr, cx, h - dp(21f), pctPaint);
-            canvas.drawText(isBrightness ? "BRIGHT" : (isBoost ? "BOOST" : "VOLUME"), cx, h - dp(9.5f), subPaint);
+            canvas.drawText(isBrightness
+                            ? (autoBrightness ? "AUTO" : "MANUAL")
+                            : (isBoost ? "BOOST" : "VOLUME"),
+                    cx, h - dp(9.5f), subPaint);
         }
 
         private void drawSunIcon(Canvas canvas, float cx, float cy, int color) {

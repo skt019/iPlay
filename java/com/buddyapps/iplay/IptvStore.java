@@ -469,7 +469,7 @@ public class IptvStore {
             for (Channel bch : parseM3uText(loadUploadedAssetPlaylistText(), false)) {
                 if (bch.url != null) bundledUrls.add(bch.url);
             }
-            ExecutorService pool = Executors.newFixedThreadPool(24);
+            ExecutorService pool = Executors.newFixedThreadPool(8);
             List<Callable<Boolean>> tasks = new ArrayList<>();
             int aliveCount = 0;
             for (final Channel ch : merged) {
@@ -520,7 +520,7 @@ public class IptvStore {
                 targets.add(c);
             }
         }
-        ExecutorService pool = Executors.newFixedThreadPool(14);
+        ExecutorService pool = Executors.newFixedThreadPool(6);
         List<Callable<Boolean>> tasks = new ArrayList<>();
         for (final Channel ch : targets) {
             tasks.add(new Callable<Boolean>() {

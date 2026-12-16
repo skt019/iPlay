@@ -1,0 +1,4 @@
+YouTube-style inline muted video preview on video cards (tap mute to unmute, tap card to open).
+Smoother scrolling with smarter thumbnail refresh and larger/failure-safe thumbnail caching.
+Adaptive video auto-brightness on playback start/resume, with manual swipe override and easy Auto/Manual toggle.
+Bug fixes: DPAD focus no longer hijacks text fields, radio list rebuild duplicate removed, and player key handling polished.

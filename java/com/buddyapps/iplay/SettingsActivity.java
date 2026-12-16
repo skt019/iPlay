@@ -508,9 +508,14 @@ public class SettingsActivity extends Activity {
         } else if (currentCategory == CAT_GESTURES) {
             addSectionHeader("Touch & Swipe Gestures");
             addSwitchRow("Swipe Brightness & Volume",
-                    "Vertical edge bars: swipe left edge for brightness, right edge for volume & boost",
+                    "Brightness follows ambient light by default. Swipe the left edge for manual brightness; tap the sun control to resume auto. Swipe right for volume & boost.",
                     settings.isSwipeGestures(), new SwitchCb() {
                         @Override public void onToggle(boolean on) { settings.setSwipeGestures(on); }
+                    });
+            addSwitchRow("Adaptive Auto-Brightness (Video)",
+                    "Auto-adjust video brightness from ambient light when a video starts/plays. Manual swipe pauses it until you resume.",
+                    settings.isAutoBrightnessEnabled(), new SwitchCb() {
+                        @Override public void onToggle(boolean on) { settings.setAutoBrightnessEnabled(on); }
                     });
             addSwitchRow("Swipe Left/Right in Music",
                     "Swipe horizontally on Music Player screen to switch Next / Previous song",
@@ -546,6 +551,11 @@ public class SettingsActivity extends Activity {
             });
         } else if (currentCategory == CAT_LIBRARY) {
             addSectionHeader("Library Scan & Filters");
+            addSwitchRow("Inline Video Preview",
+                    "Auto-play muted preview on visible video cards before opening",
+                    settings.isVideoPreviewEnabled(), new SwitchCb() {
+                        @Override public void onToggle(boolean on) { settings.setVideoPreviewEnabled(on); }
+                    });
             addActionRow("🔄 Rescan Phone Folders",
                     "Scan and index newly downloaded videos, movies, and music files",
                     new Runnable() {

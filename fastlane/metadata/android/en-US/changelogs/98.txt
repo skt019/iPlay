@@ -1,0 +1,3 @@
+Updated targetSdkVersion to API 36 (Android 16) to remove outdated-API install warnings and improve store compliance.
+Added Android 16 back-navigation compatibility (enableOnBackInvokedCallback=false) so in-app back navigation works reliably.
+Includes latest player and UI improvements: top-left playback clock & battery indicator, smooth auto-rotate, inline previews, and adaptive brightness.

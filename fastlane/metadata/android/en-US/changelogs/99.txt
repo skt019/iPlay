@@ -1,0 +1,3 @@
+Cleaner splash screen: removed duplicate large "iPlay" text while keeping the logo mark and "Santosh Thakur" footer.
+Always-on top-left mini clock and battery percentage overlay during both video and IPTV playback, even after player controls auto-hide.
+Targets Android API 36 with Android 16 back-navigation compatibility.

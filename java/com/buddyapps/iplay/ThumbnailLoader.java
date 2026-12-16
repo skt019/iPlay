@@ -31,8 +31,8 @@ import java.util.concurrent.TimeUnit;
  * Loads and caches video thumbnails and music album artwork asynchronously.
  */
 public class ThumbnailLoader {
-    private static final int MAX_CACHE_KB = Math.max(16 * 1024,
-            Math.min(36 * 1024, (int) (Runtime.getRuntime().maxMemory() / 1024L / 8L)));
+    private static final int MAX_CACHE_KB = Math.max(24 * 1024,
+            Math.min(64 * 1024, (int) (Runtime.getRuntime().maxMemory() / 1024L / 6L)));
     private static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>(MAX_CACHE_KB) {
         @Override
         protected int sizeOf(String key, Bitmap value) {
@@ -40,7 +40,9 @@ public class ThumbnailLoader {
         }
     };
     private static final Set<String> NO_ART = Collections.synchronizedSet(new HashSet<String>());
+    private static final Set<String> NO_THUMB = Collections.synchronizedSet(new HashSet<String>());
     private static final Set<String> META_PROBED = Collections.synchronizedSet(new HashSet<String>());
+    private static final Set<String> META_FAILED = Collections.synchronizedSet(new HashSet<String>());
     private static final String META_PREFS = "iplay_video_meta_cache";
     private static final ThreadPoolExecutor EXECUTOR = new ThreadPoolExecutor(
             3, 3, 10L, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>());
@@ -103,12 +105,12 @@ public class ThumbnailLoader {
         applyCachedVideoMeta(context, item);
         if (item.durationMs > 0L && item.width > 0 && item.height > 0) return;
         final String key = metaCacheKey(item);
-        if (META_PROBED.contains(key)) return;
+        if (META_PROBED.contains(key) || META_FAILED.contains(key)) return;
         META_PROBED.add(key);
         final Context appCtx = context.getApplicationContext();
         META_EXECUTOR.execute(new Runnable() {
             @Override public void run() {
-                if (paused || flinging) return;
+                if (paused || flinging) { META_PROBED.remove(key); return; }
                 long dur = item.durationMs;
                 int vw = item.width;
                 int vh = item.height;
@@ -163,6 +165,8 @@ public class ThumbnailLoader {
                             if (changed && onMetaUpdated != null) onMetaUpdated.run();
                         }
                     });
+                } else {
+                    META_FAILED.add(key);
                 }
             }
         });
@@ -235,7 +239,7 @@ public class ThumbnailLoader {
             target.setImageDrawable(null);
             if (secondaryTarget != null) secondaryTarget.setImageDrawable(null);
         }
-        if ((!fullRes && (paused || flinging)) || NO_ART.contains(key)) return;
+        if (NO_THUMB.contains(key) || (!fullRes && (paused || flinging)) || NO_ART.contains(key)) return;
 
         EXECUTOR.execute(new Runnable() {
             @Override

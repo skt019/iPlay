@@ -242,6 +242,22 @@ public class MainActivity extends Activity {
         @Override public void run() { updateMiniPlayerBar(); }
     };
 
+    // ---- Inline video preview (YouTube-style muted preview on list cards) ----
+    private FrameLayout videoPreviewHost;
+    private android.view.TextureView videoPreviewTexture;
+    private android.view.Surface videoPreviewSurface;
+    private android.media.MediaPlayer videoPreviewPlayer;
+    private android.widget.TextView videoPreviewBadge;
+    private android.widget.TextView videoPreviewMuteBtn;
+    private VideoItem videoPreviewItem;
+    private String videoPreviewKey = "";
+    private boolean videoPreviewMuted = true;
+    private boolean videoPreviewPrepared = false;
+    private boolean videoPreviewStarting = false;
+    private final Runnable startVideoPreviewRunnable = new Runnable() {
+        @Override public void run() { startVideoPreviewForVisibleCard(); }
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -280,6 +296,12 @@ public class MainActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getAction() == KeyEvent.ACTION_DOWN && visibleNavTabs != null && !visibleNavTabs.isEmpty()) {
+            // Do not hijack DPAD navigation when user is typing in a text field
+            // or when a modal overlay is on top (welcome/permission/search focus flows).
+            android.view.View focus = getCurrentFocus();
+            if (focus instanceof EditText || welcomeOverlay != null) {
+                return super.dispatchKeyEvent(event);
+            }
             int index = visibleNavTabs.indexOf(activeTab);
             if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT) {
                 if (index > 0) {
@@ -461,7 +483,14 @@ public class MainActivity extends Activity {
         super.onPause();
         MusicPlaybackService.setMiniBarListener(null);
         ThumbnailLoader.setPaused(true);
+        stopVideoPreview("pause");
         mainHandler.removeCallbacksAndMessages(null);
+    }
+
+    @Override
+    protected void onStop() {
+        stopVideoPreview("stop");
+        super.onStop();
     }
 
     private String[] requiredPermissions() {
@@ -939,8 +968,14 @@ public class MainActivity extends Activity {
                 boolean isFling = (scrollState == SCROLL_STATE_FLING);
                 ThumbnailLoader.setFlinging(isFling);
                 IptvLogoLoader.setFlinging(isFling);
+                if (scrollState == SCROLL_STATE_TOUCH_SCROLL || scrollState == SCROLL_STATE_FLING) {
+                    stopVideoPreview("scroll");
+                }
                 if (wasFlinging && scrollState == SCROLL_STATE_IDLE) {
-                    listAdapter.notifyDataSetChanged();
+                    refreshVisibleThumbnailsOnly();
+                }
+                if (scrollState == SCROLL_STATE_IDLE) {
+                    scheduleVideoPreviewIfEligible();
                 }
                 wasFlinging = isFling;
             }
@@ -1129,14 +1164,13 @@ public class MainActivity extends Activity {
         miniPlayerBar.addView(miniCloseBtn);
         rootLayout.addView(miniPlayerBar);
 
-        rootLayout.addView(UiHelper.makeDivider(this));
-
         // Bottom navigation is rebuilt from persistent display order and visibility settings.
         navBar = new LinearLayout(this);
         navBar.setOrientation(LinearLayout.HORIZONTAL);
-        UiHelper.applyGlassDock(navBar, this, true);
-        navBar.setPadding(UiHelper.dp(this, 4), UiHelper.dp(this, 6),
-                UiHelper.dp(this, 4), UiHelper.dp(this, 12));
+        navBar.setBackgroundColor(Color.TRANSPARENT);
+        navBar.setElevation(0f);
+        navBar.setPadding(UiHelper.dp(this, 4), UiHelper.dp(this, 2),
+                UiHelper.dp(this, 4), UiHelper.dp(this, 10));
         rebuildBottomNav();
         rootLayout.addView(navBar);
 
@@ -1164,6 +1198,11 @@ public class MainActivity extends Activity {
             contentFrame.setAlpha(0.78f);
             contentFrame.animate().alpha(1f).setDuration(150).start();
         }
+        if (listView != null) {
+            listView.post(new Runnable() {
+                @Override public void run() { scheduleVideoPreviewIfEligible(); }
+            });
+        }
         updateMiniPlayerBar();
     }
 
@@ -1174,7 +1213,7 @@ public class MainActivity extends Activity {
         overlay.setFocusable(true);
         overlay.setElevation(UiHelper.dp(this, 24));
 
-        // Center column: Animated Logo + "iPlay" + accent bar
+        // Center column: Animated Logo (ic_launcher already includes the "iPlay" wordmark)
         LinearLayout centerBox = new LinearLayout(this);
         centerBox.setOrientation(LinearLayout.VERTICAL);
         centerBox.setGravity(Gravity.CENTER);
@@ -1190,39 +1229,6 @@ public class MainActivity extends Activity {
         logoIv.setElevation(UiHelper.dp(this, 10));
         centerBox.addView(logoIv);
 
-        final TextView titleTv = new TextView(this);
-        titleTv.setText("iPlay");
-        titleTv.setTextSize(42f);
-        titleTv.setTypeface(null, Typeface.BOLD);
-        titleTv.setLetterSpacing(0.06f);
-        titleTv.setGravity(Gravity.CENTER);
-        final int c1 = UiHelper.ACCENT;
-        final int c2 = UiHelper.PURPLE;
-        final int c3 = UiHelper.isLightTheme(this) ? UiHelper.TEXT_PRIMARY : Color.WHITE;
-        titleTv.getPaint().setShader(new LinearGradient(
-                0f, 0f, UiHelper.dp(this, 140), 0f,
-                new int[]{c1, c3, c2}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
-        LinearLayout.LayoutParams ttLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        ttLp.topMargin = UiHelper.dp(this, 14);
-        titleTv.setLayoutParams(ttLp);
-        titleTv.setAlpha(0f);
-        titleTv.setTranslationY(UiHelper.dp(this, 22));
-        titleTv.setScaleX(0.86f);
-        titleTv.setScaleY(0.86f);
-        centerBox.addView(titleTv);
-
-        final View accentBar = new View(this);
-        accentBar.setBackground(UiHelper.makeGradientPill(
-                this, UiHelper.ACCENT, UiHelper.PURPLE, Color.TRANSPARENT, 4));
-        LinearLayout.LayoutParams abLp = new LinearLayout.LayoutParams(
-                UiHelper.dp(this, 56), UiHelper.dp(this, 3));
-        abLp.topMargin = UiHelper.dp(this, 8);
-        accentBar.setLayoutParams(abLp);
-        accentBar.setAlpha(0f);
-        accentBar.setScaleX(0f);
-        centerBox.addView(accentBar);
-
         overlay.addView(centerBox);
 
         final TextView devTv = new TextView(this);
@@ -1231,14 +1237,32 @@ public class MainActivity extends Activity {
         devTv.setTypeface(null, Typeface.BOLD);
         devTv.setLetterSpacing(0.035f);
         devTv.setGravity(Gravity.CENTER);
-        FrameLayout.LayoutParams devLp = new FrameLayout.LayoutParams(
+        final FrameLayout.LayoutParams devLp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        devLp.bottomMargin = UiHelper.dp(this, 38);
+        devLp.bottomMargin = UiHelper.dp(this, 44);
         devTv.setLayoutParams(devLp);
         devTv.setAlpha(0f);
         devTv.setTranslationY(UiHelper.dp(this, 8));
         overlay.addView(devTv);
+
+        overlay.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public android.view.WindowInsets onApplyWindowInsets(View v, android.view.WindowInsets insets) {
+                int bottom = 0;
+                if (Build.VERSION.SDK_INT >= 30) {
+                    bottom = insets.getInsets(
+                            android.view.WindowInsets.Type.systemBars()
+                                    | android.view.WindowInsets.Type.displayCutout()).bottom;
+                } else {
+                    bottom = insets.getSystemWindowInsetBottom();
+                }
+                devLp.bottomMargin = bottom + UiHelper.dp(MainActivity.this, 18);
+                devTv.setLayoutParams(devLp);
+                return insets;
+            }
+        });
+
 
         final boolean[] dismissed = {false};
         final Runnable dismissAction = new Runnable() {
@@ -1275,6 +1299,7 @@ public class MainActivity extends Activity {
 
         overlay.post(new Runnable() {
             @Override public void run() {
+                overlay.requestApplyInsets();
                 AnimatorSet logoSet = new AnimatorSet();
                 logoSet.playTogether(
                         ObjectAnimator.ofFloat(logoIv, View.ALPHA, 0f, 1f),
@@ -1284,37 +1309,17 @@ public class MainActivity extends Activity {
                 logoSet.setDuration(560);
                 logoSet.setInterpolator(new OvershootInterpolator(1.35f));
 
-                AnimatorSet titleSet = new AnimatorSet();
-                titleSet.playTogether(
-                        ObjectAnimator.ofFloat(titleTv, View.ALPHA, 0f, 1f),
-                        ObjectAnimator.ofFloat(titleTv, View.TRANSLATION_Y, UiHelper.dp(MainActivity.this, 22), 0f),
-                        ObjectAnimator.ofFloat(titleTv, View.SCALE_X, 0.86f, 1f),
-                        ObjectAnimator.ofFloat(titleTv, View.SCALE_Y, 0.86f, 1f)
-                );
-                titleSet.setStartDelay(130);
-                titleSet.setDuration(520);
-                titleSet.setInterpolator(new DecelerateInterpolator());
-
-                AnimatorSet barSet = new AnimatorSet();
-                barSet.playTogether(
-                        ObjectAnimator.ofFloat(accentBar, View.ALPHA, 0f, 1f),
-                        ObjectAnimator.ofFloat(accentBar, View.SCALE_X, 0f, 1f)
-                );
-                barSet.setStartDelay(300);
-                barSet.setDuration(420);
-                barSet.setInterpolator(new DecelerateInterpolator());
-
                 AnimatorSet devSet = new AnimatorSet();
                 devSet.playTogether(
-                        ObjectAnimator.ofFloat(devTv, View.ALPHA, 0f, 0.72f),
+                        ObjectAnimator.ofFloat(devTv, View.ALPHA, 0f, 0.85f),
                         ObjectAnimator.ofFloat(devTv, View.TRANSLATION_Y, UiHelper.dp(MainActivity.this, 8), 0f)
                 );
-                devSet.setStartDelay(380);
+                devSet.setStartDelay(240);
                 devSet.setDuration(420);
                 devSet.setInterpolator(new DecelerateInterpolator());
 
                 AnimatorSet master = new AnimatorSet();
-                master.playTogether(logoSet, titleSet, barSet, devSet);
+                master.playTogether(logoSet, devSet);
                 master.start();
 
                 overlay.postDelayed(dismissAction, 1550L);
@@ -1584,6 +1589,7 @@ public class MainActivity extends Activity {
     }
 
     private void switchTabInternal(int tab, boolean recordHistory) {
+        stopVideoPreview("switch-tab");
         if (!visibleNavTabs.contains(tab)) {
             tab = visibleNavTabs.isEmpty() ? TAB_RECENT : visibleNavTabs.get(0);
         }
@@ -3148,6 +3154,7 @@ public class MainActivity extends Activity {
     }
 
     private void rebuildVisibleRows() {
+        stopVideoPreview("rebuild");
         displayRows.clear();
         cachedMediaList.clear();
         cachedChannelList.clear();
@@ -3317,50 +3324,6 @@ public class MainActivity extends Activity {
             emptyTv.setText(radioLoading ? "Loading live radio stations…"
                     : "No radio stations found. Tap a category chip above to load.");
 
-        } else if (activeTab == TAB_RADIO) {
-            addProHeroCard("📻",
-                    "Live Radio • World & India",
-                    radioStations.size() + " stations • Stream & Record live FM/AM",
-                    UiHelper.withAlpha(Color.parseColor("#10B981"), UiHelper.isLightTheme(this) ? 30 : 48),
-                    UiHelper.withAlpha(UiHelper.ACCENT, UiHelper.isLightTheme(this) ? 28 : 42),
-                    Color.parseColor("#6EE7B7"),
-                    "🔄 Refresh", new Runnable() {
-                        @Override public void run() { loadRadioStationsAsync(); }
-                    },
-                    null, null);
-
-            HorizontalScrollView rScroll = new HorizontalScrollView(this);
-            rScroll.setHorizontalScrollBarEnabled(false);
-            LinearLayout.LayoutParams rsLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            rsLp.topMargin = UiHelper.dp(this, 8);
-            rScroll.setLayoutParams(rsLp);
-            LinearLayout rChips = new LinearLayout(this);
-            rChips.setOrientation(LinearLayout.HORIZONTAL);
-            final String[] rCats = {"India", "Hindi", "News", "Lo-Fi", "Jazz", "Top Global", "★ Saved"};
-            for (int i = 0; i < rCats.length; i++) {
-                final String rc = rCats[i];
-                TextView p = UiHelper.makePill(this, rc, rc.equals(radioCategory));
-                p.setTextSize(11f);
-                p.setMinHeight(UiHelper.dp(this, 40));
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                if (i > 0) lp.leftMargin = UiHelper.dp(this, 6);
-                p.setLayoutParams(lp);
-                p.setOnClickListener(new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        radioCategory = rc;
-                        loadRadioStationsAsync();
-                    }
-                });
-                rChips.addView(p);
-            }
-            rScroll.addView(rChips);
-            subHeaderBox.addView(rScroll);
-            if (radioStations.isEmpty() && !radioLoading) {
-                loadRadioStationsAsync();
-            }
-
         } else if (activeTab == TAB_ALL) {
             rawItems.addAll(getFilteredAllVideos());
             emptyTv.setText("No videos found");
@@ -3377,6 +3340,11 @@ public class MainActivity extends Activity {
         listAdapter.notifyDataSetChanged();
         if (hasAnyMediaPermission() || activeTab == TAB_IPTV || activeTab == TAB_RADIO) {
             emptyTv.setVisibility(rawItems.isEmpty() ? View.VISIBLE : View.GONE);
+        }
+        if (listView != null) {
+            listView.post(new Runnable() {
+                @Override public void run() { scheduleVideoPreviewIfEligible(); }
+            });
         }
     }
 
@@ -3395,7 +3363,8 @@ public class MainActivity extends Activity {
     }
 
     private void appendChunkedRows(List<?> items, int rowType, int cols) {
-        int flatMediaIdx = 0;
+        int flatMediaIdx = cachedMediaList.size() - (items == null ? 0 : items.size());
+        if (flatMediaIdx < 0) flatMediaIdx = 0;
         for (int i = 0; i < items.size(); i += cols) {
             GridRow row = new GridRow(rowType, cols);
             int end = Math.min(items.size(), i + cols);
@@ -3410,7 +3379,282 @@ public class MainActivity extends Activity {
         }
     }
 
+    private boolean isVideoPreviewSupported(VideoItem v) {
+        if (v == null || v.isAudio || v.uriString == null) return false;
+        String uri = v.uriString;
+        if (uri.startsWith("http://") || uri.startsWith("https://")) return false;
+        String name = (v.displayName != null && !v.displayName.isEmpty()) ? v.displayName : v.title;
+        String lower = name == null ? "" : name.toLowerCase(java.util.Locale.US);
+        if (lower.endsWith(".rmvb") || lower.endsWith(".rm")) return false;
+        return true;
+    }
+
+    private boolean isVideoPreviewTabEligible() {
+        if (activeTab == TAB_IPTV || activeTab == TAB_RADIO || activeTab == TAB_MUSIC) return false;
+        if (activeTab == TAB_RECENT || activeTab == TAB_ALL) return true;
+        if (activeTab == TAB_FOLDERS) return openedFolder != null;
+        if (activeTab == TAB_PLAYLISTS) return openedPlaylist != null;
+        return false;
+    }
+
+    private void scheduleVideoPreviewIfEligible() {
+        mainHandler.removeCallbacks(startVideoPreviewRunnable);
+        if (settings == null || !settings.isVideoPreviewEnabled()) return;
+        if (!isVideoPreviewTabEligible()) return;
+        if (listView == null || listAdapter == null || displayRows.isEmpty()) return;
+        mainHandler.postDelayed(startVideoPreviewRunnable, 550);
+    }
+
+    private void stopVideoPreview(String reason) {
+        mainHandler.removeCallbacks(startVideoPreviewRunnable);
+        videoPreviewStarting = false;
+        videoPreviewPrepared = false;
+        if (videoPreviewPlayer != null) {
+            try { videoPreviewPlayer.setOnPreparedListener(null); } catch (Throwable ignored) {}
+            try { videoPreviewPlayer.setOnErrorListener(null); } catch (Throwable ignored) {}
+            try { videoPreviewPlayer.setOnCompletionListener(null); } catch (Throwable ignored) {}
+            try { videoPreviewPlayer.stop(); } catch (Throwable ignored) {}
+            try { videoPreviewPlayer.reset(); } catch (Throwable ignored) {}
+            try { videoPreviewPlayer.release(); } catch (Throwable ignored) {}
+            videoPreviewPlayer = null;
+        }
+        if (videoPreviewSurface != null) {
+            try { videoPreviewSurface.release(); } catch (Throwable ignored) {}
+            videoPreviewSurface = null;
+        }
+        if (videoPreviewTexture != null) {
+            try { if (videoPreviewTexture.getParent() instanceof ViewGroup) ((ViewGroup) videoPreviewTexture.getParent()).removeView(videoPreviewTexture); } catch (Throwable ignored) {}
+            videoPreviewTexture = null;
+        }
+        if (videoPreviewBadge != null) {
+            try { if (videoPreviewBadge.getParent() instanceof ViewGroup) ((ViewGroup) videoPreviewBadge.getParent()).removeView(videoPreviewBadge); } catch (Throwable ignored) {}
+            videoPreviewBadge = null;
+        }
+        if (videoPreviewMuteBtn != null) {
+            try { if (videoPreviewMuteBtn.getParent() instanceof ViewGroup) ((ViewGroup) videoPreviewMuteBtn.getParent()).removeView(videoPreviewMuteBtn); } catch (Throwable ignored) {}
+            videoPreviewMuteBtn = null;
+        }
+        if (videoPreviewHost != null) {
+            try { videoPreviewHost.setTag(null); } catch (Throwable ignored) {}
+            for (int i = 0; i < videoPreviewHost.getChildCount(); i++) {
+                View c = videoPreviewHost.getChildAt(i);
+                if (c instanceof ImageView) c.setAlpha(1f);
+            }
+            videoPreviewHost = null;
+        }
+        videoPreviewItem = null;
+        videoPreviewKey = "";
+    }
+
+    private void refreshVisibleThumbnailsOnly() {
+        if (listView == null || listAdapter == null) return;
+        int first = listView.getFirstVisiblePosition();
+        int last = listView.getLastVisiblePosition();
+        if (first < 0 || last < first) return;
+        for (int pos = first; pos <= last; pos++) {
+            View rowView = listView.getChildAt(pos - listView.getFirstVisiblePosition());
+            if (rowView == null) continue;
+            Object tag = rowView.getTag();
+            if (!(tag instanceof GridRowHolder)) continue;
+            GridRowHolder grh = (GridRowHolder) tag;
+            if (grh.type != GRID_MEDIA) continue;
+            for (int c = 0; c < grh.cols && c < grh.holders.length; c++) {
+                Object hObj = grh.holders[c];
+                if (!(hObj instanceof MediaHolder)) continue;
+                MediaHolder h = (MediaHolder) hObj;
+                if (h.boundItem == null) continue;
+                Object imgTag = h.iv.getTag();
+                String expected = h.boundItem.uriString;
+                if (h.iv.getDrawable() == null || imgTag == null || !String.valueOf(imgTag).equals(expected)) {
+                    h.noteTv.setVisibility(View.VISIBLE);
+                    ThumbnailLoader.load(MainActivity.this, h.boundItem, h.iv, throttledMetaRefreshRunnable);
+                }
+            }
+        }
+    }
+
+    private void startVideoPreviewForVisibleCard() {
+        if (settings == null || !settings.isVideoPreviewEnabled()) return;
+        if (!isVideoPreviewTabEligible() || listView == null) return;
+        if (isFinishing() || (Build.VERSION.SDK_INT >= 17 && isDestroyed())) return;
+
+        int first = listView.getFirstVisiblePosition();
+        int last = listView.getLastVisiblePosition();
+        if (first < 0 || last < first) return;
+
+        MediaHolder bestHolder = null;
+        int bestTop = Integer.MAX_VALUE;
+        for (int pos = first; pos <= last; pos++) {
+            View rowView = listView.getChildAt(pos - listView.getFirstVisiblePosition());
+            if (rowView == null) continue;
+            Object tag = rowView.getTag();
+            if (!(tag instanceof GridRowHolder)) continue;
+            GridRowHolder grh = (GridRowHolder) tag;
+            if (grh.type != GRID_MEDIA) continue;
+            for (int c = 0; c < grh.cols && c < grh.holders.length; c++) {
+                Object hObj = grh.holders[c];
+                if (!(hObj instanceof MediaHolder)) continue;
+                MediaHolder h = (MediaHolder) hObj;
+                if (h.boundItem == null || !isVideoPreviewSupported(h.boundItem)) continue;
+                if (h.thumbBox.getWidth() <= 0 || h.thumbBox.getHeight() <= 0) continue;
+                int[] loc = new int[2];
+                h.thumbBox.getLocationOnScreen(loc);
+                int[] listLoc = new int[2];
+                listView.getLocationOnScreen(listLoc);
+                int top = loc[1] - listLoc[1];
+                int bottom = top + h.thumbBox.getHeight();
+                int visibleTop = Math.max(top, 0);
+                int visibleBottom = Math.min(bottom, listView.getHeight());
+                int visibleH = Math.max(0, visibleBottom - visibleTop);
+                if (visibleH < h.thumbBox.getHeight() * 0.65f) continue;
+                if (top < -UiHelper.dp(this, 8)) continue;
+                if (top < bestTop) { bestTop = top; bestHolder = h; }
+            }
+            if (bestHolder != null) break;
+        }
+
+        if (bestHolder == null || bestHolder.boundItem == null) return;
+        final VideoItem item = bestHolder.boundItem;
+        final String key = item.uriString + "|" + bestHolder.boundPos;
+        if (key.equals(videoPreviewKey) && videoPreviewPlayer != null) return;
+
+        stopVideoPreview("switch");
+        final FrameLayout host = bestHolder.thumbBox;
+        videoPreviewHost = host;
+        videoPreviewItem = item;
+        videoPreviewKey = key;
+        videoPreviewMuted = true;
+        videoPreviewPrepared = false;
+        videoPreviewStarting = true;
+
+        final android.view.TextureView tv = new android.view.TextureView(this);
+        FrameLayout.LayoutParams tvLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        tvLp.gravity = Gravity.CENTER;
+        tv.setLayoutParams(tvLp);
+        host.addView(tv, Math.min(2, host.getChildCount()));
+        videoPreviewTexture = tv;
+
+        final TextView badge = new TextView(this);
+        badge.setText("PREVIEW");
+        badge.setTextSize(8.5f);
+        badge.setTypeface(null, Typeface.BOLD);
+        badge.setTextColor(Color.WHITE);
+        badge.setPadding(UiHelper.dp(this, 6), UiHelper.dp(this, 2), UiHelper.dp(this, 6), UiHelper.dp(this, 2));
+        badge.setBackground(UiHelper.roundRectPx(this, UiHelper.withAlpha(Color.BLACK, 150), 8));
+        FrameLayout.LayoutParams bLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START);
+        bLp.leftMargin = UiHelper.dp(this, 6); bLp.topMargin = UiHelper.dp(this, 6);
+        badge.setLayoutParams(bLp);
+        host.addView(badge);
+        videoPreviewBadge = badge;
+
+        final TextView muteBtn = new TextView(this);
+        muteBtn.setText("🔇");
+        muteBtn.setTextSize(10f);
+        muteBtn.setGravity(Gravity.CENTER);
+        muteBtn.setTextColor(Color.WHITE);
+        muteBtn.setBackground(UiHelper.roundRectPx(this, UiHelper.withAlpha(Color.BLACK, 150), 12));
+        FrameLayout.LayoutParams mLp = new FrameLayout.LayoutParams(UiHelper.dp(this, 28), UiHelper.dp(this, 28), Gravity.BOTTOM | Gravity.END);
+        mLp.rightMargin = UiHelper.dp(this, 6); mLp.bottomMargin = UiHelper.dp(this, 6);
+        muteBtn.setLayoutParams(mLp);
+        muteBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                videoPreviewMuted = !videoPreviewMuted;
+                muteBtn.setText(videoPreviewMuted ? "🔇" : "🔊");
+                if (videoPreviewPlayer != null) {
+                    try { float vol = videoPreviewMuted ? 0f : 1f; videoPreviewPlayer.setVolume(vol, vol); } catch (Throwable ignored) {}
+                }
+            }
+        });
+        host.addView(muteBtn);
+        videoPreviewMuteBtn = muteBtn;
+
+        tv.setSurfaceTextureListener(new android.view.TextureView.SurfaceTextureListener() {
+            @Override public void onSurfaceTextureAvailable(android.graphics.SurfaceTexture surface, int width, int height) {
+                if (videoPreviewTexture != tv || videoPreviewItem != item) return;
+                startPreviewPlayerOnSurface(item, tv, host, new android.view.Surface(surface));
+            }
+            @Override public void onSurfaceTextureSizeChanged(android.graphics.SurfaceTexture surface, int width, int height) {
+                applyPreviewTextureTransform(tv, host, videoPreviewPlayer);
+            }
+            @Override public boolean onSurfaceTextureDestroyed(android.graphics.SurfaceTexture surface) { return true; }
+            @Override public void onSurfaceTextureUpdated(android.graphics.SurfaceTexture surface) {}
+        });
+        if (tv.isAvailable()) {
+            android.graphics.SurfaceTexture st = tv.getSurfaceTexture();
+            if (st != null) startPreviewPlayerOnSurface(item, tv, host, new android.view.Surface(st));
+        }
+    }
+
+    private void startPreviewPlayerOnSurface(final VideoItem item, final android.view.TextureView tv,
+                                             final FrameLayout host, final android.view.Surface surface) {
+        if (videoPreviewTexture != tv || videoPreviewItem != item) { try { surface.release(); } catch (Throwable ignored) {} return; }
+        if (videoPreviewSurface != null && videoPreviewSurface != surface) {
+            try { videoPreviewSurface.release(); } catch (Throwable ignored) {}
+        }
+        videoPreviewSurface = surface;
+        final android.media.MediaPlayer mp = new android.media.MediaPlayer();
+        videoPreviewPlayer = mp;
+        try {
+            mp.setSurface(surface);
+            mp.setDataSource(getApplicationContext(), item.getUri());
+            mp.setAudioStreamType(android.media.AudioManager.STREAM_MUSIC);
+            mp.setVolume(0f, 0f);
+            mp.setLooping(true);
+            mp.setOnPreparedListener(new android.media.MediaPlayer.OnPreparedListener() {
+                @Override public void onPrepared(android.media.MediaPlayer p) {
+                    if (videoPreviewPlayer != p || videoPreviewTexture != tv || videoPreviewItem != item) { try { p.release(); } catch (Throwable ignored) {} return; }
+                    videoPreviewPrepared = true;
+                    videoPreviewStarting = false;
+                    applyPreviewTextureTransform(tv, host, p);
+                    try { p.start(); } catch (Throwable ignored) {}
+                    for (int i = 0; i < host.getChildCount(); i++) {
+                        View c = host.getChildAt(i);
+                        if (c instanceof ImageView) c.setAlpha(0f);
+                    }
+                    if (videoPreviewBadge != null) videoPreviewBadge.bringToFront();
+                    if (videoPreviewMuteBtn != null) videoPreviewMuteBtn.bringToFront();
+                }
+            });
+            mp.setOnErrorListener(new android.media.MediaPlayer.OnErrorListener() {
+                @Override public boolean onError(android.media.MediaPlayer p, int what, int extra) {
+                    if (videoPreviewPlayer == p) stopVideoPreview("error");
+                    return true;
+                }
+            });
+            mp.setOnCompletionListener(new android.media.MediaPlayer.OnCompletionListener() {
+                @Override public void onCompletion(android.media.MediaPlayer p) {
+                    try { if (p.isPlaying()) return; p.seekTo(0); p.start(); } catch (Throwable ignored) {}
+                }
+            });
+            mp.prepareAsync();
+        } catch (Throwable t) {
+            try { mp.release(); } catch (Throwable ignored) {}
+            if (videoPreviewPlayer == mp) stopVideoPreview("prepare-ex");
+        }
+    }
+
+    private void applyPreviewTextureTransform(android.view.TextureView tv, FrameLayout host, android.media.MediaPlayer mp) {
+        if (tv == null || host == null || mp == null) return;
+        try {
+            int vw = mp.getVideoWidth();
+            int vh = mp.getVideoHeight();
+            int sw = host.getWidth();
+            int sh = host.getHeight();
+            if (vw <= 0 || vh <= 0 || sw <= 0 || sh <= 0) return;
+            float scale = Math.max((float) sw / vw, (float) sh / vh);
+            float scaledW = vw * scale;
+            float scaledH = vh * scale;
+            float dx = (sw - scaledW) / 2f;
+            float dy = (sh - scaledH) / 2f;
+            android.graphics.Matrix m = new android.graphics.Matrix();
+            m.setScale(scaledW / sw, scaledH / sh, 0, 0);
+            m.postTranslate(dx, dy);
+            tv.setTransform(m);
+        } catch (Throwable ignored) {}
+    }
+
     private void openPlayer(List<VideoItem> queue, int startIndex) {
+        stopVideoPreview("open-player");
         if (queue == null || queue.isEmpty()) {
             Toast.makeText(this, "No media to play", Toast.LENGTH_SHORT).show();
             return;
@@ -4053,6 +4297,41 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    private static class GridRowHolder {
+        final int type;
+        final int cols;
+        final LinearLayout rowRoot;
+        final View[] slots;
+        final Object[] holders;
+
+        GridRowHolder(int type, int cols, LinearLayout rowRoot) {
+            this.type = type;
+            this.cols = cols;
+            this.rowRoot = rowRoot;
+            this.slots = new View[cols];
+            this.holders = new Object[cols];
+        }
+    }
+
+    private static class MediaHolder {
+        LinearLayout card;
+        FrameLayout thumbBox;
+        TextView noteTv;
+        ImageView iv;
+        TextView durBadge;
+        FrameLayout resumeTrack;
+        View resumeFill;
+        TextView titleTv;
+        TextView resBadge;
+        TextView dlBadge;
+        TextView resumeBadge;
+        TextView metaTv;
+        TextView menuBtn;
+        VideoItem boundItem;
+        int boundPos;
+        boolean wasAudio = false;
+    }
+
     private class LibraryAdapter extends BaseAdapter {
         @Override public int getCount() { return displayRows.size(); }
         @Override public Object getItem(int position) {
@@ -4081,22 +4360,6 @@ public class MainActivity extends Activity {
                 case GRID_IPTV_CATEGORY: return bindIptvCategoryGridRow(row, convertView);
                 case GRID_EPG_GUIDE: return bindEpgGuideRow(row, convertView);
                 default: return bindMediaGridRow(row, convertView);
-            }
-        }
-
-        private class GridRowHolder {
-            final int type;
-            final int cols;
-            final LinearLayout rowRoot;
-            final View[] slots;
-            final Object[] holders;
-
-            GridRowHolder(int type, int cols, LinearLayout rowRoot) {
-                this.type = type;
-                this.cols = cols;
-                this.rowRoot = rowRoot;
-                this.slots = new View[cols];
-                this.holders = new Object[cols];
             }
         }
 
@@ -4168,25 +4431,6 @@ public class MainActivity extends Activity {
             int cardW = Math.max(UiHelper.dp(MainActivity.this, 60),
                     (screenW - UiHelper.dp(MainActivity.this, totalMarginDp)) / Math.max(1, cols));
             return Math.max(UiHelper.dp(MainActivity.this, 44), cardW - UiHelper.dp(MainActivity.this, cardPadDp * 2));
-        }
-
-        private class MediaHolder {
-            LinearLayout card;
-            FrameLayout thumbBox;
-            TextView noteTv;
-            ImageView iv;
-            TextView durBadge;
-            FrameLayout resumeTrack;
-            View resumeFill;
-            TextView titleTv;
-            TextView resBadge;
-            TextView dlBadge;
-            TextView resumeBadge;
-            TextView metaTv;
-            TextView menuBtn;
-            VideoItem boundItem;
-            int boundPos;
-            boolean wasAudio = false;
         }
 
         private MediaHolder createMediaCell(int cols) {
@@ -4378,6 +4622,10 @@ public class MainActivity extends Activity {
             int gridTrackW = approxSlotInnerWidthPx(cols, padDp);
             for (int c = 0; c < cols; c++) {
                 MediaHolder h = (MediaHolder) grh.holders[c];
+                // If this cell is being recycled while hosting an inline preview, stop it first.
+                if (videoPreviewHost != null && h.thumbBox == videoPreviewHost) {
+                    stopVideoPreview("recycle");
+                }
                 if (c >= row.items.size()) {
                     h.boundItem = null;
                     grh.slots[c].setVisibility(View.INVISIBLE);
@@ -6407,6 +6655,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        stopVideoPreview("destroy");
         mainHandler.removeCallbacksAndMessages(null);
         bgExecutor.shutdownNow();
         super.onDestroy();
