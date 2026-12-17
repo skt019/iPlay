@@ -51,7 +51,14 @@ public class IptvStore {
     private static final String KEY_LAST_UPDATED_MS = "iptv_last_updated_ms";
     private static final String KEY_WORKING_ONLY = "iptv_working_only";
     private static final String KEY_RECENT_URLS = "iptv_recent_urls";
+    private static final String KEY_USER_CLEARED = "iptv_user_cleared";
     private static final String CACHE_FILE = "iptv_channels_cache.json";
+
+    private static final Pattern BRACKET_PAT = Pattern.compile("\\s*\\[[^\\]]*\\]\\s*");
+    private static final Pattern RES_TAG_PAT = Pattern.compile(
+            "\\s*\\(\\s*(?:1080p|720p|576p|480p|360p|240p|4k|uhd|hd|sd)\\s*\\)\\s*",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern MULTI_SPACE_PAT = Pattern.compile("\\s+");
 
     private static final List<String> CATEGORY_ORDER = Arrays.asList(
             "News", "Entertainment", "Movies", "Music", "Sports",
@@ -85,22 +92,39 @@ public class IptvStore {
     private final Context appCtx;
     private final SharedPreferences prefs;
     private static List<Channel> memoryCache = null;
+    private static int rawCacheVersion = 0;
+    private static List<Channel> dedupCacheList = null;
+    private static int dedupCacheVersion = -1;
+    private static boolean dedupCacheWorkingOnly = false;
+    private static int dedupCacheFavsHash = 0;
     private static final Object CACHE_LOCK = new Object();
 
     public IptvStore(Context ctx) {
         this.appCtx = ctx.getApplicationContext();
         this.prefs = appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        ensureInitialSeed();
+    }
+
+    public void ensureAvailableOnEnableAsync() {
+        prefs.edit().putBoolean(KEY_USER_CLEARED, false).apply();
+        warmCacheAsync();
+    }
+
+    public void warmCacheAsync() {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                ensureInitialSeed();
+                loadAllRawChannels();
+            }
+        }).start();
     }
 
     private void ensureInitialSeed() {
         if (!prefs.getBoolean(KEY_SEEDED, false)) {
-            // Replace any previous playlist completely with the user's uploaded playlist
-            // and show all deduplicated working channels by default.
             restoreDefaultIndiaSource();
             prefs.edit()
                     .putBoolean(KEY_WORKING_ONLY, false)
                     .putBoolean(KEY_SEEDED, true)
+                    .putBoolean(KEY_USER_CLEARED, false)
                     .putBoolean("iptv_reset_failures_v12", true)
                     .apply();
             return;
@@ -137,6 +161,10 @@ public class IptvStore {
                 if (!u.isEmpty()) out.add(u);
             }
         } catch (Throwable ignored) {}
+        if (out.isEmpty() && !isUserCleared()) {
+            out.add(UPLOADED_PLAYLIST_MARKER);
+            saveSourceUrls(out);
+        }
         return out;
     }
 
@@ -154,7 +182,9 @@ public class IptvStore {
             }
         }
         for (String u : clean) arr.put(u);
-        prefs.edit().putString(KEY_URLS, arr.toString()).putBoolean(KEY_SEEDED, true).apply();
+        SharedPreferences.Editor ed = prefs.edit().putString(KEY_URLS, arr.toString()).putBoolean(KEY_SEEDED, true);
+        if (!clean.isEmpty()) ed.putBoolean(KEY_USER_CLEARED, false);
+        ed.apply();
     }
 
     public void setSingleSourceUrl(String url) {
@@ -174,15 +204,19 @@ public class IptvStore {
                 .putString(KEY_URLS, "[]")
                 .putLong(KEY_LAST_UPDATED_MS, 0L)
                 .putBoolean(KEY_SEEDED, true)
+                .putBoolean(KEY_USER_CLEARED, true)
                 .apply();
         synchronized (CACHE_LOCK) {
             memoryCache = new ArrayList<>();
+            rawCacheVersion++;
+            dedupCacheList = null;
+            File f = new File(appCtx.getFilesDir(), CACHE_FILE);
+            if (f.exists()) f.delete();
         }
-        File f = new File(appCtx.getFilesDir(), CACHE_FILE);
-        if (f.exists()) f.delete();
     }
 
     public void restoreDefaultIndiaSource() {
+        prefs.edit().putBoolean(KEY_USER_CLEARED, false).apply();
         List<String> defUrls = new ArrayList<>();
         defUrls.add(UPLOADED_PLAYLIST_MARKER);
         defUrls.add(DEFAULT_HINDI_M3U_URL);
@@ -232,6 +266,14 @@ public class IptvStore {
         }
         prefs.edit().putStringSet(KEY_FAVS, set).apply();
         return added;
+    }
+
+    public void addFavouriteUrl(String url) {
+        if (url == null || url.isEmpty()) return;
+        Set<String> set = getFavouriteUrls();
+        if (set.add(url)) {
+            prefs.edit().putStringSet(KEY_FAVS, set).apply();
+        }
     }
 
     public void markChannelResult(String url, boolean worked) {
@@ -298,23 +340,35 @@ public class IptvStore {
         for (String u : urls) {
             Channel found = byUrl.get(u);
             if (found != null) {
-                found.isFavourite = favs.contains(found.url);
-                out.add(found);
+                Channel copy = new Channel();
+                copy.name = cleanChannelDisplayName(found.name);
+                copy.url = found.url;
+                copy.group = normalizeGroup(found.group);
+                copy.logo = found.logo;
+                copy.userAgent = found.userAgent;
+                copy.referrer = found.referrer;
+                copy.verifiedLive = found.verifiedLive;
+                copy.isFavourite = favs.contains(found.url);
+                out.add(copy);
                 if (limit > 0 && out.size() >= limit) break;
             }
         }
         return out;
     }
 
-    public int getTotalChannelCount() {
-        return getDeduplicatedChannels(loadAllRawChannels(), isWorkingOnlyFilter()).size();
+    public boolean isUserCleared() {
+        return prefs.getBoolean(KEY_USER_CLEARED, false);
+    }
+
+    public int getRawChannelCount() {
+        return loadAllRawChannels().size();
     }
 
     public static String cleanChannelDisplayName(String raw) {
         if (raw == null) return "Live Channel";
-        String s = raw.replaceAll("\\s*\\[[^\\]]*\\]\\s*", " ");
-        s = s.replaceAll("(?i)\\s*\\(\\s*(?:1080p|720p|576p|480p|360p|240p|4k|uhd|hd|sd)\\s*\\)\\s*", " ");
-        s = s.replaceAll("\\s+", " ").trim();
+        String s = BRACKET_PAT.matcher(raw).replaceAll(" ");
+        s = RES_TAG_PAT.matcher(s).replaceAll(" ");
+        s = MULTI_SPACE_PAT.matcher(s).replaceAll(" ").trim();
         return s.isEmpty() ? "Live Channel" : s;
     }
 
@@ -345,15 +399,27 @@ public class IptvStore {
         return score;
     }
 
-    /** Keeps strictly ONE clean, best-working channel entry per normalized channel name. */
+    public int getTotalChannelCount() {
+        return getDeduplicatedChannels(loadAllRawChannels(), isWorkingOnlyFilter()).size();
+    }
+
+    /** Keeps strictly ONE clean, best-working channel entry per normalized channel name (cached). */
     private List<Channel> getDeduplicatedChannels(List<Channel> raw, boolean workingOnly) {
         Set<String> favs = getFavouriteUrls();
+        int favsHash = favs.hashCode();
+        synchronized (CACHE_LOCK) {
+            if (dedupCacheList != null
+                    && dedupCacheVersion == rawCacheVersion
+                    && dedupCacheWorkingOnly == workingOnly
+                    && dedupCacheFavsHash == favsHash) {
+                return dedupCacheList;
+            }
+        }
         LinkedHashMap<String, Channel> bestByKey = new LinkedHashMap<>();
         LinkedHashMap<String, Integer> bestScore = new LinkedHashMap<>();
         for (Channel src : raw) {
             if (src == null || src.url == null || src.url.isEmpty()) continue;
             if (isExcludedStreamName(src.name)) continue;
-            if (src.verifiedLive == 0) continue; // hide confirmed non-working streams whenever deduplicating
             if (workingOnly && src.verifiedLive != 1) continue;
             String key = channelBaseKey(src.name);
             int sc = scoreChannelCandidate(src, favs);
@@ -372,7 +438,14 @@ public class IptvStore {
                 bestScore.put(key, sc);
             }
         }
-        return new ArrayList<>(bestByKey.values());
+        List<Channel> result = new ArrayList<>(bestByKey.values());
+        synchronized (CACHE_LOCK) {
+            dedupCacheList = result;
+            dedupCacheVersion = rawCacheVersion;
+            dedupCacheWorkingOnly = workingOnly;
+            dedupCacheFavsHash = favsHash;
+        }
+        return result;
     }
 
     /** Finds a different candidate URL for the same channel name if the primary stream failed. */
@@ -557,51 +630,14 @@ public class IptvStore {
                     if (lg != null) ch.logo = lg;
                 }
             }
-            if (!hasRemoteUrls && !urls.contains(PRISM_API_MARKER)) {
-                saveChannelCache(merged);
-                prefs.edit().putLong(KEY_LAST_UPDATED_MS, System.currentTimeMillis()).apply();
-                return new SyncResult(true, merged.size(),
-                        "Loaded all " + merged.size() + " channels from your playlist");
-            }
-            // Fast 24-thread probe for remote feeds (local asset list stays curated; dead remote streams are skipped)
-            final Set<String> bundledUrls = new HashSet<>();
-            for (Channel bch : parseM3uText(loadUploadedAssetPlaylistText(), false)) {
-                if (bch.url != null) bundledUrls.add(bch.url);
-            }
-            ExecutorService pool = Executors.newFixedThreadPool(8);
-            List<Callable<Boolean>> tasks = new ArrayList<>();
-            int aliveCount = 0;
-            for (final Channel ch : merged) {
-                tasks.add(new Callable<Boolean>() {
-                    @Override public Boolean call() {
-                        if (ch.name != null && ch.name.toLowerCase(Locale.US).contains("geo-blocked")) {
-                            ch.verifiedLive = 0;
-                            return false;
-                        }
-                        boolean ok = probeStreamAlive(ch);
-                        ch.verifiedLive = ok ? 1 : 0;
-                        return ok;
-                    }
-                });
-            }
-            try {
-                for (Future<Boolean> fut : pool.invokeAll(tasks)) {
-                    if (Boolean.TRUE.equals(fut.get())) aliveCount++;
-                }
-            } catch (Throwable ignored) {
-            } finally {
-                pool.shutdownNow();
-            }
-            List<Channel> cleanedMerged = new ArrayList<>();
-            for (Channel ch : merged) {
-                if (ch.verifiedLive == 1 || bundledUrls.contains(ch.url)) {
-                    cleanedMerged.add(ch);
-                }
-            }
-            saveChannelCache(cleanedMerged);
-            prefs.edit().putLong(KEY_LAST_UPDATED_MS, System.currentTimeMillis()).apply();
-            return new SyncResult(true, aliveCount > 0 ? aliveCount : cleanedMerged.size(),
-                    "Updated: " + aliveCount + " verified live channels (" + cleanedMerged.size() + " total)");
+            saveChannelCache(merged);
+            prefs.edit()
+                    .putBoolean(KEY_USER_CLEARED, false)
+                    .putLong(KEY_LAST_UPDATED_MS, System.currentTimeMillis())
+                    .apply();
+            int uniqueCount = getDeduplicatedChannels(merged, false).size();
+            return new SyncResult(true, uniqueCount,
+                    "Loaded " + uniqueCount + " unique channels smoothly");
         }
         return new SyncResult(false, getTotalChannelCount(),
                 lastErr.isEmpty() ? "Could not fetch channels from URL" : lastErr);
@@ -808,43 +844,52 @@ public class IptvStore {
     }
 
     private List<Channel> loadAllRawChannels() {
+        ensureInitialSeed();
         synchronized (CACHE_LOCK) {
-            if (memoryCache != null) {
-                // shallow copy is enough for read/filter; much faster for large playlists
+            if (memoryCache != null && (!memoryCache.isEmpty() || isUserCleared())) {
                 return new ArrayList<>(memoryCache);
             }
-        }
-        List<Channel> out = new ArrayList<>();
-        File f = new File(appCtx.getFilesDir(), CACHE_FILE);
-        if (!f.exists()) {
-            synchronized (CACHE_LOCK) { memoryCache = new ArrayList<>(); }
-            return out;
-        }
-        StringBuilder sb = new StringBuilder();
-        try (BufferedReader br = new BufferedReader(new FileReader(f))) {
-            String ln;
-            while ((ln = br.readLine()) != null) sb.append(ln);
-            JSONArray arr = new JSONArray(sb.toString());
-            for (int i = 0; i < arr.length(); i++) {
-                JSONObject o = arr.optJSONObject(i);
-                if (o == null) continue;
-                String url = o.optString("url", "");
-                if (url.isEmpty()) continue;
-                Channel ch = new Channel();
-                ch.name = o.optString("name", "Live Channel");
-                ch.url = url;
-                ch.group = normalizeGroup(o.optString("group", "General"));
-                ch.logo = o.optString("logo", "");
-                ch.userAgent = o.optString("ua", "");
-                ch.referrer = o.optString("ref", "");
-                ch.verifiedLive = o.optInt("ver", -1);
-                out.add(ch);
+            List<Channel> out = new ArrayList<>();
+            File f = new File(appCtx.getFilesDir(), CACHE_FILE);
+            if (f.exists()) {
+                StringBuilder sb = new StringBuilder();
+                try (BufferedReader br = new BufferedReader(new FileReader(f))) {
+                    String ln;
+                    while ((ln = br.readLine()) != null) sb.append(ln);
+                    JSONArray arr = new JSONArray(sb.toString());
+                    for (int i = 0; i < arr.length(); i++) {
+                        JSONObject o = arr.optJSONObject(i);
+                        if (o == null) continue;
+                        String url = o.optString("url", "");
+                        if (url.isEmpty()) continue;
+                        Channel ch = new Channel();
+                        ch.name = o.optString("name", "Live Channel");
+                        ch.url = url;
+                        ch.group = normalizeGroup(o.optString("group", "General"));
+                        ch.logo = o.optString("logo", "");
+                        ch.userAgent = o.optString("ua", "");
+                        ch.referrer = o.optString("ref", "");
+                        ch.verifiedLive = o.optInt("ver", -1);
+                        out.add(ch);
+                    }
+                } catch (Throwable ignored) {}
             }
-        } catch (Throwable ignored) {}
-        synchronized (CACHE_LOCK) {
+            // Self-heal if cache file was missing/corrupted/empty while user didn't delete IPTV
+            if (out.isEmpty() && !isUserCleared()) {
+                out = parseM3uText(loadUploadedAssetPlaylistText(), false);
+                if (!out.isEmpty()) {
+                    memoryCache = new ArrayList<>(out);
+                    rawCacheVersion++;
+                    dedupCacheList = null;
+                    writeChannelCacheLocked(out);
+                    return new ArrayList<>(memoryCache);
+                }
+            }
             memoryCache = new ArrayList<>(out);
+            rawCacheVersion++;
+            dedupCacheList = null;
+            return new ArrayList<>(memoryCache);
         }
-        return loadAllRawChannels();
     }
 
     private void saveChannelCache(List<Channel> channels) {
@@ -865,7 +910,13 @@ public class IptvStore {
         }
         synchronized (CACHE_LOCK) {
             memoryCache = snapshot;
+            rawCacheVersion++;
+            dedupCacheList = null;
+            writeChannelCacheLocked(snapshot);
         }
+    }
+
+    private void writeChannelCacheLocked(List<Channel> snapshot) {
         try {
             JSONArray arr = new JSONArray();
             for (Channel ch : snapshot) {
@@ -880,8 +931,15 @@ public class IptvStore {
                 arr.put(o);
             }
             File f = new File(appCtx.getFilesDir(), CACHE_FILE);
-            try (FileWriter fw = new FileWriter(f, false)) {
+            File tmp = new File(appCtx.getFilesDir(), CACHE_FILE + ".tmp");
+            try (FileWriter fw = new FileWriter(tmp, false)) {
                 fw.write(arr.toString());
+            }
+            if (!tmp.renameTo(f)) {
+                try (FileWriter fw = new FileWriter(f, false)) {
+                    fw.write(arr.toString());
+                }
+                tmp.delete();
             }
         } catch (Throwable ignored) {}
     }

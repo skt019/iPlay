@@ -98,6 +98,7 @@ public class MainActivity extends Activity {
     private static final int MUSIC_RECENT = 3;
     private static final int MUSIC_DOWNLOADS = 4;
     private static final int MUSIC_FOLDERS = 5;
+    private static final int MUSIC_FAVS = 6;
 
     private static final int FOLDER_SORT_RECENT = 0;
     private static final int FOLDER_SORT_NAME = 1;
@@ -294,9 +295,12 @@ public class MainActivity extends Activity {
         UiHelper.applyTheme(this);
         buildUi();
         UiHelper.enableFullDisplayWindow(this);
-        if (hasAnyMediaPermission()) {
+        iptvStore.warmCacheAsync();
+        if (hasAnyMediaPermission() || activeTab == TAB_IPTV || activeTab == TAB_RADIO) {
             permissionBox.setVisibility(View.GONE);
             listView.setVisibility(View.VISIBLE);
+        }
+        if (hasAnyMediaPermission()) {
             reloadLibraryAsync(false);
             bgExecutor.execute(new Runnable() {
                 @Override public void run() {
@@ -2018,7 +2022,7 @@ public class MainActivity extends Activity {
                 chipScroll.setLayoutParams(csLp);
                 LinearLayout chips = new LinearLayout(this);
                 chips.setOrientation(LinearLayout.HORIZONTAL);
-                String[] mLabels = {"All Songs", "Artists", "Albums", "Recent", "Downloads", "Folders"};
+                String[] mLabels = {"All Songs", "Artists", "Albums", "Recent", "Downloads", "Folders", "★ Favourites"};
                 for (int i = 0; i < mLabels.length; i++) {
                     final int idx = i;
                     TextView p = UiHelper.makePill(this, mLabels[i], musicFilter == idx);
@@ -2043,6 +2047,7 @@ public class MainActivity extends Activity {
                     else if (musicFilter == MUSIC_RECENT) title = "Recent Music";
                     else if (musicFilter == MUSIC_ARTISTS) title = "By Artist";
                     else if (musicFilter == MUSIC_ALBUMS) title = "By Album";
+                    else if (musicFilter == MUSIC_FAVS) title = "Favourite Music";
                     else title = "All Music";
                     addPlayAllStrip(title, getFilteredMusicItems());
                 }
@@ -2989,7 +2994,9 @@ public class MainActivity extends Activity {
         List<VideoItem> source = (musicFilter == MUSIC_DOWNLOADS) ? library.musicDownloads
                 : (musicFilter == MUSIC_RECENT ? library.recentMusic : library.allMusic);
         List<VideoItem> out = new ArrayList<>();
+        boolean onlyFavMusic = (musicFilter == MUSIC_FAVS);
         for (VideoItem m : source) {
+            if (onlyFavMusic && !isInFavourite(m.uriString)) continue;
             if (matchesSearch(m)) out.add(m);
         }
         if (musicFilter == MUSIC_ALL) {
@@ -3093,6 +3100,7 @@ public class MainActivity extends Activity {
 
     private VideoItem resolvePlaylistMediaItem(String uri) {
         if (uri == null || uri.isEmpty()) return null;
+        if (UniversalPlayer.isHttpStream(uri)) return null;
         VideoItem v = library.byUri.get(uri);
         if (v != null) return v;
         for (VideoItem item : library.allVideos) {
@@ -3118,7 +3126,22 @@ public class MainActivity extends Activity {
         return fallback;
     }
 
+    private void separateStrayIptvFromFavPlaylist(PlaylistStore.Playlist fav) {
+        if (fav == null || fav.videoUris.isEmpty()) return;
+        List<String> strayHttp = new ArrayList<>();
+        for (String u : fav.videoUris) {
+            if (UniversalPlayer.isHttpStream(u)) strayHttp.add(u);
+        }
+        if (strayHttp.isEmpty()) return;
+        for (String u : strayHttp) {
+            if (iptvStore != null) iptvStore.addFavouriteUrl(u);
+            playlistStore.removeVideoFromPlaylist(PlaylistStore.ID_FAVOURITE, u);
+        }
+        fav.videoUris.removeAll(strayHttp);
+    }
+
     private int[] countFavouriteSplit(PlaylistStore.Playlist fav) {
+        separateStrayIptvFromFavPlaylist(fav);
         int vids = 0;
         int mus = 0;
         if (fav != null) {
@@ -3148,6 +3171,9 @@ public class MainActivity extends Activity {
         boolean splitFav = PlaylistStore.ID_FAVOURITE.equals(p.id)
                 && openedPlaylist != null
                 && PlaylistStore.ID_FAVOURITE.equals(openedPlaylist.id);
+        if (PlaylistStore.ID_FAVOURITE.equals(p.id)) {
+            separateStrayIptvFromFavPlaylist(p);
+        }
         boolean wantMusic = (favFilter == FAV_FILTER_MUSIC);
         for (String uri : p.videoUris) {
             VideoItem v = resolvePlaylistMediaItem(uri);
@@ -3532,6 +3558,11 @@ public class MainActivity extends Activity {
                             : "No matching TV Guide programmes found.");
                 }
             } else {
+                if (iptvStore.isWorkingOnlyFilter() && iptvStore.getTotalChannelCount() == 0
+                        && iptvStore.getRawChannelCount() > 0) {
+                    iptvStore.setWorkingOnlyFilter(false);
+                    rebuildSubHeader();
+                }
                 boolean liveCategoriesHome = !iptvFavOnly && (iptvViewMode == 0)
                         && "All".equalsIgnoreCase(iptvCategoryFilter) && searchQuery.isEmpty();
                 if (liveCategoriesHome) {

@@ -4864,8 +4864,15 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     }
 
     private boolean isCurrentFav() {
-        if (playlistStore == null || currentIndex < 0 || currentIndex >= queueUris.size()) return false;
+        if (currentIndex < 0 || currentIndex >= queueUris.size()) return false;
         String uri = queueUris.get(currentIndex);
+        if (isCurrentAudio() && UniversalPlayer.isHttpStream(uri)) {
+            return new RadioStore(this).isFavourite(uri);
+        }
+        if (!isCurrentAudio() && isCurrentIptvStream()) {
+            return new IptvStore(this).isFavourite(uri);
+        }
+        if (playlistStore == null) return false;
         for (PlaylistStore.Playlist p : playlistStore.getAll()) {
             if (PlaylistStore.ID_FAVOURITE.equals(p.id)) {
                 return p.videoUris.contains(uri);
@@ -4890,14 +4897,33 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     }
 
     private void toggleCurrentFavourite() {
-        if (playlistStore == null || currentIndex < 0 || currentIndex >= queueUris.size()) return;
+        if (currentIndex < 0 || currentIndex >= queueUris.size()) return;
         String uri = queueUris.get(currentIndex);
+        if (isCurrentAudio() && UniversalPlayer.isHttpStream(uri)) {
+            RadioStore.Station st = new RadioStore.Station();
+            st.streamUrl = uri;
+            st.name = currentIndex < queueTitles.size() ? queueTitles.get(currentIndex) : "Live Radio";
+            st.country = currentIndex < queueArtists.size() ? queueArtists.get(currentIndex) : "Radio";
+            st.faviconUrl = currentIndex < queueArtUrls.size() ? queueArtUrls.get(currentIndex) : "";
+            boolean added = new RadioStore(this).toggleFavourite(st);
+            if (playlistStore != null) {
+                playlistStore.removeVideoFromPlaylist(PlaylistStore.ID_FAVOURITE, uri);
+            }
+            showHud(added ? "★ Station Added to Radio Favourites" : "Removed from Radio Favourites");
+            refreshFavIcon();
+            return;
+        }
+        if (!isCurrentAudio() && isCurrentIptvStream()) {
+            toggleCurrentIptvFav();
+            return;
+        }
+        if (playlistStore == null) return;
         if (isCurrentFav()) {
             playlistStore.removeVideoFromPlaylist(PlaylistStore.ID_FAVOURITE, uri);
-            showHud("Removed from Favourite");
+            showHud(isCurrentAudio() ? "Removed from Music Favourites" : "Removed from Video Favourites");
         } else {
             playlistStore.addVideoToPlaylist(PlaylistStore.ID_FAVOURITE, uri);
-            showHud("Added to Favourite ♥");
+            showHud(isCurrentAudio() ? "Added to Music Favourites ♥" : "Added to Video Favourites ★");
         }
         refreshFavIcon();
     }
@@ -5431,7 +5457,11 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         if (currentIndex < 0 || currentIndex >= queueUris.size()) return;
         String uri = queueUris.get(currentIndex);
         boolean added = new IptvStore(this).toggleFavourite(uri);
+        if (playlistStore != null) {
+            playlistStore.removeVideoFromPlaylist(PlaylistStore.ID_FAVOURITE, uri);
+        }
         refreshHeaderState();
+        refreshFavIcon();
         showHud(added ? "★ Channel Added to IPTV Favourites" : "Removed from IPTV Favourites");
     }
 

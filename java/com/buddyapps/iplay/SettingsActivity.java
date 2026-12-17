@@ -395,6 +395,9 @@ public class SettingsActivity extends Activity {
                     settings.isIptvTabVisible(), new SwitchCb() {
                         @Override public void onToggle(boolean on) {
                             settings.setIptvTabVisible(on);
+                            if (on && iptvStore != null) {
+                                iptvStore.ensureAvailableOnEnableAsync();
+                            }
                             populateSettings();
                         }
                     });

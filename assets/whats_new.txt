@@ -1,3 +1,2 @@
-Fixed Mini-Player & Picture-in-Picture (PiP) sync: PiP Play/Pause icon and notification/mini-bar now sync immediately on tap or state change, PiP dismisses cleanly when closed or when playback starts in the app, and stale audio mini-bar clears when playing video.
-Added 🔊 Volume Booster (100%–200%) right in the player quick bar and overflow menu with live slider & quick presets (Off, 125%, 150%, 175%, 200% MAX).
-Includes all v10.09.4 IPTV fast-start, single-channel deduplication, and 240p–1080p quality selector upgrades.
+Separated Favourites across IPTV, Video, Music, and Radio: IPTV favourites stay strictly inside IPTV -> Favourite (top star & quick chip synced, plus existing mixed IPTV links auto-migrated out of Videos), Radio favourites stay in Radio, Music favourites stay in Music (with new ★ Favourites filter chip) & Favourite -> Music, and Video favourites stay in Favourite -> Videos.
+Includes all v10.09.6 IPTV channel-list persistence & instant launch fixes, v10.09.5 PiP sync & 200% Volume Booster, and v10.09.4 240p–1080p quality upgrades.

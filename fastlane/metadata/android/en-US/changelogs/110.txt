@@ -1,0 +1,2 @@
+Fixed IPTV channel list disappearing when toggling IPTV ON: added atomic synchronized cache writes, automatic self-healing from bundled Indian IPTV channels whenever not explicitly deleted, removed slow 1,700-URL probe blocking inside URL Sync, and cached deduplicated channel lookups for instant app launch and smooth IPTV tab opening.
+Includes all v10.09.5 PiP sync, 200% Volume Booster, 240p–1080p Quality, and HW video smoothness upgrades.
