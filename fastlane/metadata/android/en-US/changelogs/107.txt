@@ -1,0 +1,3 @@
+Fixed video playback lag: local MP4/4K/HD videos now play on Android's zero-copy HW MediaPlayer pipeline with native AudioSession Dolby Atmos, TextureView.setLayerPaint() without extra FBO layers, and idle UI-thread progress skipping when controls are hidden.
+Fixed IPTV channel compatibility & playback: removed preflight network blocking on slow/CDN streams, stopped false LibVLC fallback on live HLS track parsing, restored TLS 1.3/HTTP2 MediaPlayer HLS first with bidirectional LibVLC fallback, and tuned clean LibVLC 2.4s caching.
+Moved 🌐 App Language in Settings to second from bottom (above App Updates).

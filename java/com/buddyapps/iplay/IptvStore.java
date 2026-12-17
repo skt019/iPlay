@@ -94,11 +94,29 @@ public class IptvStore {
     }
 
     private void ensureInitialSeed() {
-        if (prefs.getBoolean(KEY_SEEDED, false)) return;
-        // Replace any previous playlist completely with the user's uploaded 1,268-channel M3U playlist
-        // and show all channels by default so none are hidden unnecessarily.
-        restoreDefaultIndiaSource();
-        prefs.edit().putBoolean(KEY_WORKING_ONLY, false).putBoolean(KEY_SEEDED, true).apply();
+        if (!prefs.getBoolean(KEY_SEEDED, false)) {
+            // Replace any previous playlist completely with the user's uploaded playlist
+            // and show all deduplicated working channels by default.
+            restoreDefaultIndiaSource();
+            prefs.edit()
+                    .putBoolean(KEY_WORKING_ONLY, false)
+                    .putBoolean(KEY_SEEDED, true)
+                    .putBoolean("iptv_reset_failures_v12", true)
+                    .apply();
+            return;
+        }
+        if (!prefs.getBoolean("iptv_reset_failures_v12", false)) {
+            prefs.edit().putBoolean("iptv_reset_failures_v12", true).apply();
+            List<Channel> all = loadAllRawChannels();
+            boolean changed = false;
+            for (Channel c : all) {
+                if (c != null && c.verifiedLive == 0) {
+                    c.verifiedLive = -1;
+                    changed = true;
+                }
+            }
+            if (changed) saveChannelCache(all);
+        }
     }
 
     public boolean isWorkingOnlyFilter() {
@@ -289,7 +307,92 @@ public class IptvStore {
     }
 
     public int getTotalChannelCount() {
-        return loadAllRawChannels().size();
+        return getDeduplicatedChannels(loadAllRawChannels(), isWorkingOnlyFilter()).size();
+    }
+
+    public static String cleanChannelDisplayName(String raw) {
+        if (raw == null) return "Live Channel";
+        String s = raw.replaceAll("\\s*\\[[^\\]]*\\]\\s*", " ");
+        s = s.replaceAll("(?i)\\s*\\(\\s*(?:1080p|720p|576p|480p|360p|240p|4k|uhd|hd|sd)\\s*\\)\\s*", " ");
+        s = s.replaceAll("\\s+", " ").trim();
+        return s.isEmpty() ? "Live Channel" : s;
+    }
+
+    public static String channelBaseKey(String name) {
+        return cleanChannelDisplayName(name).toLowerCase(Locale.US);
+    }
+
+    private static boolean isExcludedStreamName(String rawName) {
+        if (rawName == null) return false;
+        String lo = rawName.toLowerCase(Locale.US);
+        return lo.contains("geo-blocked") || lo.contains("not 24/7");
+    }
+
+    private static int scoreChannelCandidate(Channel c, Set<String> favs) {
+        int score = 0;
+        if (c.verifiedLive == 1) score += 10000;
+        else if (c.verifiedLive == -1) score += 1000;
+        else score -= 10000;
+        if (favs != null && c.url != null && favs.contains(c.url)) score += 200;
+        if (c.logo != null && !c.logo.isEmpty()) score += 40;
+        String loUrl = c.url != null ? c.url.toLowerCase(Locale.US) : "";
+        if (loUrl.contains(".m3u8")) score += 35;
+        if (loUrl.contains("jmp2.uk")) score -= 25;
+        String loName = c.name != null ? c.name.toLowerCase(Locale.US) : "";
+        if (loName.contains("1080p") || loName.contains("hd")) score += 25;
+        else if (loName.contains("720p")) score += 15;
+        else if (loName.contains("576p") || loName.contains("480p")) score += 8;
+        return score;
+    }
+
+    /** Keeps strictly ONE clean, best-working channel entry per normalized channel name. */
+    private List<Channel> getDeduplicatedChannels(List<Channel> raw, boolean workingOnly) {
+        Set<String> favs = getFavouriteUrls();
+        LinkedHashMap<String, Channel> bestByKey = new LinkedHashMap<>();
+        LinkedHashMap<String, Integer> bestScore = new LinkedHashMap<>();
+        for (Channel src : raw) {
+            if (src == null || src.url == null || src.url.isEmpty()) continue;
+            if (isExcludedStreamName(src.name)) continue;
+            if (src.verifiedLive == 0) continue; // hide confirmed non-working streams whenever deduplicating
+            if (workingOnly && src.verifiedLive != 1) continue;
+            String key = channelBaseKey(src.name);
+            int sc = scoreChannelCandidate(src, favs);
+            Integer prevSc = bestScore.get(key);
+            if (prevSc == null || sc > prevSc) {
+                Channel copy = new Channel();
+                copy.name = cleanChannelDisplayName(src.name);
+                copy.url = src.url;
+                copy.group = normalizeGroup(src.group);
+                copy.logo = src.logo;
+                copy.userAgent = src.userAgent;
+                copy.referrer = src.referrer;
+                copy.verifiedLive = src.verifiedLive;
+                copy.isFavourite = favs.contains(src.url);
+                bestByKey.put(key, copy);
+                bestScore.put(key, sc);
+            }
+        }
+        return new ArrayList<>(bestByKey.values());
+    }
+
+    /** Finds a different candidate URL for the same channel name if the primary stream failed. */
+    public String findBackupChannelUrl(String channelName, String failedUrl) {
+        if (channelName == null || channelName.isEmpty()) return null;
+        String key = channelBaseKey(channelName);
+        List<Channel> all = loadAllRawChannels();
+        Channel best = null;
+        int bestSc = Integer.MIN_VALUE;
+        for (Channel c : all) {
+            if (c == null || c.url == null || c.url.isEmpty() || c.url.equals(failedUrl)) continue;
+            if (isExcludedStreamName(c.name) || c.verifiedLive == 0) continue;
+            if (!key.equals(channelBaseKey(c.name))) continue;
+            int sc = scoreChannelCandidate(c, null);
+            if (sc > bestSc) {
+                bestSc = sc;
+                best = c;
+            }
+        }
+        return best != null ? best.url : null;
     }
 
     public List<CategorySummary> getCategorySummaries() {
@@ -298,8 +401,7 @@ public class IptvStore {
         for (String ordered : CATEGORY_ORDER) {
             counts.put(ordered, new int[]{0, 0});
         }
-        for (Channel c : loadAllRawChannels()) {
-            if (workingOnly && c.verifiedLive == 0) continue;
+        for (Channel c : getDeduplicatedChannels(loadAllRawChannels(), workingOnly)) {
             String g = normalizeGroup(c.group);
             int[] pair = counts.get(g);
             if (pair == null) {
@@ -324,19 +426,16 @@ public class IptvStore {
         return out;
     }
 
-    /** Returns channels matching filter/search with Favourite channels strictly pinned at TOP. */
+    /** Returns deduplicated channels matching filter/search with Favourite channels strictly pinned at TOP. */
     public List<Channel> getChannelsOrdered(String categoryFilter, String searchQuery, boolean favOnly) {
-        Set<String> favs = getFavouriteUrls();
         boolean workingOnly = isWorkingOnlyFilter();
         String q = searchQuery != null ? searchQuery.trim().toLowerCase(Locale.US) : "";
         String cat = categoryFilter != null ? categoryFilter.trim() : "";
 
         List<Channel> favList = new ArrayList<>();
         List<Channel> restList = new ArrayList<>();
-        for (Channel c : loadAllRawChannels()) {
-            c.isFavourite = favs.contains(c.url);
+        for (Channel c : getDeduplicatedChannels(loadAllRawChannels(), workingOnly)) {
             if (favOnly && !c.isFavourite) continue;
-            if (workingOnly && c.verifiedLive == 0) continue;
             String normGroup = normalizeGroup(c.group);
             if (!cat.isEmpty() && !"All".equalsIgnoreCase(cat) && !"ALL_CHANNELS".equalsIgnoreCase(cat)) {
                 if (!normGroup.equalsIgnoreCase(cat)) continue;

@@ -698,7 +698,7 @@ public class DolbyAudioEngine {
 
     public int getVolumeBoostPct() { return prefs.getInt(KEY_VOL_BOOST, 100); }
     public void setVolumeBoostPct(int pct) {
-        prefs.edit().putInt(KEY_VOL_BOOST, Math.max(100, Math.min(150, pct))).apply();
+        prefs.edit().putInt(KEY_VOL_BOOST, Math.max(100, Math.min(200, pct))).apply();
         applyCurrentSettings();
     }
 
@@ -1222,11 +1222,11 @@ public class DolbyAudioEngine {
         float[] curLr = computeSpeakerLrVolume();
         applyDynamicsChannelGain(curLr[0], curLr[1]);
 
-        // 5) LoudnessEnhancer ONLY when safe on HAL & user explicitly boosts volume > 100% or Night Mode
-        int extraBoostMb = (volBoost - 100) * 18;
-        int nightMb = night ? 420 : 0;
+        // 5) LoudnessEnhancer when user boosts volume > 100% or Night Mode is enabled
+        int extraBoostMb = Math.max(0, (volBoost - 100) * 18);
+        int nightMb = (enabled && night) ? 420 : 0;
         int totalMb = extraBoostMb + nightMb;
-        boolean boostOn = !shouldSkipHalVolumeControlEffects() && enabled && totalMb > 40;
+        boolean boostOn = !shouldSkipHalVolumeControlEffects() && totalMb > 40;
         if (boostOn && loudnessEnhancer == null && currentSessionId > 0) {
             try { loudnessEnhancer = new LoudnessEnhancer(currentSessionId); } catch (Throwable ignored) { loudnessEnhancer = null; }
         }
@@ -1234,7 +1234,7 @@ public class DolbyAudioEngine {
             try {
                 loudnessEnhancer.setEnabled(boostOn);
                 if (boostOn) {
-                    loudnessEnhancer.setTargetGain(Math.min(1400, totalMb));
+                    loudnessEnhancer.setTargetGain(Math.min(1800, totalMb));
                 }
             } catch (Throwable ignored) {}
         }

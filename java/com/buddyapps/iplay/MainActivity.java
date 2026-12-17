@@ -3883,6 +3883,7 @@ public class MainActivity extends Activity {
 
     private void openPlayer(List<VideoItem> queue, int startIndex) {
         stopVideoPreview("open-player");
+        PlayerActivity.dismissPipIfActive();
         if (queue == null || queue.isEmpty()) {
             Toast.makeText(this, "No media to play", Toast.LENGTH_SHORT).show();
             return;
@@ -3904,6 +3905,7 @@ public class MainActivity extends Activity {
         }
         QueueTransfer.setWithArt(uris, titles, artists, audioFlags, albumIds, artUrls, startIndex);
         Intent intent = new Intent(this, PlayerActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         intent.putExtra(PlayerActivity.EXTRA_START_INDEX, startIndex);
         intent.putExtra("use_queue_transfer", true);
         startActivity(intent);

@@ -439,9 +439,9 @@ public class DolbyDialogHelper {
                     }
                 });
 
-        // Volume Boost (100% - 150%)
+        // Volume Boost (100% - 200%)
         addSliderRow(activity, root, "Volume Boost", engine.getVolumeBoostPct() + "%",
-                50, engine.getVolumeBoostPct() - 100, new SliderCallback() {
+                100, engine.getVolumeBoostPct() - 100, new SliderCallback() {
                     @Override public String onChanged(int p, boolean fromUser) {
                         int pct = 100 + p;
                         if (fromUser) engine.setVolumeBoostPct(pct);
@@ -1384,7 +1384,7 @@ public class DolbyDialogHelper {
                         }
                     }, ensureThisEngineActive);
             addSliderRow(activity, box, "Anti-Clip Loudness Gain", engine.getVolumeBoostPct() + "%",
-                    50, engine.getVolumeBoostPct() - 100, new SliderCallback() {
+                    100, engine.getVolumeBoostPct() - 100, new SliderCallback() {
                         @Override public String onChanged(int p, boolean u) {
                             int pct = 100 + p;
                             if (u) engine.setVolumeBoostPct(pct);

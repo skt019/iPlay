@@ -1,0 +1,3 @@
+Faster & smoother IPTV playback: removed blocking HTTP preflight delay before stream start, enabled clean LibVLC HW+ with 2.8s jitter buffering, skipped heavy HRTF filter overhead on live streams, and added automatic backup mirror failover.
+One working entry per IPTV channel: deduplicates duplicate channel variants to keep only the best working stream with a clean channel name.
+240p–1080p Video Quality option on every video and IPTV channel (Auto, 1080p, 720p, 480p, 360p, 240p).

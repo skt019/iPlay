@@ -127,6 +127,7 @@ public class MusicPlaybackService extends Service {
             float speed,
             int resumePosMs,
             boolean autoPlay) {
+        PlayerActivity.dismissPipIfActive();
         synchronized (pendingUris) {
             pendingUris.clear();
             pendingTitles.clear();
@@ -673,6 +674,13 @@ public class MusicPlaybackService extends Service {
         }
     }
 
+    public void setVolumeBoostPercent(int pct) {
+        if (atmosEngine != null) atmosEngine.setVolumeBoostPct(pct);
+        if (mediaPlayer != null) {
+            mediaPlayer.setSoftwareVolumePercent(pct);
+        }
+    }
+
     public int getDuration() {
         try {
             return (isPrepared && mediaPlayer != null) ? Math.max(0, mediaPlayer.getDuration()) : 0;
@@ -852,6 +860,7 @@ public class MusicPlaybackService extends Service {
                     if (sid > 0) atmosEngine.attachToSession(sid);
                     atmosEngine.setSpatial8dMode(settings != null && settings.isSpatial8dEnabled());
                     atmosEngine.applySpeakerBalance(p);
+                    p.setSoftwareVolumePercent(atmosEngine.getVolumeBoostPct());
                 }
                 updateSpatial8dLoop();
                 applySpeed();
@@ -887,9 +896,16 @@ public class MusicPlaybackService extends Service {
                 notifyMiniBar();
                 if (uiListener != null) {
                     uiListener.onPrepared(dur);
-                    uiListener.onPlayStateChanged(true);
+                    uiListener.onPlayStateChanged(shouldStart);
                 }
                 PartySyncManager.onLiveServiceEvent(MusicPlaybackService.this);
+            }
+
+            @Override
+            public void onPlayStateChanged(boolean playing) {
+                updateNotificationAndSession();
+                notifyMiniBar();
+                if (uiListener != null) uiListener.onPlayStateChanged(playing);
             }
 
             @Override
@@ -952,6 +968,7 @@ public class MusicPlaybackService extends Service {
                 saveCurrentPosition();
                 updateNotificationAndSession();
                 notifyPlayState(false);
+                notifyMiniBar();
                 PartySyncManager.onLiveServiceEvent(this);
             } else {
                 int dur = getDuration();
@@ -971,6 +988,7 @@ public class MusicPlaybackService extends Service {
                 }
                 updateNotificationAndSession();
                 notifyPlayState(true);
+                notifyMiniBar();
                 PartySyncManager.onLiveServiceEvent(this);
             }
         } catch (Throwable ignored) {}

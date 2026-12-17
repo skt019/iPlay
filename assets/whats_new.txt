@@ -1,3 +1,3 @@
-Fixed IPTV live channel stuttering & buffering: IPTV/HLS streams now run through LibVLC HW+ with 3.2s network/live caching, Android AudioTrack timing, adaptive bitrate logic, frame-jitter smoothing, and silent mid-stream auto-reconnect.
-Added 🌐 App Language selector in Settings (English, हिन्दी, বাংলা, मराठी, தமிழ், తెలుగు, Español, العربية) with live UI refresh across Settings, navigation, and player controls.
-Includes all v10.09.1 store-compliance and file-deletion improvements.
+Fixed Mini-Player & Picture-in-Picture (PiP) sync: PiP Play/Pause icon and notification/mini-bar now sync immediately on tap or state change, PiP dismisses cleanly when closed or when playback starts in the app, and stale audio mini-bar clears when playing video.
+Added 🔊 Volume Booster (100%–200%) right in the player quick bar and overflow menu with live slider & quick presets (Off, 125%, 150%, 175%, 200% MAX).
+Includes all v10.09.4 IPTV fast-start, single-channel deduplication, and 240p–1080p quality selector upgrades.

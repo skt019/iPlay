@@ -242,11 +242,6 @@ public class SettingsActivity extends Activity {
         if (titleTv != null) titleTv.setText(AppLang.tr(this, getCategoryTitle(currentCategory)));
 
         if (currentCategory == CAT_HOME) {
-            addActionRow("🌐 App Language",
-                    "Current: " + settings.getAppLanguageLabel(),
-                    new Runnable() {
-                        @Override public void run() { showAppLanguageDialog(); }
-                    });
             final String[] aspectLabels = {"Auto Fit", "Full Screen", "16:9", "4:3", "Crop Fill"};
             int curAspect = Math.max(0, Math.min(aspectLabels.length - 1, settings.getDefaultAspect()));
             String soundSummary = (atmosEngine.isAtmosEnabled()
@@ -276,6 +271,11 @@ public class SettingsActivity extends Activity {
             addCategoryHubCard(CAT_LIBRARY, "📚", "LIBRARY", libSummary, "#10B981", "#059669");
             addCategoryHubCard(CAT_STORAGE_BATTERY, "🔋", "STORAGE & BATTERY", storSummary, "#22C55E", "#0D9488");
             addCategoryHubCard(CAT_IPTV, "📺", "LIVE IPTV (INDIA & CUSTOM M3U)", iptvSummary, "#EF4444", "#F97316");
+            addActionRow("🌐 App Language",
+                    "Current: " + settings.getAppLanguageLabel(),
+                    new Runnable() {
+                        @Override public void run() { showAppLanguageDialog(); }
+                    });
             addCategoryHubCard(CAT_UPDATES, "🚀", "APP UPDATES (GITHUB)", updSummary, "#38BDF8", "#10B981");
 
             addFooter();
