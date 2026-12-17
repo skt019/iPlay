@@ -2,9 +2,13 @@ package com.buddyapps.iplay;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.UiModeManager;
+import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
@@ -51,7 +55,27 @@ public final class UpdateChecker {
         public String notes;
         public String htmlUrl;
         public String apkUrl;
+        public String apkName;
+        public boolean isTvBuild;
         public long sizeBytes;
+    }
+
+    public static boolean isTvDevice(Context ctx) {
+        if (ctx == null) return false;
+        try {
+            UiModeManager umm = (UiModeManager) ctx.getSystemService(Context.UI_MODE_SERVICE);
+            if (umm != null && umm.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION) {
+                return true;
+            }
+        } catch (Throwable ignored) {}
+        try {
+            PackageManager pm = ctx.getPackageManager();
+            if (pm != null && pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+                    && !pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)) {
+                return true;
+            }
+        } catch (Throwable ignored) {}
+        return false;
     }
 
     public static void autoCheckOnLaunch(Activity activity) {
@@ -68,11 +92,12 @@ public final class UpdateChecker {
         if (manual) {
             Toast.makeText(activity, "Checking GitHub for iPlay updates…", Toast.LENGTH_SHORT).show();
         }
+        final boolean isTv = isTvDevice(activity);
         new Thread(new Runnable() {
             @Override
             public void run() {
                 final String localVer = getInstalledVersionName(activity);
-                final ReleaseInfo latest = fetchLatestRelease();
+                final ReleaseInfo latest = fetchLatestRelease(isTv);
                 handler.post(new Runnable() {
                     @Override
                     public void run() {
@@ -107,7 +132,7 @@ public final class UpdateChecker {
         return "3.7";
     }
 
-    private static ReleaseInfo fetchLatestRelease() {
+    private static ReleaseInfo fetchLatestRelease(boolean isTv) {
         HttpURLConnection conn = null;
         try {
             URL url = new URL(LATEST_API_URL);
@@ -137,6 +162,14 @@ public final class UpdateChecker {
                 info.notes = "A new iPlay update is ready to download from GitHub.";
             }
             info.htmlUrl = obj.optString("html_url", RELEASES_URL);
+            info.isTvBuild = isTv;
+
+            String mobileUrl = null;
+            String mobileName = null;
+            long mobileSize = 0L;
+            String tvUrl = null;
+            String tvName = null;
+            long tvSize = 0L;
 
             JSONArray assets = obj.optJSONArray("assets");
             if (assets != null) {
@@ -144,13 +177,34 @@ public final class UpdateChecker {
                     JSONObject a = assets.optJSONObject(i);
                     if (a == null) continue;
                     String name = a.optString("name", "");
+                    String lower = name.toLowerCase(java.util.Locale.US);
                     String dl = a.optString("browser_download_url", "");
-                    if (name.toLowerCase().endsWith(".apk") && !dl.isEmpty()) {
-                        info.apkUrl = dl;
-                        info.sizeBytes = a.optLong("size", 0L);
-                        break;
+                    if (!lower.endsWith(".apk") || dl.isEmpty()) continue;
+                    long sz = a.optLong("size", 0L);
+                    boolean looksTv = lower.contains("-tv") || lower.contains("_tv");
+                    if (looksTv) {
+                        if (tvUrl == null) {
+                            tvUrl = dl;
+                            tvName = name;
+                            tvSize = sz;
+                        }
+                    } else {
+                        if (mobileUrl == null) {
+                            mobileUrl = dl;
+                            mobileName = name;
+                            mobileSize = sz;
+                        }
                     }
                 }
+            }
+            if (isTv) {
+                info.apkUrl = tvUrl != null ? tvUrl : mobileUrl;
+                info.apkName = tvName != null ? tvName : mobileName;
+                info.sizeBytes = tvUrl != null ? tvSize : mobileSize;
+            } else {
+                info.apkUrl = mobileUrl != null ? mobileUrl : tvUrl;
+                info.apkName = mobileName != null ? mobileName : tvName;
+                info.sizeBytes = mobileUrl != null ? mobileSize : tvSize;
             }
             return info;
         } catch (Throwable ignored) {
@@ -214,7 +268,7 @@ public final class UpdateChecker {
         hdrRow.addView(logoIv);
 
         TextView hdr = new TextView(activity);
-        hdr.setText("iPlay v" + info.versionName + " Available");
+        hdr.setText((info.isTvBuild ? "iPlay TV v" : "iPlay v") + info.versionName + " Available");
         hdr.setTextColor(UiHelper.TEXT_PRIMARY);
         hdr.setTextSize(17);
         hdr.setTypeface(null, Typeface.BOLD);
@@ -224,8 +278,9 @@ public final class UpdateChecker {
         String sizeStr = info.sizeBytes > 0
                 ? String.format("%.1f MB", info.sizeBytes / (1024f * 1024f))
                 : "GitHub APK";
+        String editionLabel = info.isTvBuild ? "Android TV APK" : "Mobile APK";
         TextView sub = new TextView(activity);
-        sub.setText("Installed: v" + localVer + "  •  New APK: " + sizeStr);
+        sub.setText("Installed: v" + localVer + "  •  " + editionLabel + ": " + sizeStr);
         sub.setTextColor(UiHelper.TEXT_SECONDARY);
         sub.setTextSize(12);
         LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(

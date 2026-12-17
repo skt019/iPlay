@@ -1,5 +1,2 @@
-Resolved #14: Live Radio now displays current track/artist metadata and track artwork (with station logo fallback) across the player and notification.
-Fixed #15: Pausing or stopping live radio playback now cleanly stops and finalizes active radio recordings.
-Resolved #16: Active/last audio playback session and Mini Player bar now restore after reopening the app until explicitly closed.
-Resolved #17: Replaced inline video preview with lightweight top-to-bottom multi-frame animated thumbnails across video cards.
-Resolved #18: Responsive tablet & landscape grid scaling, 16:9 card proportions, and balanced chrome spacing.
+Smart per-device auto-updates: Android TV devices automatically download the iPlay TV APK (iPlay-TV-v*.apk), while phones and tablets automatically download the Mobile APK (iPlay-v*.apk).
+Includes all recent v10.08.8 improvements: live radio track/artwork sync, pause-synced recording, Mini Player session restore, multi-frame animated thumbnails, and responsive tablet grids.
