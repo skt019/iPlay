@@ -58,6 +58,7 @@ public class SettingsActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         settings = new SettingsStore(this);
+        AppLang.applyLocale(this);
         atmosEngine = new DolbyAudioEngine(this);
         iptvStore = new IptvStore(this);
         buildUi();
@@ -206,14 +207,14 @@ public class SettingsActivity extends Activity {
         col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView tTv = new TextView(this);
-        tTv.setText(title);
+        tTv.setText(AppLang.tr(this, title));
         tTv.setTextColor(UiHelper.TEXT_PRIMARY);
         tTv.setTextSize(14.5f);
         tTv.setTypeface(null, Typeface.BOLD);
         col.addView(tTv);
 
         TextView sTv = new TextView(this);
-        sTv.setText(summary);
+        sTv.setText(AppLang.tr(this, summary));
         sTv.setTextColor(UiHelper.TEXT_SECONDARY);
         sTv.setTextSize(11.5f);
         LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
@@ -238,9 +239,14 @@ public class SettingsActivity extends Activity {
 
     private void populateSettings() {
         contentList.removeAllViews();
-        if (titleTv != null) titleTv.setText(getCategoryTitle(currentCategory));
+        if (titleTv != null) titleTv.setText(AppLang.tr(this, getCategoryTitle(currentCategory)));
 
         if (currentCategory == CAT_HOME) {
+            addActionRow("🌐 App Language",
+                    "Current: " + settings.getAppLanguageLabel(),
+                    new Runnable() {
+                        @Override public void run() { showAppLanguageDialog(); }
+                    });
             final String[] aspectLabels = {"Auto Fit", "Full Screen", "16:9", "4:3", "Crop Fill"};
             int curAspect = Math.max(0, Math.min(aspectLabels.length - 1, settings.getDefaultAspect()));
             String soundSummary = (atmosEngine.isAtmosEnabled()
@@ -371,6 +377,12 @@ public class SettingsActivity extends Activity {
                         @Override public void onToggle(boolean on) { settings.setShuffle(on); }
                     });
         } else if (currentCategory == CAT_UI_THEMES) {
+            addSectionHeader("Language & Appearance");
+            addActionRow("🌐 App Language",
+                    "Current: " + settings.getAppLanguageLabel(),
+                    new Runnable() {
+                        @Override public void run() { showAppLanguageDialog(); }
+                    });
             addSectionHeader("Themes & Player Appearance");
             addActionRow("🎨 App Theme Studio",
                     "Current: " + settings.getTheme() + " • Visual wireframe theme cards (15 themes)",
@@ -1313,7 +1325,7 @@ public class SettingsActivity extends Activity {
         row.addView(bar);
 
         TextView tv = new TextView(this);
-        tv.setText(title.toUpperCase());
+        tv.setText(AppLang.tr(this, title).toUpperCase());
         tv.setTextSize(11);
         tv.setTypeface(null, Typeface.BOLD);
         tv.setTextColor(UiHelper.ACCENT);
@@ -1425,7 +1437,8 @@ public class SettingsActivity extends Activity {
         String lo = title != null ? title.toLowerCase() : "";
         String sym = null;
         String c1 = "#38BDF8", c2 = "#2563EB";
-        if (lo.contains("music shar")) { sym = "🎧"; c1 = "#EC4899"; c2 = "#8B5CF6"; }
+        if (lo.contains("language")) { sym = "🌐"; c1 = "#0EA5E9"; c2 = "#10B981"; }
+        else if (lo.contains("music shar")) { sym = "🎧"; c1 = "#EC4899"; c2 = "#8B5CF6"; }
         else if (lo.contains("amoled") || lo.contains("dark black")) { sym = "🌑"; c1 = "#1E293B"; c2 = "#09090B"; }
         else if (lo.contains("theme")) { sym = "🎨"; c1 = "#F59E0B"; c2 = "#EC4899"; }
         else if (lo.contains("clock") || lo.contains("battery")) { sym = "🕒"; c1 = "#06B6D4"; c2 = "#3B82F6"; }
@@ -1477,14 +1490,14 @@ public class SettingsActivity extends Activity {
         col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView tTv = new TextView(this);
-        tTv.setText(title);
+        tTv.setText(AppLang.tr(this, title));
         tTv.setTextColor(UiHelper.TEXT_PRIMARY);
         tTv.setTextSize(14);
         tTv.setTypeface(null, Typeface.BOLD);
         col.addView(tTv);
 
         TextView sTv = new TextView(this);
-        sTv.setText(sub);
+        sTv.setText(AppLang.tr(this, sub));
         sTv.setTextColor(UiHelper.TEXT_SECONDARY);
         sTv.setTextSize(12);
         col.addView(sTv);
@@ -1512,14 +1525,14 @@ public class SettingsActivity extends Activity {
         col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView tTv = new TextView(this);
-        tTv.setText(title);
+        tTv.setText(AppLang.tr(this, title));
         tTv.setTextColor(UiHelper.TEXT_PRIMARY);
         tTv.setTextSize(14);
         tTv.setTypeface(null, Typeface.BOLD);
         col.addView(tTv);
 
         final TextView vTv = new TextView(this);
-        vTv.setText(currentVal);
+        vTv.setText(AppLang.tr(this, currentVal));
         vTv.setTextColor(UiHelper.ACCENT);
         vTv.setTextSize(12);
         col.addView(vTv);
@@ -1535,7 +1548,7 @@ public class SettingsActivity extends Activity {
             @Override
             public void onClick(View v) {
                 new AlertDialog.Builder(SettingsActivity.this)
-                        .setTitle(title)
+                        .setTitle(AppLang.tr(SettingsActivity.this, title))
                         .setItems(options, new DialogInterface.OnClickListener() {
                             @Override
                             public void onClick(DialogInterface dialog, int which) {
@@ -1549,6 +1562,30 @@ public class SettingsActivity extends Activity {
         contentList.addView(card);
     }
 
+    private void showAppLanguageDialog() {
+        final String cur = settings.getAppLanguage();
+        final String[] display = new String[SettingsStore.LANG_LABELS.length];
+        for (int i = 0; i < SettingsStore.LANG_CODES.length; i++) {
+            boolean sel = SettingsStore.LANG_CODES[i].equals(cur);
+            display[i] = SettingsStore.LANG_LABELS[i] + (sel ? "  ✓" : "");
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(AppLang.tr(this, "App Language"))
+                .setItems(display, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        String code = SettingsStore.LANG_CODES[which];
+                        settings.setAppLanguage(code);
+                        AppLang.applyLocale(SettingsActivity.this);
+                        Toast.makeText(SettingsActivity.this,
+                                AppLang.tr(SettingsActivity.this, "Language updated")
+                                        + " • " + SettingsStore.LANG_LABELS[which],
+                                Toast.LENGTH_SHORT).show();
+                        populateSettings();
+                    }
+                })
+                .show();
+    }
+
     private void addActionRow(String title, String sub, final Runnable action) {
         LinearLayout card = makeRowCard();
         addRowColorBadge(card, title);
@@ -1557,14 +1594,14 @@ public class SettingsActivity extends Activity {
         col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView tTv = new TextView(this);
-        tTv.setText(title);
+        tTv.setText(AppLang.tr(this, title));
         tTv.setTextColor(UiHelper.TEXT_PRIMARY);
         tTv.setTextSize(14);
         tTv.setTypeface(null, Typeface.BOLD);
         col.addView(tTv);
 
         TextView sTv = new TextView(this);
-        sTv.setText(sub);
+        sTv.setText(AppLang.tr(this, sub));
         sTv.setTextColor(UiHelper.TEXT_SECONDARY);
         sTv.setTextSize(12);
         col.addView(sTv);

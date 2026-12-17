@@ -178,6 +178,7 @@ public class MainActivity extends Activity {
     private final List<VideoItem> pendingPrivateVaultCopies = new ArrayList<>();
     private String searchQuery = "";
     private String appliedTheme = "";
+    private String appliedLang = "";
     private boolean hasLoadedLibrary = false;
     private boolean lastAllFilesGranted = false;
     private boolean welcomeShownThisLaunch = false;
@@ -288,6 +289,8 @@ public class MainActivity extends Activity {
         refreshVisibleNavTabs();
         if (!visibleNavTabs.contains(activeTab)) activeTab = visibleNavTabs.isEmpty() ? TAB_RECENT : visibleNavTabs.get(0);
         appliedTheme = settings.getTheme();
+        appliedLang = settings.getAppLanguage();
+        AppLang.applyLocale(this);
         UiHelper.applyTheme(this);
         buildUi();
         UiHelper.enableFullDisplayWindow(this);
@@ -467,8 +470,10 @@ public class MainActivity extends Activity {
         if (!navSignature.equals(bottomNavSignature)) {
             rebuildBottomNav();
         }
-        if (!settings.getTheme().equals(appliedTheme)) {
+        if (!settings.getTheme().equals(appliedTheme) || !settings.getAppLanguage().equals(appliedLang)) {
             appliedTheme = settings.getTheme();
+            appliedLang = settings.getAppLanguage();
+            AppLang.applyLocale(this);
             UiHelper.applyTheme(this);
             buildUi();
         }
@@ -634,13 +639,14 @@ public class MainActivity extends Activity {
             tabItem.setLayoutParams(tiLp);
             tabItem.setFocusable(true);
             tabItem.setFocusableInTouchMode(false);
-            tabItem.setContentDescription(labelForTab(tabId));
+            String dispLabel = AppLang.tr(this, labelForTab(tabId));
+            tabItem.setContentDescription(dispLabel);
             Nav3dIconView icon = new Nav3dIconView(this, tabId);
             icon.setLayoutParams(new LinearLayout.LayoutParams(
                     UiHelper.dp(this, 28), UiHelper.dp(this, 25)));
             tabItem.addView(icon);
             TextView label = new TextView(this);
-            label.setText(labelForTab(tabId));
+            label.setText(dispLabel);
             label.setTextSize(9.8f);
             label.setGravity(Gravity.CENTER);
             label.setSingleLine(true);
@@ -1298,6 +1304,8 @@ public class MainActivity extends Activity {
         refreshViewModeButton();
         rebuildSubHeader();
         rebuildVisibleRows();
+        AppLang.applyToViewTree(this, searchControlRow);
+        AppLang.applyToViewTree(this, multiSelectBar);
         if (contentFrame != null) {
             contentFrame.animate().cancel();
             contentFrame.setAlpha(0.78f);
@@ -1733,6 +1741,8 @@ public class MainActivity extends Activity {
         refreshViewModeButton();
         rebuildSubHeader();
         rebuildVisibleRows();
+        AppLang.applyToViewTree(this, searchControlRow);
+        AppLang.applyToViewTree(this, multiSelectBar);
         if (contentFrame != null) {
             contentFrame.animate().cancel();
             contentFrame.setAlpha(0.78f);
@@ -1837,12 +1847,12 @@ public class MainActivity extends Activity {
     private void rebuildSubHeader() {
         subHeaderBox.removeAllViews();
         if (searchEt != null) {
-            if (activeTab == TAB_MUSIC) searchEt.setHint("Search songs, artists, or albums…");
-            else if (activeTab == TAB_IPTV) searchEt.setHint("Search channels or groups…");
-            else if (activeTab == TAB_RADIO) searchEt.setHint("Search global radio stations by name…");
-            else if (activeTab == TAB_FOLDERS) searchEt.setHint("Search folders or media…");
-            else if (activeTab == TAB_PLAYLISTS) searchEt.setHint("Search playlists or media…");
-            else searchEt.setHint("Search videos, music, or folders…");
+            if (activeTab == TAB_MUSIC) searchEt.setHint(AppLang.tr(this, "Search songs, artists, or albums…"));
+            else if (activeTab == TAB_IPTV) searchEt.setHint(AppLang.tr(this, "Search channels or groups…"));
+            else if (activeTab == TAB_RADIO) searchEt.setHint(AppLang.tr(this, "Search global radio stations by name…"));
+            else if (activeTab == TAB_FOLDERS) searchEt.setHint(AppLang.tr(this, "Search folders or media…"));
+            else if (activeTab == TAB_PLAYLISTS) searchEt.setHint(AppLang.tr(this, "Search playlists or media…"));
+            else searchEt.setHint(AppLang.tr(this, "Search videos, music, or folders…"));
         }
 
         if (activeTab == TAB_RECENT) {
@@ -1851,7 +1861,7 @@ public class MainActivity extends Activity {
             String[] fLabels = {"All Recent", "Downloads", "7 Days", "Today"};
             for (int i = 0; i < 4; i++) {
                 final int idx = i;
-                TextView p = UiHelper.makePill(this, fLabels[i], recentFilter == idx);
+                TextView p = UiHelper.makePill(this, AppLang.tr(this, fLabels[i]), recentFilter == idx);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                         0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
                 if (i > 0) lp.leftMargin = UiHelper.dp(this, 6);
@@ -4451,6 +4461,8 @@ public class MainActivity extends Activity {
         }
         rebuildSubHeader();
         rebuildVisibleRows();
+        AppLang.applyToViewTree(this, searchControlRow);
+        AppLang.applyToViewTree(this, multiSelectBar);
     }
 
     private void showPickPlaylistDialog(final VideoItem item) {
@@ -6047,6 +6059,8 @@ public class MainActivity extends Activity {
         Toast.makeText(this, "🔒 Private Vault Locked", Toast.LENGTH_SHORT).show();
         rebuildSubHeader();
         rebuildVisibleRows();
+        AppLang.applyToViewTree(this, searchControlRow);
+        AppLang.applyToViewTree(this, multiSelectBar);
     }
 
     private EditText makeFourDigitPinInput(String hint) {
@@ -7193,6 +7207,8 @@ public class MainActivity extends Activity {
         refreshViewModeButton();
         rebuildSubHeader();
         rebuildVisibleRows();
+        AppLang.applyToViewTree(this, searchControlRow);
+        AppLang.applyToViewTree(this, multiSelectBar);
     }
 
     @Override

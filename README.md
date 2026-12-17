@@ -27,7 +27,7 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 
 ## Contents
 
-- [Latest Release — v10.09.1](#latest-release--v10091)
+- [Latest Release — v10.09.2](#latest-release--v10092)
 - [Android Download](#android-download)
 - [Why Choose iPlay Pro?](#why-choose-iplay-pro)
 - [App Highlights](#app-highlights)
@@ -37,20 +37,19 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 
 ---
 
-## Latest Release — v10.09.1
+## Latest Release — v10.09.2
 
-**iPlay v10.09.1** fixes store review compliance around post-install update checks and includes all v10.09.0 upgrades:
+**iPlay v10.09.2** makes live IPTV channels play smoothly without stuttering and adds an in-Settings App Language selector:
 
-- **Store-Compliant Update Check Timing:** automatic GitHub update checks now wait a 24-hour grace period after installation/update with a daily cooldown, so the app never prompts for an update immediately after installation. Manual **Check for Updates Now** in Settings remains instant.
-- **Crash-Free File & Video Delete:** safely handles `content://media`, direct `file://` (e.g. `.rmvb`), and SAF document URIs without throwing `IllegalArgumentException`.
-- **In-Grid Multi-Select & Batch Delete:** tap `☑ Select` or long-press any item → `☑ Multi-Select & Delete` to pick multiple videos/music files (or Select All) and delete them at once.
-- **Device-Aware Auto-Updates:** Android TV continues routing to the TV APK and mobile devices to the Mobile APK.
+- **Smooth IPTV Playback Fix:** live HTTP/HLS IPTV channels now use LibVLC HW+ with `android_audiotrack` timing, 3.2s network/live caching, `:adaptive-logic=rate`, frame-jitter smoothing, and silent mid-stream auto-reconnect.
+- **App Language Selector in Settings:** switch UI language cleanly between English, हिन्दी (Hindi), বাংলা (Bengali), मराठी (Marathi), தமிழ் (Tamil), తెలుగు (Telugu), Español, and العربية right in Settings.
+- **Includes v10.09.1 & v10.09.0 Upgrades:** 24h post-install update check grace period, crash-free file/video delete, and in-grid Multi-Select & Multi-Delete.
 
 ## Android Download
 
 <div align="center">
 
-<a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.09.1.apk"><img src="assets/badges/badge_apk.svg" alt="Direct APK" height="54" /></a>
+<a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.09.2.apk"><img src="assets/badges/badge_apk.svg" alt="Direct APK" height="54" /></a>
 <a href="https://github.com/skt019/iPlay/releases/latest"><img src="assets/badges/badge_github.svg" alt="GitHub Releases" height="54" /></a>
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.buddyapps.iplay%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fskt019%2FiPlay%22%2C%22author%22%3A%22skt019%22%2C%22name%22%3A%22iPlay%22%7D"><img src="assets/badges/badge_obtainium.png" alt="Obtainium" height="54" /></a>
 <a href="https://orionstore.pages.dev/"><img src="assets/badges/badge_orion.svg" alt="Orion Store" height="54" /></a>
@@ -62,26 +61,26 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 Tap a platform name to see its current download status. Only builds that actually exist are offered.
 
 <details>
-<summary><img src="assets/platforms/android.svg" alt="" width="24" /> <strong> Android phone &amp; tablet — Available (v10.09.1)</strong></summary>
+<summary><img src="assets/platforms/android.svg" alt="" width="24" /> <strong> Android phone &amp; tablet — Available (v10.09.2)</strong></summary>
 
 ARM64 APK for Android 8.0 and newer (targetSdkVersion 36).
 
-[Download APK](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.09.1.apk) · [All Android releases](https://github.com/skt019/iPlay/releases)
+[Download APK](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.09.2.apk) · [All Android releases](https://github.com/skt019/iPlay/releases)
 </details>
 
 <details>
-<summary><img src="assets/platforms/android-tv.svg" alt="" width="24" /> <strong> Android TV — Leanback build (v10.09.1)</strong></summary>
+<summary><img src="assets/platforms/android-tv.svg" alt="" width="24" /> <strong> Android TV — Leanback build (v10.09.2)</strong></summary>
 
 ARM64 APK with Leanback launcher entry and basic D-pad playback controls.
 
-[Download Android TV APK](https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v10.09.1.apk) · [All releases](https://github.com/skt019/iPlay/releases)
+[Download Android TV APK](https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v10.09.2.apk) · [All releases](https://github.com/skt019/iPlay/releases)
 </details>
 
 
 | Platform | Status |
 | :--- | :--- |
-| Direct APK | Live — v10.09.1 |
-| GitHub Releases | Live — v10.09.1 |
+| Direct APK | Live — v10.09.2 |
+| GitHub Releases | Live — v10.09.2 |
 | Official Website | [Live — skt019.github.io/iPlay](https://skt019.github.io/iPlay/) |
 | Obtainium | Live |
 | Aptoide Connect | Submitted — Pending review |

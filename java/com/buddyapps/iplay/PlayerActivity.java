@@ -796,6 +796,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         super.onCreate(savedInstanceState);
 
         settings = new SettingsStore(this);
+        AppLang.applyLocale(this);
         playlistStore = new PlaylistStore(this);
         UiHelper.applyTheme(this);
         ThumbnailLoader.setPaused(false);
@@ -5078,7 +5079,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         iptvPlayStartMs = System.currentTimeMillis();
         if (iptvLoadingBox != null) {
             if (isHttpLive && !isInPipMode()) {
-                if (iptvLoadingTv != null) iptvLoadingTv.setText("📡 Connecting " + curTitle + "…");
+                if (iptvLoadingTv != null) iptvLoadingTv.setText(AppLang.tr(this, "📡 Connecting " + curTitle + "…"));
                 iptvLoadingBox.setVisibility(View.VISIBLE);
             } else {
                 iptvLoadingBox.setVisibility(View.GONE);
@@ -5095,7 +5096,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                             return;
                         }
                         if (buffering) {
-                            if (iptvLoadingTv != null) iptvLoadingTv.setText("📡 Buffering…");
+                            if (iptvLoadingTv != null) iptvLoadingTv.setText(AppLang.tr(PlayerActivity.this, "📡 Buffering…"));
                             iptvLoadingBox.setVisibility(View.VISIBLE);
                         } else if (isPrepared) {
                             iptvLoadingBox.setVisibility(View.GONE);
@@ -5265,7 +5266,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     long elapsed = Math.max(0L, System.currentTimeMillis() - iptvPlayStartMs);
                     long delayMs = Math.max(0L, 5000L - elapsed);
                     if (iptvLoadingBox != null && delayMs > 0L) {
-                        if (iptvLoadingTv != null) iptvLoadingTv.setText("📡 Checking stream…");
+                        if (iptvLoadingTv != null) iptvLoadingTv.setText(AppLang.tr(PlayerActivity.this, "📡 Checking stream…"));
                         iptvLoadingBox.setVisibility(View.VISIBLE);
                     }
                     final UniversalPlayer failedPlayer = p;
@@ -5290,7 +5291,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         updateQualityChipLabel();
         updateAutoBrightnessUi();
         if (isHttpLive) {
-            handler.postDelayed(iptvTimeoutRunnable, 8800L);
+            handler.postDelayed(iptvTimeoutRunnable, 12500L);
         }
         mediaPlayer.openAndPrepareAsync(uriStr);
     }
@@ -6149,7 +6150,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             for (UniversalPlayer.TrackOption t : tracks) {
                 if ((t.language != null && t.language.toLowerCase(Locale.US).startsWith(targetCode))
                         || (t.label != null && t.label.toLowerCase(Locale.US).contains(targetCode))) {
-                    mp.selectAudioTrack(t.id);
+                    if (!t.selected) mp.selectAudioTrack(t.id);
                     return;
                 }
             }
@@ -6271,7 +6272,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 outW = Math.round(containerH * targetRatio);
             }
         }
-        videoTextureView.setLayoutParams(new FrameLayout.LayoutParams(outW, outH, Gravity.CENTER));
+        ViewGroup.LayoutParams curLp = videoTextureView.getLayoutParams();
+        if (curLp == null || curLp.width != outW || curLp.height != outH) {
+            videoTextureView.setLayoutParams(new FrameLayout.LayoutParams(outW, outH, Gravity.CENTER));
+        }
         if (mediaPlayer != null) {
             mediaPlayer.setSurfaceContainerSize(outW, outH);
             mediaPlayer.setDisplayAspectMode(stretchFull || fixedBoxRatio, outW, outH);

@@ -1,0 +1,3 @@
+Fixed IPTV live channel stuttering & buffering: IPTV/HLS streams now run through LibVLC HW+ with 3.2s network/live caching, Android AudioTrack timing, adaptive bitrate logic, frame-jitter smoothing, and silent mid-stream auto-reconnect.
+Added 🌐 App Language selector in Settings (English, हिन्दी, বাংলা, मराठी, தமிழ், తెలుగు, Español, العربية) with live UI refresh across Settings, navigation, and player controls.
+Includes all v10.09.1 store-compliance and file-deletion improvements.

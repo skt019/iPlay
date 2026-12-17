@@ -58,6 +58,20 @@ public class SettingsStore {
     };
 
     public static final String REPEAT_OFF = "Off";
+
+    public static final String[] LANG_CODES = {
+            "en", "hi", "bn", "mr", "ta", "te", "es", "ar"
+    };
+    public static final String[] LANG_LABELS = {
+            "English",
+            "हिन्दी (Hindi)",
+            "বাংলা (Bengali)",
+            "मराठी (Marathi)",
+            "தமிழ் (Tamil)",
+            "తెలుగు (Telugu)",
+            "Español (Spanish)",
+            "العربية (Arabic)"
+    };
     public static final String REPEAT_ALL = "Repeat All";
     public static final String REPEAT_ONE = "Repeat One";
     public static final String[] REPEAT_MODES = {REPEAT_OFF, REPEAT_ALL, REPEAT_ONE};
@@ -187,6 +201,18 @@ public class SettingsStore {
 
     public boolean isAutoUpdateEnabled() { return prefs.getBoolean("auto_update_enabled", true); }
     public void setAutoUpdateEnabled(boolean b) { prefs.edit().putBoolean("auto_update_enabled", b).apply(); }
+
+    public String getAppLanguage() { return prefs.getString("app_language", "en"); }
+    public void setAppLanguage(String code) {
+        prefs.edit().putString("app_language", (code == null || code.isEmpty()) ? "en" : code).apply();
+    }
+    public String getAppLanguageLabel() {
+        String code = getAppLanguage();
+        for (int i = 0; i < LANG_CODES.length; i++) {
+            if (LANG_CODES[i].equals(code)) return LANG_LABELS[i];
+        }
+        return LANG_LABELS[0];
+    }
 
     public long getFirstLaunchTimestamp(long now) {
         long ts = prefs.getLong("first_launch_ts", 0L);
