@@ -76,6 +76,10 @@ public class UniversalPlayer {
         void onBuffering(boolean buffering);
     }
 
+    public interface MetadataListener {
+        void onStreamMetadata(String nowPlaying, String title, String artist, String artworkUrl);
+    }
+
     public static final class TrackOption {
         public final int id;
         public final String label;
@@ -140,6 +144,7 @@ public class UniversalPlayer {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private Callbacks callbacks;
     private BufferingListener bufferingListener;
+    private MetadataListener metadataListener;
 
     private MediaPlayer sysMp;
     private org.videolan.libvlc.MediaPlayer vlcMp;
@@ -228,6 +233,10 @@ public class UniversalPlayer {
 
     public void setBufferingListener(BufferingListener bl) {
         this.bufferingListener = bl;
+    }
+
+    public void setMetadataListener(MetadataListener ml) {
+        this.metadataListener = ml;
     }
 
     public void setWakeLockEnabled(boolean enabled) {
@@ -980,6 +989,26 @@ public class UniversalPlayer {
             DolbyAudioEngine initEng = new DolbyAudioEngine(appCtx);
             DolbyAudioEngine.addVlcAudioFilterOptions(media, initEng);
             activeVlcAudioFilterSig = DolbyAudioEngine.getVlcFilterSignature(initEng);
+            final Media vlcMediaRef = media;
+            media.setEventListener(new IMedia.EventListener() {
+                @Override
+                public void onEvent(IMedia.Event event) {
+                    if (released || metadataListener == null || vlcMp == null) return;
+                    if (event.type == IMedia.Event.MetaChanged) {
+                        final String np = vlcMediaRef.getMeta(IMedia.Meta.NowPlaying);
+                        final String t = vlcMediaRef.getMeta(IMedia.Meta.Title);
+                        final String a = vlcMediaRef.getMeta(IMedia.Meta.Artist);
+                        final String art = vlcMediaRef.getMeta(IMedia.Meta.ArtworkURL);
+                        mainHandler.post(new Runnable() {
+                            @Override public void run() {
+                                if (!released && metadataListener != null) {
+                                    metadataListener.onStreamMetadata(np, t, a, art);
+                                }
+                            }
+                        });
+                    }
+                }
+            });
             vlcMp.setMedia(media);
             media.release();
 

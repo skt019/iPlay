@@ -551,8 +551,8 @@ public class SettingsActivity extends Activity {
             });
         } else if (currentCategory == CAT_LIBRARY) {
             addSectionHeader("Library Scan & Filters");
-            addSwitchRow("Inline Video Preview",
-                    "Auto-play muted preview on visible video cards before opening",
+            addSwitchRow("Animated Video Thumbnails",
+                    "Show top-to-bottom multi-frame thumbnail previews on video cards",
                     settings.isVideoPreviewEnabled(), new SwitchCb() {
                         @Override public void onToggle(boolean on) { settings.setVideoPreviewEnabled(on); }
                     });

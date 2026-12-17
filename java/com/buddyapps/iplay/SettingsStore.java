@@ -195,13 +195,23 @@ public class SettingsStore {
     public void setLastSeenVersionCode(int code) { prefs.edit().putInt("last_seen_version_code", code).apply(); }
 
     public int getTabViewColumns(int tabIndex, int defaultCols) {
-        int val = prefs.getInt("tab_view_cols_" + tabIndex, defaultCols);
+        return getTabViewColumns(tabIndex, defaultCols, false);
+    }
+
+    public int getTabViewColumns(int tabIndex, int defaultCols, boolean wideScreen) {
+        String key = wideScreen ? ("tab_view_cols_w_" + tabIndex) : ("tab_view_cols_" + tabIndex);
+        int val = prefs.getInt(key, defaultCols);
         return Math.max(1, Math.min(4, val));
     }
 
     public void setTabViewColumns(int tabIndex, int cols) {
+        setTabViewColumns(tabIndex, cols, false);
+    }
+
+    public void setTabViewColumns(int tabIndex, int cols, boolean wideScreen) {
         int clamped = Math.max(1, Math.min(4, cols));
-        prefs.edit().putInt("tab_view_cols_" + tabIndex, clamped).apply();
+        String key = wideScreen ? ("tab_view_cols_w_" + tabIndex) : ("tab_view_cols_" + tabIndex);
+        prefs.edit().putInt(key, clamped).apply();
     }
 
     public int getStudioCoverIndex() { return prefs.getInt("studio_cover_idx", 0); }
@@ -414,6 +424,82 @@ public class SettingsStore {
         }
         posCache.put(uri, parsed);
         return parsed;
+    }
+
+    public static final class AudioSessionState {
+        public final java.util.List<String> uris = new java.util.ArrayList<>();
+        public final java.util.List<String> titles = new java.util.ArrayList<>();
+        public final java.util.List<String> artists = new java.util.ArrayList<>();
+        public final java.util.List<Boolean> isAudio = new java.util.ArrayList<>();
+        public final java.util.List<Long> albumIds = new java.util.ArrayList<>();
+        public final java.util.List<String> artUrls = new java.util.ArrayList<>();
+        public int currentIndex = 0;
+        public int positionMs = 0;
+    }
+
+    public void saveAudioSession(
+            java.util.List<String> uris,
+            java.util.List<String> titles,
+            java.util.List<String> artists,
+            java.util.List<Boolean> isAudioFlags,
+            java.util.List<Long> albumIds,
+            java.util.List<String> artUrls,
+            int currentIndex,
+            int positionMs) {
+        if (uris == null || uris.isEmpty()) return;
+        try {
+            int maxItems = Math.min(uris.size(), 150);
+            int safeIdx = Math.max(0, Math.min(maxItems - 1, currentIndex));
+            org.json.JSONArray arr = new org.json.JSONArray();
+            for (int i = 0; i < maxItems; i++) {
+                org.json.JSONObject item = new org.json.JSONObject();
+                item.put("u", uris.get(i));
+                item.put("t", (titles != null && i < titles.size()) ? titles.get(i) : "Audio");
+                item.put("a", (artists != null && i < artists.size()) ? artists.get(i) : "iPlay");
+                item.put("aud", (isAudioFlags != null && i < isAudioFlags.size()) ? isAudioFlags.get(i) : true);
+                item.put("alb", (albumIds != null && i < albumIds.size()) ? albumIds.get(i) : 0L);
+                item.put("art", (artUrls != null && i < artUrls.size() && artUrls.get(i) != null) ? artUrls.get(i) : "");
+                arr.put(item);
+            }
+            JSONObject root = new JSONObject();
+            root.put("idx", safeIdx);
+            root.put("pos", Math.max(0, positionMs));
+            root.put("items", arr);
+            prefs.edit().putString("last_audio_session_json", root.toString()).apply();
+        } catch (Throwable ignored) {}
+    }
+
+    public AudioSessionState getSavedAudioSession() {
+        String raw = prefs.getString("last_audio_session_json", null);
+        if (raw == null || raw.isEmpty()) return null;
+        try {
+            JSONObject root = new JSONObject(raw);
+            org.json.JSONArray arr = root.optJSONArray("items");
+            if (arr == null || arr.length() == 0) return null;
+            AudioSessionState st = new AudioSessionState();
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                String u = o.optString("u", "");
+                if (u.isEmpty()) continue;
+                st.uris.add(u);
+                st.titles.add(o.optString("t", "Audio"));
+                st.artists.add(o.optString("a", "iPlay"));
+                st.isAudio.add(o.optBoolean("aud", true));
+                st.albumIds.add(o.optLong("alb", 0L));
+                st.artUrls.add(o.optString("art", ""));
+            }
+            if (st.uris.isEmpty()) return null;
+            st.currentIndex = Math.max(0, Math.min(st.uris.size() - 1, root.optInt("idx", 0)));
+            st.positionMs = Math.max(0, root.optInt("pos", 0));
+            return st;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    public void clearAudioSession() {
+        prefs.edit().remove("last_audio_session_json").apply();
     }
 
     public void clearSavedPositions() {

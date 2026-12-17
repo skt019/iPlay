@@ -1,4 +1,5 @@
-Fixed #10: RMVB resolution & duration badges now probe reliably in LIFO order and refresh immediately after scrolling stops.
-Resolved #11: Added global Radio Browser search and searchable Country picker in the Radio tab.
-Resolved #12 & #13: Default Startup Tab in Settings, full active folder name in breadcrumbs, LIVE/clean duration badges (no 0:00 or --:--), and per-tab grid layout defaults.
-Includes API 36 target, transparent top-left clock & battery during video/IPTV playback, and cleaner splash screen.
+Resolved #14: Live Radio now displays current track/artist metadata and track artwork (with station logo fallback) across the player and notification.
+Fixed #15: Pausing or stopping live radio playback now cleanly stops and finalizes active radio recordings.
+Resolved #16: Active/last audio playback session and Mini Player bar now restore after reopening the app until explicitly closed.
+Resolved #17: Replaced inline video preview with lightweight top-to-bottom multi-frame animated thumbnails across video cards.
+Resolved #18: Responsive tablet & landscape grid scaling, 16:9 card proportions, and balanced chrome spacing.

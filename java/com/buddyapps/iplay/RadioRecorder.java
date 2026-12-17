@@ -35,7 +35,27 @@ public class RadioRecorder {
     private volatile long startMs = 0L;
     private volatile long recordedBytes = 0L;
     private volatile String currentFileName = "";
+    private volatile String stopReason = "";
+    private volatile HttpURLConnection activeConn;
+    private volatile Listener activeListener;
     private Thread worker;
+
+    private static RadioRecorder instance;
+
+    public static synchronized RadioRecorder getInstance() {
+        if (instance == null) {
+            instance = new RadioRecorder();
+        }
+        return instance;
+    }
+
+    public void setListener(Listener listener) {
+        this.activeListener = listener;
+    }
+
+    public String getCurrentFileName() {
+        return currentFileName;
+    }
 
     public boolean isRecording() {
         return recording;
@@ -52,6 +72,8 @@ public class RadioRecorder {
     public void startRecording(final Context ctx, final String streamUrl, final String stationTitle, final Listener listener) {
         if (recording || ctx == null || streamUrl == null || !UniversalPlayer.isHttpStream(streamUrl)) return;
         final Context appCtx = ctx.getApplicationContext();
+        this.activeListener = listener;
+        this.stopReason = "";
         recording = true;
         startMs = System.currentTimeMillis();
         recordedBytes = 0L;
@@ -70,6 +92,7 @@ public class RadioRecorder {
                     String current = streamUrl;
                     for (int hop = 0; hop < 4; hop++) {
                         conn = (HttpURLConnection) new URL(current).openConnection();
+                        activeConn = conn;
                         conn.setInstanceFollowRedirects(false);
                         conn.setConnectTimeout(8000);
                         conn.setReadTimeout(12000);
@@ -85,6 +108,7 @@ public class RadioRecorder {
                         }
                         break;
                     }
+                    if (!recording) return;
                     if (conn == null || conn.getResponseCode() < 200 || conn.getResponseCode() >= 400) {
                         throw new Exception("Stream unavailable for recording");
                     }
@@ -143,9 +167,10 @@ public class RadioRecorder {
                                 lastNotify = now;
                                 final long el = now - startMs;
                                 final long by = recordedBytes;
-                                if (listener != null) {
+                                final Listener cb = activeListener;
+                                if (cb != null) {
                                     mainHandler.post(new Runnable() {
-                                        @Override public void run() { listener.onProgress(el, by); }
+                                        @Override public void run() { cb.onProgress(el, by); }
                                     });
                                 }
                             }
@@ -154,9 +179,10 @@ public class RadioRecorder {
                     out.flush();
                     saved = recordedBytes > 0;
                 } catch (Throwable t) {
-                    errMsg = t.getMessage();
+                    if (recording) errMsg = t.getMessage();
                 } finally {
                     recording = false;
+                    activeConn = null;
                     if (in != null) try { in.close(); } catch (Throwable ignored) {}
                     if (out != null) try { out.close(); } catch (Throwable ignored) {}
                     if (conn != null) conn.disconnect();
@@ -183,11 +209,18 @@ public class RadioRecorder {
                     final boolean finalSaved = saved;
                     final String finalName = currentFileName;
                     final String finalErr = errMsg;
-                    if (listener != null) {
-                        mainHandler.post(new Runnable() {
-                            @Override public void run() { listener.onStopped(finalSaved, finalName, finalErr); }
-                        });
-                    }
+                    final String finalReason = stopReason;
+                    mainHandler.post(new Runnable() {
+                        @Override public void run() {
+                            MusicPlaybackService svc = MusicPlaybackService.getInstance();
+                            if (svc != null) svc.refreshNotification();
+                            Listener cb = activeListener;
+                            if (cb != null) {
+                                String msg = (finalErr != null && !finalErr.isEmpty()) ? finalErr : finalReason;
+                                cb.onStopped(finalSaved, finalName, msg);
+                            }
+                        }
+                    });
                 }
             }
         }, "iPlayRadioRecorder");
@@ -195,6 +228,28 @@ public class RadioRecorder {
     }
 
     public void stopRecording() {
+        stopRecording("");
+    }
+
+    public void stopRecording(String reason) {
+        if (reason != null && !reason.isEmpty()) this.stopReason = reason;
         recording = false;
+        final HttpURLConnection c = activeConn;
+        if (c != null) {
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    try { c.disconnect(); } catch (Throwable ignored) {}
+                }
+            }, "iPlayRecDisconnect").start();
+        }
+        MusicPlaybackService svc = MusicPlaybackService.getInstance();
+        if (svc != null) svc.refreshNotification();
+    }
+
+    public static void stopIfRecording(String reason) {
+        RadioRecorder rr = getInstance();
+        if (rr.isRecording()) {
+            rr.stopRecording(reason);
+        }
     }
 }

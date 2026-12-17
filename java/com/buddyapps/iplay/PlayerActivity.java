@@ -189,7 +189,40 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private TextView musicRadioRecordBtn;
     private TextView castTopBtn;
     private CastManager castManager;
-    private final RadioRecorder radioRecorder = new RadioRecorder();
+    private final RadioRecorder.Listener radioRecorderListener = new RadioRecorder.Listener() {
+        @Override public void onProgress(final long elapsedMs, final long bytes) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (isFinishing() || isDestroyed() || musicRadioRecordBtn == null) return;
+                    long sec = elapsedMs / 1000L;
+                    String kb = (bytes >= 1048576L)
+                            ? String.format(Locale.US, "%.1fMB", bytes / 1048576.0)
+                            : (bytes / 1024L) + "KB";
+                    musicRadioRecordBtn.setText(String.format(Locale.US, "⏹ REC %d:%02d • %s",
+                            sec / 60, sec % 60, kb));
+                    musicRadioRecordBtn.setTextColor(Color.WHITE);
+                }
+            });
+        }
+
+        @Override public void onStopped(final boolean saved, final String fileName, final String error) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (isFinishing() || isDestroyed()) return;
+                    syncRadioRecordButtonState();
+                    if (saved) {
+                        String prefix = (error != null && !error.isEmpty())
+                                ? (error + ": ") : "Saved to Music/iPlay Radio/";
+                        Toast.makeText(PlayerActivity.this,
+                                prefix + fileName, Toast.LENGTH_LONG).show();
+                    } else if (error != null && !error.isEmpty()) {
+                        Toast.makeText(PlayerActivity.this,
+                                "Recording stopped: " + error, Toast.LENGTH_SHORT).show();
+                    }
+                }
+            });
+        }
+    };
     private HorizontalScrollView videoQuickBar;
     private LinearLayout topBarTitleBox;
     private View topBarMusicSpacer;
@@ -500,6 +533,40 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         public void onPlayStateChanged(boolean playing) {
             if (isFinishing() || isDestroyed()) return;
             updatePlayPauseLabels();
+            syncRadioRecordButtonState();
+        }
+
+        @Override
+        public void onMetadataChanged(final String title, final String artist,
+                                      final String artUrl, final Bitmap artBitmap) {
+            if (isFinishing() || isDestroyed() || !isCurrentAudio()) return;
+            if (musicTitleTv != null && title != null && !title.isEmpty()) {
+                musicTitleTv.setText(title);
+                musicTitleTv.setContentDescription("Song: " + title);
+            }
+            if (musicArtistTv != null && artist != null && !artist.isEmpty()) {
+                musicArtistTv.setText(artist);
+                musicArtistTv.setContentDescription("Artist: " + artist);
+            }
+            if (artBitmap != null && !artBitmap.isRecycled()) {
+                if (musicArtIv != null) musicArtIv.setImageBitmap(artBitmap);
+                if (musicCenterArtIv != null) musicCenterArtIv.setImageBitmap(artBitmap);
+                applyAdaptiveMusicBackdrop(artBitmap);
+            } else if (artUrl != null && !artUrl.isEmpty() && currentIndex >= 0 && currentIndex < queueUris.size()) {
+                VideoItem dummy = new VideoItem();
+                dummy.isAudio = true;
+                dummy.uriString = queueUris.get(currentIndex);
+                dummy.albumId = (currentIndex < queueAlbumIds.size()) ? queueAlbumIds.get(currentIndex) : 0L;
+                dummy.artUrl = artUrl;
+                ThumbnailLoader.loadFullArt(PlayerActivity.this, dummy, musicArtIv, musicCenterArtIv,
+                        new ThumbnailLoader.ArtLoadedCallback() {
+                            @Override public void onArtLoaded(Bitmap bitmap) {
+                                if (!isFinishing() && !isDestroyed() && isCurrentAudio()) {
+                                    applyAdaptiveMusicBackdrop(bitmap);
+                                }
+                            }
+                        });
+            }
         }
 
         @Override
@@ -997,6 +1064,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             queueArtists.addAll(svc.getQueueArtists());
             queueIsAudio.addAll(svc.getQueueIsAudio());
             queueAlbumIds.addAll(svc.getQueueAlbumIds());
+            queueArtUrls.addAll(svc.getQueueArtUrls());
+            while (queueArtUrls.size() < queueUris.size()) queueArtUrls.add("");
             currentIndex = Math.max(0, Math.min(queueUris.size() - 1, svc.getCurrentIndex()));
             float svcSpd = svc.getSpeed();
             for (int i = 0; i < SPEEDS.length; i++) {
@@ -1006,6 +1075,20 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 }
             }
             return true;
+        }
+        if (intent.getBooleanExtra(EXTRA_RECONNECT_SERVICE, false)) {
+            SettingsStore.AudioSessionState savedSt = settings.getSavedAudioSession();
+            if (savedSt != null && !savedSt.uris.isEmpty()) {
+                queueUris.addAll(savedSt.uris);
+                queueTitles.addAll(savedSt.titles);
+                queueArtists.addAll(savedSt.artists);
+                queueIsAudio.addAll(savedSt.isAudio);
+                queueAlbumIds.addAll(savedSt.albumIds);
+                queueArtUrls.addAll(savedSt.artUrls);
+                while (queueArtUrls.size() < queueUris.size()) queueArtUrls.add("");
+                currentIndex = Math.max(0, Math.min(queueUris.size() - 1, savedSt.currentIndex));
+                return false;
+            }
         }
         if (intent.getBooleanExtra("use_queue_transfer", false)
                 && QueueTransfer.uris != null && !QueueTransfer.uris.isEmpty()) {
@@ -4818,6 +4901,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 && UniversalPlayer.isHttpStream(queueUris.get(currentIndex));
         if (musicRadioRecordBtn != null) {
             musicRadioRecordBtn.setVisibility(isRadioStream ? View.VISIBLE : View.GONE);
+            syncRadioRecordButtonState();
         }
         if (topFavBtn != null) topFavBtn.setVisibility(audio ? View.GONE : View.VISIBLE);
         if (decoderChipTv != null) decoderChipTv.setVisibility(audio ? View.GONE : View.VISIBLE);
@@ -4848,6 +4932,11 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     ? queueTitles.get(currentIndex) : "";
             String safeArtist = (currentIndex >= 0 && currentIndex < queueArtists.size())
                     ? queueArtists.get(currentIndex) : "";
+            MusicPlaybackService svc = isServiceAudioActive() ? MusicPlaybackService.getInstance() : null;
+            if (svc != null && svc.hasQueue()) {
+                safeTitle = svc.getCurrentTitle();
+                safeArtist = svc.getCurrentArtist();
+            }
             musicTitleTv.setText(safeTitle);
             musicTitleTv.setContentDescription("Song: " + safeTitle);
             musicArtistTv.setText(safeArtist);
@@ -4858,20 +4947,29 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 musicStageFrame.setVisibility(tallEnough ? View.VISIBLE : View.GONE);
             }
             if (currentIndex >= 0 && currentIndex < queueUris.size()) {
-                VideoItem dummy = new VideoItem();
-                dummy.isAudio = true;
-                dummy.uriString = queueUris.get(currentIndex);
-                dummy.albumId = (currentIndex < queueAlbumIds.size()) ? queueAlbumIds.get(currentIndex) : 0L;
-                dummy.artUrl = (currentIndex < queueArtUrls.size()) ? queueArtUrls.get(currentIndex) : "";
-                applyAdaptiveMusicBackdrop(null);
-                ThumbnailLoader.loadFullArt(this, dummy, musicArtIv, musicCenterArtIv, new ThumbnailLoader.ArtLoadedCallback() {
-                    @Override public void onArtLoaded(Bitmap bitmap) {
-                        if (!isFinishing() && !isDestroyed() && isCurrentAudio()) {
-                            applyAdaptiveMusicBackdrop(bitmap);
+                Bitmap svcBmp = svc != null ? svc.getCachedArtBitmap() : null;
+                if (svcBmp != null && !svcBmp.isRecycled()) {
+                    if (musicArtIv != null) musicArtIv.setImageBitmap(svcBmp);
+                    if (musicCenterArtIv != null) musicCenterArtIv.setImageBitmap(svcBmp);
+                    applyAdaptiveMusicBackdrop(svcBmp);
+                } else {
+                    VideoItem dummy = new VideoItem();
+                    dummy.isAudio = true;
+                    dummy.uriString = queueUris.get(currentIndex);
+                    dummy.albumId = (currentIndex < queueAlbumIds.size()) ? queueAlbumIds.get(currentIndex) : 0L;
+                    dummy.artUrl = (svc != null && !svc.getCurrentArtUrl().isEmpty())
+                            ? svc.getCurrentArtUrl()
+                            : ((currentIndex < queueArtUrls.size()) ? queueArtUrls.get(currentIndex) : "");
+                    applyAdaptiveMusicBackdrop(null);
+                    ThumbnailLoader.loadFullArt(this, dummy, musicArtIv, musicCenterArtIv, new ThumbnailLoader.ArtLoadedCallback() {
+                        @Override public void onArtLoaded(Bitmap bitmap) {
+                            if (!isFinishing() && !isDestroyed() && isCurrentAudio()) {
+                                applyAdaptiveMusicBackdrop(bitmap);
+                            }
                         }
-                    }
-                });
-                probeMusicCodecBadgeAsync(dummy.uriString);
+                    });
+                }
+                probeMusicCodecBadgeAsync(queueUris.get(currentIndex));
             }
         }
     }
@@ -4932,13 +5030,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
     private void playAtIndex(int index) {
         if (queueUris.isEmpty()) return;
-        if (radioRecorder.isRecording()) {
-            radioRecorder.stopRecording();
-            if (musicRadioRecordBtn != null) {
-                musicRadioRecordBtn.setText("⏺ Record");
-                musicRadioRecordBtn.setTextColor(Color.parseColor("#FCA5A5"));
-            }
-        }
+        RadioRecorder.stopIfRecording("Track changed — radio recording saved");
+        syncRadioRecordButtonState();
         saveCurrentPosition();
         abLoopStartMs = -1;
         abLoopEndMs = -1;
@@ -4962,7 +5055,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             MusicPlaybackService.setListener(serviceListener);
             MusicPlaybackService.playQueue(
                     this, queueUris, queueTitles, queueArtists,
-                    queueIsAudio, queueAlbumIds, currentIndex, SPEEDS[speedIndex]);
+                    queueIsAudio, queueAlbumIds, queueArtUrls, currentIndex, SPEEDS[speedIndex]);
             if (MusicPlaybackService.getInstance() != null) {
                 MusicPlaybackService.getInstance().setPlaybackPitch(currentPitch);
             }
@@ -6194,6 +6287,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         if (!isPrepared || mediaPlayer == null) return;
         if (mediaPlayer.isPlaying()) {
             mediaPlayer.pause();
+            RadioRecorder.stopIfRecording("Playback paused — radio recording saved");
+            syncRadioRecordButtonState();
             handler.removeCallbacks(hideControlsRunnable);
             setControlsVisible(true);
         } else {
@@ -7190,7 +7285,11 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         UniversalPlayer mp = activePlayer();
         if (!inPip && !keepPlaying && activePrepared() && mp != null) {
             try {
-                if (mp.isPlaying()) mp.pause();
+                if (mp.isPlaying()) {
+                    mp.pause();
+                    RadioRecorder.stopIfRecording("Playback paused — radio recording saved");
+                    syncRadioRecordButtonState();
+                }
             } catch (Exception ignored) {}
             if (isServiceAudioActive()) {
                 MusicPlaybackService.getInstance().refreshNotification();
@@ -7490,9 +7589,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         if (!keepService && MusicPlaybackService.getInstance() != null) {
             MusicPlaybackService.stopPlayback(this);
         }
-        if (radioRecorder.isRecording()) {
-            radioRecorder.stopRecording();
+        if (!keepService) {
+            RadioRecorder.stopIfRecording("Playback stopped — radio recording saved");
         }
+        RadioRecorder.getInstance().setListener(null);
         if (castManager != null) {
             castManager.release();
             castManager = null;
@@ -7500,13 +7600,30 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         super.onDestroy();
     }
 
+    private void syncRadioRecordButtonState() {
+        RadioRecorder rr = RadioRecorder.getInstance();
+        rr.setListener(radioRecorderListener);
+        if (musicRadioRecordBtn == null) return;
+        if (rr.isRecording()) {
+            long sec = rr.getElapsedMs() / 1000L;
+            long bytes = rr.getRecordedBytes();
+            String kb = (bytes >= 1048576L)
+                    ? String.format(Locale.US, "%.1fMB", bytes / 1048576.0)
+                    : (bytes / 1024L) + "KB";
+            musicRadioRecordBtn.setText(String.format(Locale.US, "⏹ REC %d:%02d • %s",
+                    sec / 60, sec % 60, kb));
+            musicRadioRecordBtn.setTextColor(Color.WHITE);
+        } else {
+            musicRadioRecordBtn.setText("⏺ Record");
+            musicRadioRecordBtn.setTextColor(Color.parseColor("#FCA5A5"));
+        }
+    }
+
     private void toggleRadioRecording() {
-        if (radioRecorder.isRecording()) {
-            radioRecorder.stopRecording();
-            if (musicRadioRecordBtn != null) {
-                musicRadioRecordBtn.setText("⏺ Record");
-                musicRadioRecordBtn.setTextColor(Color.parseColor("#FCA5A5"));
-            }
+        RadioRecorder rr = RadioRecorder.getInstance();
+        if (rr.isRecording()) {
+            rr.stopRecording("Recording saved");
+            syncRadioRecordButtonState();
             return;
         }
         if (currentIndex < 0 || currentIndex >= queueUris.size()) return;
@@ -7515,45 +7632,21 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             Toast.makeText(this, "Recording is available for live radio streams", Toast.LENGTH_SHORT).show();
             return;
         }
+        UniversalPlayer mp = activePlayer();
+        boolean currentlyPlaying = activePrepared() && mp != null && mp.isPlaying();
+        if (!currentlyPlaying) {
+            Toast.makeText(this, "Start radio playback before recording", Toast.LENGTH_SHORT).show();
+            return;
+        }
         String title = (currentIndex < queueTitles.size()) ? queueTitles.get(currentIndex) : "Radio";
         if (musicRadioRecordBtn != null) {
             musicRadioRecordBtn.setText("⏹ REC 0:00");
             musicRadioRecordBtn.setTextColor(Color.WHITE);
         }
-        radioRecorder.startRecording(this, url, title, new RadioRecorder.Listener() {
-            @Override public void onProgress(final long elapsedMs, final long bytes) {
-                runOnUiThread(new Runnable() {
-                    @Override public void run() {
-                        if (isFinishing() || isDestroyed() || musicRadioRecordBtn == null) return;
-                        long sec = elapsedMs / 1000L;
-                        String kb = (bytes >= 1048576L)
-                                ? String.format(Locale.US, "%.1fMB", bytes / 1048576.0)
-                                : (bytes / 1024L) + "KB";
-                        musicRadioRecordBtn.setText(String.format(Locale.US, "⏹ REC %d:%02d • %s",
-                                sec / 60, sec % 60, kb));
-                    }
-                });
-            }
-
-            @Override public void onStopped(final boolean saved, final String fileName, final String error) {
-                runOnUiThread(new Runnable() {
-                    @Override public void run() {
-                        if (isFinishing() || isDestroyed()) return;
-                        if (musicRadioRecordBtn != null) {
-                            musicRadioRecordBtn.setText("⏺ Record");
-                            musicRadioRecordBtn.setTextColor(Color.parseColor("#FCA5A5"));
-                        }
-                        if (saved) {
-                            Toast.makeText(PlayerActivity.this,
-                                    "Saved to Music/iPlay Radio/" + fileName, Toast.LENGTH_LONG).show();
-                        } else if (error != null && !error.isEmpty()) {
-                            Toast.makeText(PlayerActivity.this,
-                                    "Recording stopped: " + error, Toast.LENGTH_SHORT).show();
-                        }
-                    }
-                });
-            }
-        });
+        rr.startRecording(this, url, title, radioRecorderListener);
+        if (isServiceAudioActive()) {
+            MusicPlaybackService.getInstance().refreshNotification();
+        }
     }
 
     private void showCastDialog() {

@@ -54,6 +54,7 @@ public class MusicPlaybackService extends Service {
         void onTrackChanged(int index);
         void onPrepared(int durationMs);
         void onPlayStateChanged(boolean playing);
+        void onMetadataChanged(String title, String artist, String artUrl, Bitmap artBitmap);
         void onAudioRouteChanged();
         void onSleepTimerExpired();
         void onSwitchToVideo(int index);
@@ -71,8 +72,11 @@ public class MusicPlaybackService extends Service {
     private static final List<String> pendingArtists = new ArrayList<>();
     private static final List<Boolean> pendingIsAudio = new ArrayList<>();
     private static final List<Long> pendingAlbumIds = new ArrayList<>();
+    private static final List<String> pendingArtUrls = new ArrayList<>();
     private static int pendingStartIndex = 0;
     private static float pendingSpeed = 1.0f;
+    private static int pendingStartPosMs = -1;
+    private static boolean pendingAutoPlay = true;
 
     public static MusicPlaybackService getInstance() {
         return instance;
@@ -95,19 +99,51 @@ public class MusicPlaybackService extends Service {
             List<Long> albumIds,
             int startIndex,
             float speed) {
+        playQueue(ctx, uris, titles, artists, isAudioFlags, albumIds, null, startIndex, speed, -1, true);
+    }
+
+    public static void playQueue(
+            Context ctx,
+            List<String> uris,
+            List<String> titles,
+            List<String> artists,
+            List<Boolean> isAudioFlags,
+            List<Long> albumIds,
+            List<String> artUrls,
+            int startIndex,
+            float speed) {
+        playQueue(ctx, uris, titles, artists, isAudioFlags, albumIds, artUrls, startIndex, speed, -1, true);
+    }
+
+    public static void playQueue(
+            Context ctx,
+            List<String> uris,
+            List<String> titles,
+            List<String> artists,
+            List<Boolean> isAudioFlags,
+            List<Long> albumIds,
+            List<String> artUrls,
+            int startIndex,
+            float speed,
+            int resumePosMs,
+            boolean autoPlay) {
         synchronized (pendingUris) {
             pendingUris.clear();
             pendingTitles.clear();
             pendingArtists.clear();
             pendingIsAudio.clear();
             pendingAlbumIds.clear();
+            pendingArtUrls.clear();
             if (uris != null) pendingUris.addAll(uris);
             if (titles != null) pendingTitles.addAll(titles);
             if (artists != null) pendingArtists.addAll(artists);
             if (isAudioFlags != null) pendingIsAudio.addAll(isAudioFlags);
             if (albumIds != null) pendingAlbumIds.addAll(albumIds);
+            if (artUrls != null) pendingArtUrls.addAll(artUrls);
             pendingStartIndex = startIndex;
             pendingSpeed = speed;
+            pendingStartPosMs = resumePosMs;
+            pendingAutoPlay = autoPlay;
         }
         SettingsStore st = new SettingsStore(ctx);
         Intent intent = new Intent(ctx, MusicPlaybackService.class);
@@ -176,7 +212,16 @@ public class MusicPlaybackService extends Service {
     private final List<String> queueArtists = new ArrayList<>();
     private final List<Boolean> queueIsAudio = new ArrayList<>();
     private final List<Long> queueAlbumIds = new ArrayList<>();
+    private final List<String> queueArtUrls = new ArrayList<>();
     private int currentIndex = 0;
+    private boolean explicitStopRequested = false;
+
+    private String liveTrackTitle = "";
+    private String liveTrackArtist = "";
+    private String liveTrackArtUrl = "";
+    private String lastRawStreamMeta = "";
+    private Bitmap stationFallbackArt = null;
+    private int radioMetaGen = 0;
 
     private SettingsStore settings;
     private DolbyAudioEngine atmosEngine;
@@ -219,11 +264,32 @@ public class MusicPlaybackService extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Random random = new Random();
     private final ExecutorService artExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService metaExecutor = Executors.newSingleThreadExecutor();
     private int cachedArtIndex = -1;
     private String cachedArtUri = "";
     private Bitmap cachedArtBitmap = null;
     private boolean noisyRegistered = false;
     private boolean deviceCbRegistered = false;
+
+    private final Runnable radioMetaPollRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!isPrepared || mediaPlayer == null || !isPlaying()) return;
+            if (currentIndex < 0 || currentIndex >= queueUris.size()) return;
+            final String curUri = queueUris.get(currentIndex);
+            if (!UniversalPlayer.isHttpStream(curUri)) return;
+            final int gen = radioMetaGen;
+            metaExecutor.execute(new Runnable() {
+                @Override public void run() {
+                    RadioMetadataHelper.TrackMeta meta = RadioMetadataHelper.probeIcyMetadata(curUri);
+                    if (meta != null && gen == radioMetaGen) {
+                        handleLiveStreamTrackMeta(gen, meta.trackTitle, meta.artist, meta.artworkUrl);
+                    }
+                }
+            });
+            handler.postDelayed(this, 18000L);
+        }
+    };
 
     private final Runnable routeReattachRunnable = new Runnable() {
         @Override
@@ -248,6 +314,7 @@ public class MusicPlaybackService extends Service {
                 try {
                     if (mediaPlayer.isPlaying()) {
                         mediaPlayer.pause();
+                        RadioRecorder.stopIfRecording("Playback paused — radio recording saved");
                         saveCurrentPosition();
                         updateNotificationAndSession();
                         notifyPlayState(false);
@@ -301,6 +368,7 @@ public class MusicPlaybackService extends Service {
                 try {
                     if (mediaPlayer.isPlaying()) {
                         mediaPlayer.pause();
+                        RadioRecorder.stopIfRecording("Sleep timer — radio recording saved");
                     }
                 } catch (Exception ignored) {}
             }
@@ -324,6 +392,8 @@ public class MusicPlaybackService extends Service {
                             if (mediaPlayer.isPlaying()) {
                                 pausedByAudioFocus = (focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT);
                                 mediaPlayer.pause();
+                                RadioRecorder.stopIfRecording("Playback paused — radio recording saved");
+                                saveCurrentPosition();
                                 updateNotificationAndSession();
                                 notifyPlayState(false);
                             }
@@ -406,18 +476,22 @@ public class MusicPlaybackService extends Service {
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
+        persistSessionState(getCurrentPosition());
         boolean playing = false;
         try {
             playing = isPrepared && mediaPlayer != null && mediaPlayer.isPlaying();
         } catch (Throwable ignored) {}
         if (!playing || !isBgAllowed(settings)) {
-            stopSelfCleanly();
+            stopSelfCleanly(false);
         }
         super.onTaskRemoved(rootIntent);
     }
 
     @Override
     public void onDestroy() {
+        if (!explicitStopRequested && hasQueue()) {
+            persistSessionState(getCurrentPosition());
+        }
         handler.removeCallbacksAndMessages(null);
         if (noisyRegistered) {
             try { unregisterReceiver(noisyReceiver); } catch (Throwable ignored) {}
@@ -436,6 +510,7 @@ public class MusicPlaybackService extends Service {
             mediaSession = null;
         }
         artExecutor.shutdownNow();
+        metaExecutor.shutdownNow();
         handler.removeCallbacks(spatial8dRunnable);
         if (atmosEngine != null) atmosEngine.setSpatial8dMode(false);
         instance = null;
@@ -504,6 +579,8 @@ public class MusicPlaybackService extends Service {
         mediaSession.setActive(true);
     }
 
+    private boolean pendingAutoPlayNext = true;
+
     private void loadPendingAndPlay() {
         synchronized (pendingUris) {
             if (pendingUris.isEmpty()) return;
@@ -512,18 +589,30 @@ public class MusicPlaybackService extends Service {
             queueArtists.clear();
             queueIsAudio.clear();
             queueAlbumIds.clear();
+            queueArtUrls.clear();
             queueUris.addAll(pendingUris);
             queueTitles.addAll(pendingTitles);
             queueArtists.addAll(pendingArtists);
             queueIsAudio.addAll(pendingIsAudio);
             queueAlbumIds.addAll(pendingAlbumIds);
+            queueArtUrls.addAll(pendingArtUrls);
+            while (queueArtUrls.size() < queueUris.size()) queueArtUrls.add("");
             currentIndex = Math.max(0, Math.min(queueUris.size() - 1, pendingStartIndex));
             speed = pendingSpeed;
+            pendingAutoPlayNext = pendingAutoPlay;
+            explicitStopRequested = false;
             cachedArtIndex = -1;
             cachedArtUri = "";
             cachedArtBitmap = null;
+            stationFallbackArt = null;
+        }
+        int reqSeek = -1;
+        synchronized (pendingUris) {
+            reqSeek = pendingStartPosMs;
+            pendingStartPosMs = -1;
         }
         playAtIndex(currentIndex);
+        if (reqSeek > 0) pendingSeekMs = reqSeek;
     }
 
     public boolean hasQueue() {
@@ -535,6 +624,7 @@ public class MusicPlaybackService extends Service {
     public List<String> getQueueArtists() { return new ArrayList<>(queueArtists); }
     public List<Boolean> getQueueIsAudio() { return new ArrayList<>(queueIsAudio); }
     public List<Long> getQueueAlbumIds() { return new ArrayList<>(queueAlbumIds); }
+    public List<String> getQueueArtUrls() { return new ArrayList<>(queueArtUrls); }
     public int getCurrentIndex() { return currentIndex; }
     public float getSpeed() { return speed; }
     public float getPitch() { return pitch; }
@@ -549,13 +639,30 @@ public class MusicPlaybackService extends Service {
     }
 
     public String getCurrentTitle() {
+        if (!liveTrackTitle.isEmpty()) return liveTrackTitle;
         return (currentIndex >= 0 && currentIndex < queueTitles.size())
                 ? queueTitles.get(currentIndex) : "Music";
     }
 
     public String getCurrentArtist() {
+        if (!liveTrackArtist.isEmpty()) return liveTrackArtist;
         return (currentIndex >= 0 && currentIndex < queueArtists.size())
                 ? queueArtists.get(currentIndex) : "iPlay";
+    }
+
+    public String getCurrentStationTitle() {
+        return (currentIndex >= 0 && currentIndex < queueTitles.size())
+                ? queueTitles.get(currentIndex) : "Music";
+    }
+
+    public String getCurrentArtUrl() {
+        if (!liveTrackArtUrl.isEmpty()) return liveTrackArtUrl;
+        return (currentIndex >= 0 && currentIndex < queueArtUrls.size())
+                ? queueArtUrls.get(currentIndex) : "";
+    }
+
+    public Bitmap getCachedArtBitmap() {
+        return cachedArtBitmap != null && !cachedArtBitmap.isRecycled() ? cachedArtBitmap : stationFallbackArt;
     }
 
     public boolean isPlaying() {
@@ -618,6 +725,7 @@ public class MusicPlaybackService extends Service {
         String a = queueArtists.remove(fromIdx);
         boolean ia = fromIdx < queueIsAudio.size() ? queueIsAudio.remove(fromIdx) : true;
         long aid = fromIdx < queueAlbumIds.size() ? queueAlbumIds.remove(fromIdx) : 0L;
+        String art = fromIdx < queueArtUrls.size() ? queueArtUrls.remove(fromIdx) : "";
         if (fromIdx < currentIndex) currentIndex--;
         int insertAt = Math.min(queueUris.size(), currentIndex + 1);
         queueUris.add(insertAt, u);
@@ -625,6 +733,8 @@ public class MusicPlaybackService extends Service {
         queueArtists.add(insertAt, a);
         queueIsAudio.add(insertAt, ia);
         queueAlbumIds.add(insertAt, aid);
+        queueArtUrls.add(insertAt, art);
+        persistSessionState(getCurrentPosition());
         return true;
     }
 
@@ -635,7 +745,9 @@ public class MusicPlaybackService extends Service {
         queueArtists.remove(idx);
         if (idx < queueIsAudio.size()) queueIsAudio.remove(idx);
         if (idx < queueAlbumIds.size()) queueAlbumIds.remove(idx);
+        if (idx < queueArtUrls.size()) queueArtUrls.remove(idx);
         if (idx < currentIndex) currentIndex--;
+        persistSessionState(getCurrentPosition());
         return true;
     }
 
@@ -649,6 +761,7 @@ public class MusicPlaybackService extends Service {
 
     public void playAtIndex(int index) {
         if (queueUris.isEmpty()) return;
+        RadioRecorder.stopIfRecording("Track changed — radio recording saved");
         saveCurrentPosition();
         currentIndex = (index + queueUris.size()) % queueUris.size();
 
@@ -656,20 +769,27 @@ public class MusicPlaybackService extends Service {
         if (!audio) {
             if (uiListener != null) {
                 int targetIdx = currentIndex;
-                stopSelfCleanly();
+                stopSelfCleanly(true);
                 uiListener.onSwitchToVideo(targetIdx);
                 return;
             }
             // In background: skip video items in mixed queue and find next audio
             int audioIdx = findNextAudioIndex(currentIndex);
             if (audioIdx < 0) {
-                stopSelfCleanly();
+                stopSelfCleanly(true);
                 return;
             }
             currentIndex = audioIdx;
         }
 
         final String uriStr = queueUris.get(currentIndex);
+        liveTrackTitle = "";
+        liveTrackArtist = "";
+        liveTrackArtUrl = "";
+        lastRawStreamMeta = "";
+        stationFallbackArt = null;
+        radioMetaGen++;
+        handler.removeCallbacks(radioMetaPollRunnable);
         if (!uriStr.equals(cachedArtUri)) {
             cachedArtIndex = -1;
             cachedArtUri = "";
@@ -678,6 +798,7 @@ public class MusicPlaybackService extends Service {
 
         if (uiListener != null) uiListener.onTrackChanged(currentIndex);
         loadAlbumArtAsync(currentIndex);
+        persistSessionState(0);
 
         pendingSeekMs = -1;
         releaseMedia();
@@ -685,13 +806,34 @@ public class MusicPlaybackService extends Service {
 
         mediaPlayer = new UniversalPlayer(this, true);
         mediaPlayer.setWakeLockEnabled(true);
+        final int activeMetaGen = radioMetaGen;
+        mediaPlayer.setMetadataListener(new UniversalPlayer.MetadataListener() {
+            @Override
+            public void onStreamMetadata(String nowPlaying, String title, String artist, String artworkUrl) {
+                if (activeMetaGen != radioMetaGen || !UniversalPlayer.isHttpStream(uriStr)) return;
+                String raw = (nowPlaying != null && !nowPlaying.trim().isEmpty())
+                        ? nowPlaying.trim()
+                        : ((artist != null && !artist.trim().isEmpty() && title != null && !title.trim().isEmpty())
+                                ? (artist.trim() + " - " + title.trim())
+                                : (title != null ? title.trim() : ""));
+                if (raw.isEmpty()) return;
+                RadioMetadataHelper.TrackMeta parsed = RadioMetadataHelper.parseNowPlaying(raw);
+                if (parsed.artist.isEmpty() && artist != null && !artist.trim().isEmpty()) {
+                    parsed.artist = artist.trim();
+                }
+                if (RadioMetadataHelper.isImageUrl(artworkUrl)) {
+                    parsed.artworkUrl = artworkUrl.trim();
+                }
+                handleLiveStreamTrackMeta(activeMetaGen, parsed.trackTitle, parsed.artist, parsed.artworkUrl);
+            }
+        });
         mediaPlayer.setCallbacks(new UniversalPlayer.Callbacks() {
             @Override
             public void onPrepared(UniversalPlayer p) {
                 if (mediaPlayer != p) return;
                 isPrepared = true;
                 int dur = Math.max(0, p.getDuration());
-                if (!p.consumeSuppressResumeRestore()) {
+                if (!p.consumeSuppressResumeRestore() && pendingSeekMs < 0) {
                     int saved = settings.getSavedPosition(uriStr);
                     if (saved > 2000 && saved < dur - 3000) {
                         p.seekTo(saved);
@@ -713,8 +855,16 @@ public class MusicPlaybackService extends Service {
                 }
                 updateSpatial8dLoop();
                 applySpeed();
-                requestAudioFocus();
-                p.start();
+                boolean shouldStart = pendingAutoPlayNext;
+                pendingAutoPlayNext = true;
+                if (shouldStart) {
+                    requestAudioFocus();
+                    p.start();
+                }
+                if (shouldStart && UniversalPlayer.isHttpStream(uriStr)) {
+                    handler.removeCallbacks(radioMetaPollRunnable);
+                    handler.postDelayed(radioMetaPollRunnable, 1200L);
+                }
                 handler.removeCallbacks(routeReattachRunnable);
                 handler.postDelayed(new Runnable() {
                     @Override public void run() {
@@ -797,6 +947,8 @@ public class MusicPlaybackService extends Service {
         try {
             if (mediaPlayer.isPlaying()) {
                 mediaPlayer.pause();
+                handler.removeCallbacks(radioMetaPollRunnable);
+                RadioRecorder.stopIfRecording("Playback paused — radio recording saved");
                 saveCurrentPosition();
                 updateNotificationAndSession();
                 notifyPlayState(false);
@@ -808,6 +960,11 @@ public class MusicPlaybackService extends Service {
                 }
                 requestAudioFocus();
                 mediaPlayer.start();
+                if (currentIndex >= 0 && currentIndex < queueUris.size()
+                        && UniversalPlayer.isHttpStream(queueUris.get(currentIndex))) {
+                    handler.removeCallbacks(radioMetaPollRunnable);
+                    handler.postDelayed(radioMetaPollRunnable, 1200L);
+                }
                 updateSpatial8dLoop();
                 if (isBgAllowed(settings)) {
                     promoteToForeground();
@@ -856,17 +1013,38 @@ public class MusicPlaybackService extends Service {
     public void saveCurrentPosition() {
         if (isPrepared && mediaPlayer != null && currentIndex >= 0 && currentIndex < queueUris.size()) {
             try {
+                int pos = mediaPlayer.getCurrentPosition();
                 settings.savePosition(
                         queueUris.get(currentIndex),
-                        mediaPlayer.getCurrentPosition(),
+                        pos,
                         mediaPlayer.getDuration());
+                persistSessionState(pos);
             } catch (Exception ignored) {}
         }
     }
 
+    private void persistSessionState(int posMs) {
+        if (settings == null || queueUris.isEmpty()) return;
+        settings.saveAudioSession(
+                queueUris, queueTitles, queueArtists, queueIsAudio, queueAlbumIds, queueArtUrls,
+                currentIndex, posMs);
+    }
+
     public void stopSelfCleanly() {
+        stopSelfCleanly(true);
+    }
+
+    public void stopSelfCleanly(boolean explicitStop) {
+        explicitStopRequested = explicitStop;
+        RadioRecorder.stopIfRecording("Playback stopped — radio recording saved");
+        if (explicitStop) {
+            if (settings != null) settings.clearAudioSession();
+        } else {
+            persistSessionState(getCurrentPosition());
+        }
         saveCurrentPosition();
         handler.removeCallbacks(sleepStopRunnable);
+        handler.removeCallbacks(radioMetaPollRunnable);
         sleepMinutes = 0;
         releaseMedia();
         demoteFromForeground();
@@ -1062,6 +1240,9 @@ public class MusicPlaybackService extends Service {
                 serviceActionPi(ACTION_STOP, 104)).build();
 
         String sub = getCurrentArtist();
+        if (RadioRecorder.getInstance().isRecording()) {
+            sub = sub + " • ⏺ Recording";
+        }
         if (atmosEngine != null) {
             DolbyAudioEngine.OutputRouteInfo route = atmosEngine.getActiveOutputRoute();
             if (route.isBluetooth) sub = sub + " • 🎧 " + route.deviceName;
@@ -1123,14 +1304,84 @@ public class MusicPlaybackService extends Service {
         }
     }
 
+    private void handleLiveStreamTrackMeta(final int gen, final String rawTrack, final String rawArtist, final String streamArt) {
+        final String sig = (rawArtist == null ? "" : rawArtist) + "|" + (rawTrack == null ? "" : rawTrack) + "|" + (streamArt == null ? "" : streamArt);
+        if (sig.equals(lastRawStreamMeta) || (rawTrack == null || rawTrack.trim().isEmpty())) return;
+        lastRawStreamMeta = sig;
+        final String stationName = getCurrentStationTitle();
+        final String cleanTitle = rawTrack.trim();
+        final String cleanArtist = (rawArtist != null && !rawArtist.trim().isEmpty())
+                ? (rawArtist.trim() + " • " + stationName)
+                : stationName;
+        final String resolvedArtUrl = RadioMetadataHelper.lookupArtworkUrl(streamArt, rawArtist, cleanTitle);
+        final String stationLogoUrl = (currentIndex >= 0 && currentIndex < queueArtUrls.size()) ? queueArtUrls.get(currentIndex) : "";
+        Bitmap trackBmp = null;
+        if (!resolvedArtUrl.isEmpty()) {
+            trackBmp = RadioMetadataHelper.fetchBitmapBounded(resolvedArtUrl, 256);
+        }
+        if (trackBmp == null && stationFallbackArt != null && !stationFallbackArt.isRecycled()) {
+            trackBmp = stationFallbackArt;
+        } else if (trackBmp == null && !stationLogoUrl.isEmpty()) {
+            trackBmp = RadioMetadataHelper.fetchBitmapBounded(stationLogoUrl, 256);
+            if (trackBmp != null) stationFallbackArt = trackBmp;
+        }
+        final Bitmap finalTrackBmp = trackBmp;
+        final String finalArtUrl = !resolvedArtUrl.isEmpty() ? resolvedArtUrl : stationLogoUrl;
+        handler.post(new Runnable() {
+            @Override public void run() {
+                if (gen != radioMetaGen || currentIndex < 0 || currentIndex >= queueUris.size()) return;
+                liveTrackTitle = cleanTitle;
+                liveTrackArtist = cleanArtist;
+                liveTrackArtUrl = finalArtUrl;
+                if (finalTrackBmp != null && !finalTrackBmp.isRecycled()) {
+                    cachedArtIndex = currentIndex;
+                    cachedArtUri = queueUris.get(currentIndex);
+                    cachedArtBitmap = finalTrackBmp;
+                }
+                updateNotificationAndSession();
+                notifyMiniBar();
+                if (uiListener != null) {
+                    uiListener.onMetadataChanged(liveTrackTitle, liveTrackArtist, liveTrackArtUrl, getCachedArtBitmap());
+                }
+            }
+        });
+    }
+
     private void loadAlbumArtAsync(final int idx) {
         if (idx < 0 || idx >= queueUris.size()) return;
         final String uriStr = queueUris.get(idx);
         final long albumId = idx < queueAlbumIds.size() ? queueAlbumIds.get(idx) : 0L;
+        final String artUrl = idx < queueArtUrls.size() ? queueArtUrls.get(idx) : "";
         if (UniversalPlayer.isHttpStream(uriStr)) {
             cachedArtIndex = idx;
             cachedArtUri = uriStr;
             cachedArtBitmap = null;
+            if (artUrl != null && !artUrl.isEmpty()) {
+                artExecutor.execute(new Runnable() {
+                    @Override public void run() {
+                        final Bitmap logoBmp = RadioMetadataHelper.fetchBitmapBounded(artUrl, 256);
+                        if (logoBmp != null && !logoBmp.isRecycled()) {
+                            handler.post(new Runnable() {
+                                @Override public void run() {
+                                    if (idx == currentIndex && currentIndex >= 0 && currentIndex < queueUris.size()
+                                            && uriStr.equals(queueUris.get(currentIndex))) {
+                                        stationFallbackArt = logoBmp;
+                                        if (cachedArtBitmap == null || cachedArtBitmap.isRecycled()) {
+                                            cachedArtIndex = idx;
+                                            cachedArtUri = uriStr;
+                                            cachedArtBitmap = logoBmp;
+                                            updateNotificationAndSession();
+                                            if (uiListener != null && liveTrackArtUrl.isEmpty()) {
+                                                uiListener.onMetadataChanged(getCurrentTitle(), getCurrentArtist(), artUrl, logoBmp);
+                                            }
+                                        }
+                                    }
+                                }
+                            });
+                        }
+                    }
+                });
+            }
             return;
         }
         artExecutor.execute(new Runnable() {

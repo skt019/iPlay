@@ -49,9 +49,27 @@ public class ThumbnailLoader {
             1, 1, 10L, TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingDeque<Runnable>() {
                 @Override public boolean offer(Runnable r) { return offerFirst(r); }
             });
+    private static final ThreadPoolExecutor PREVIEW_FRAME_EXEC = new ThreadPoolExecutor(
+            1, 1, 10L, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>());
+    private static final int PREVIEW_CACHE_KB = Math.max(4 * 1024,
+            Math.min(10 * 1024, (int) (Runtime.getRuntime().maxMemory() / 1024L / 16L)));
+    private static final LruCache<String, Bitmap[]> PREVIEW_FRAMES_CACHE =
+            new LruCache<String, Bitmap[]>(PREVIEW_CACHE_KB) {
+                @Override
+                protected int sizeOf(String key, Bitmap[] frames) {
+                    if (frames == null) return 1;
+                    int kb = 0;
+                    for (Bitmap b : frames) {
+                        if (b != null && !b.isRecycled()) kb += Math.max(1, b.getByteCount() / 1024);
+                    }
+                    return Math.max(1, kb);
+                }
+            };
+    private static final Set<String> NO_PREVIEW_FRAMES = Collections.synchronizedSet(new HashSet<String>());
     static {
         EXECUTOR.allowCoreThreadTimeOut(true);
         META_EXECUTOR.allowCoreThreadTimeOut(true);
+        PREVIEW_FRAME_EXEC.allowCoreThreadTimeOut(true);
     }
     private static volatile boolean paused = false;
     private static volatile boolean flinging = false;
@@ -181,6 +199,93 @@ public class ThumbnailLoader {
 
     public interface ArtLoadedCallback {
         void onArtLoaded(Bitmap bitmap);
+    }
+
+    public interface PreviewFramesCallback {
+        void onFramesReady(String uriString, Bitmap[] frames);
+    }
+
+    public static void loadPreviewFramesAsync(final Context context, final VideoItem item,
+                                              final PreviewFramesCallback callback) {
+        if (context == null || item == null || item.isAudio || item.uriString == null || callback == null) return;
+        final String key = item.uriString;
+        Bitmap[] cached = PREVIEW_FRAMES_CACHE.get(key);
+        if (cached != null && cached.length >= 2) {
+            boolean valid = true;
+            for (Bitmap b : cached) {
+                if (b == null || b.isRecycled()) { valid = false; break; }
+            }
+            if (valid) {
+                callback.onFramesReady(key, cached);
+                return;
+            }
+        }
+        if (NO_PREVIEW_FRAMES.contains(key) || paused || flinging) {
+            callback.onFramesReady(key, null);
+            return;
+        }
+        final Context appCtx = context.getApplicationContext();
+        PREVIEW_FRAME_EXEC.execute(new Runnable() {
+            @Override public void run() {
+                if (paused || flinging) {
+                    MAIN.post(new Runnable() {
+                        @Override public void run() { callback.onFramesReady(key, null); }
+                    });
+                    return;
+                }
+                Bitmap[] frames = extractSampledVideoFrames(appCtx, item);
+                if (frames != null && frames.length >= 2) {
+                    PREVIEW_FRAMES_CACHE.put(key, frames);
+                } else {
+                    if (NO_PREVIEW_FRAMES.size() > 400) NO_PREVIEW_FRAMES.clear();
+                    NO_PREVIEW_FRAMES.add(key);
+                    frames = null;
+                }
+                final Bitmap[] finalFrames = frames;
+                MAIN.post(new Runnable() {
+                    @Override public void run() { callback.onFramesReady(key, finalFrames); }
+                });
+            }
+        });
+    }
+
+    private static Bitmap[] extractSampledVideoFrames(Context ctx, VideoItem item) {
+        MediaMetadataRetriever mmr = new MediaMetadataRetriever();
+        java.util.ArrayList<Bitmap> out = new java.util.ArrayList<>(5);
+        try {
+            Uri uri = item.getUri();
+            if ("file".equalsIgnoreCase(uri.getScheme()) && item.path != null && !item.path.isEmpty()) {
+                mmr.setDataSource(item.path);
+            } else {
+                mmr.setDataSource(ctx, uri);
+            }
+            long durMs = item.durationMs;
+            if (durMs <= 0L) {
+                String ds = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+                if (ds != null) durMs = Math.max(0L, Long.parseLong(ds.trim()));
+            }
+            if (durMs < 2000L) return null;
+            float[] pcts = {0.10f, 0.28f, 0.48f, 0.68f, 0.86f};
+            for (float p : pcts) {
+                if (paused || flinging) break;
+                long us = Math.max(500_000L, Math.round(durMs * 1000.0 * p));
+                Bitmap raw = null;
+                if (Build.VERSION.SDK_INT >= 27) {
+                    raw = mmr.getScaledFrameAtTime(
+                            us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 240, 160);
+                } else {
+                    raw = mmr.getFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                }
+                Bitmap scaled = scaleBitmapDown(raw, 220);
+                if (scaled != null && !scaled.isRecycled()) {
+                    out.add(scaled);
+                }
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            try { mmr.release(); } catch (Throwable ignored) {}
+        }
+        return out.size() >= 2 ? out.toArray(new Bitmap[0]) : null;
     }
 
     public static void loadFullArt(final Context context, final VideoItem item, final ImageView target) {
