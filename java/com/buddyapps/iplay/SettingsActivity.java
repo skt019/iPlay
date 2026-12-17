@@ -709,7 +709,7 @@ public class SettingsActivity extends Activity {
         } else if (currentCategory == CAT_UPDATES) {
             addSectionHeader("App Updates (GitHub)");
             addSwitchRow("Auto Update Check (GitHub)",
-                    "Automatically check skt019/iPlay on GitHub and show update popup when a new APK is published",
+                    "Quietly check skt019/iPlay daily after first 24h post-install and notify when a newer release is published",
                     settings.isAutoUpdateEnabled(), new SwitchCb() {
                         @Override public void onToggle(boolean on) {
                             settings.setAutoUpdateEnabled(on);

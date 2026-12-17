@@ -45,6 +45,8 @@ public final class UpdateChecker {
     private static final String LATEST_API_URL =
             "https://api.github.com/repos/" + GITHUB_OWNER + "/" + GITHUB_REPO + "/releases/latest";
 
+    private static final long POST_INSTALL_GRACE_MS = 24L * 60L * 60L * 1000L;
+    private static final long AUTO_CHECK_COOLDOWN_MS = 24L * 60L * 60L * 1000L;
     private static boolean checkedThisSession = false;
 
     private UpdateChecker() {}
@@ -80,9 +82,24 @@ public final class UpdateChecker {
 
     public static void autoCheckOnLaunch(Activity activity) {
         if (checkedThisSession || activity == null) return;
+        checkedThisSession = true;
         SettingsStore settings = new SettingsStore(activity);
         if (!settings.isAutoUpdateEnabled()) return;
-        checkedThisSession = true;
+
+        long now = System.currentTimeMillis();
+        long installRefMs = settings.getFirstLaunchTimestamp(now);
+        try {
+            PackageInfo pi = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0);
+            if (pi != null) {
+                installRefMs = Math.max(installRefMs, Math.max(pi.firstInstallTime, pi.lastUpdateTime));
+            }
+        } catch (Throwable ignored) {}
+
+        // Never prompt or check for updates immediately after installation/update.
+        if (now - installRefMs < POST_INSTALL_GRACE_MS) return;
+        if (now - settings.getLastAutoUpdateCheckMs() < AUTO_CHECK_COOLDOWN_MS) return;
+
+        settings.setLastAutoUpdateCheckMs(now);
         checkForUpdates(activity, false);
     }
 

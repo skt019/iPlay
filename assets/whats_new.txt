@@ -1,3 +1,3 @@
-Fixed file & video delete crash: safely handles MediaStore, direct file:// / RMVB, and SAF document URIs without IllegalArgumentException crashes.
-Added in-grid Multi-Select & Multi-Delete mode: tap "☑ Select" or long-press any file -> "☑ Multi-Select & Delete" to select multiple videos/music files (or Select All) and delete them in one tap.
-Updated Settings Delete Manager to show all device videos and music with safe batch deletion.
+Fixed post-install update check: iPlay no longer requests an update immediately after installation or update (24-hour post-install grace period and daily cooldown for automatic checks).
+Manual "Check for Updates Now" in Settings and automatic TV vs Mobile APK routing still work as expected.
+Includes all v10.09.0 improvements: crash-free file/video deletion, in-grid Multi-Select & Multi-Delete, and updated Delete Manager.

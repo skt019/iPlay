@@ -27,7 +27,7 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 
 ## Contents
 
-- [Latest Release — v10.09.0](#latest-release--v10090)
+- [Latest Release — v10.09.1](#latest-release--v10091)
 - [Android Download](#android-download)
 - [Why Choose iPlay Pro?](#why-choose-iplay-pro)
 - [App Highlights](#app-highlights)
@@ -37,20 +37,20 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 
 ---
 
-## Latest Release — v10.09.0
+## Latest Release — v10.09.1
 
-**iPlay v10.09.0** fixes the file-delete crash and adds in-grid multi-select deletion:
+**iPlay v10.09.1** fixes store review compliance around post-install update checks and includes all v10.09.0 upgrades:
 
+- **Store-Compliant Update Check Timing:** automatic GitHub update checks now wait a 24-hour grace period after installation/update with a daily cooldown, so the app never prompts for an update immediately after installation. Manual **Check for Updates Now** in Settings remains instant.
 - **Crash-Free File & Video Delete:** safely handles `content://media`, direct `file://` (e.g. `.rmvb`), and SAF document URIs without throwing `IllegalArgumentException`.
 - **In-Grid Multi-Select & Batch Delete:** tap `☑ Select` or long-press any item → `☑ Multi-Select & Delete` to pick multiple videos/music files (or Select All) and delete them at once.
-- **Settings Delete Manager Upgrade:** lists all device videos and music with reliable batch deletion.
-- **Device-Aware Auto-Updates & Recent Updates:** TV vs Mobile APK routing, live radio track/artwork sync, pause-synced recording, Mini Player session restore, multi-frame thumbnails, and tablet scaling.
+- **Device-Aware Auto-Updates:** Android TV continues routing to the TV APK and mobile devices to the Mobile APK.
 
 ## Android Download
 
 <div align="center">
 
-<a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.09.0.apk"><img src="assets/badges/badge_apk.svg" alt="Direct APK" height="54" /></a>
+<a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.09.1.apk"><img src="assets/badges/badge_apk.svg" alt="Direct APK" height="54" /></a>
 <a href="https://github.com/skt019/iPlay/releases/latest"><img src="assets/badges/badge_github.svg" alt="GitHub Releases" height="54" /></a>
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.buddyapps.iplay%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fskt019%2FiPlay%22%2C%22author%22%3A%22skt019%22%2C%22name%22%3A%22iPlay%22%7D"><img src="assets/badges/badge_obtainium.png" alt="Obtainium" height="54" /></a>
 <a href="https://orionstore.pages.dev/"><img src="assets/badges/badge_orion.svg" alt="Orion Store" height="54" /></a>
@@ -62,26 +62,26 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 Tap a platform name to see its current download status. Only builds that actually exist are offered.
 
 <details>
-<summary><img src="assets/platforms/android.svg" alt="" width="24" /> <strong> Android phone &amp; tablet — Available (v10.09.0)</strong></summary>
+<summary><img src="assets/platforms/android.svg" alt="" width="24" /> <strong> Android phone &amp; tablet — Available (v10.09.1)</strong></summary>
 
 ARM64 APK for Android 8.0 and newer (targetSdkVersion 36).
 
-[Download APK](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.09.0.apk) · [All Android releases](https://github.com/skt019/iPlay/releases)
+[Download APK](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.09.1.apk) · [All Android releases](https://github.com/skt019/iPlay/releases)
 </details>
 
 <details>
-<summary><img src="assets/platforms/android-tv.svg" alt="" width="24" /> <strong> Android TV — Leanback build (v10.09.0)</strong></summary>
+<summary><img src="assets/platforms/android-tv.svg" alt="" width="24" /> <strong> Android TV — Leanback build (v10.09.1)</strong></summary>
 
 ARM64 APK with Leanback launcher entry and basic D-pad playback controls.
 
-[Download Android TV APK](https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v10.09.0.apk) · [All releases](https://github.com/skt019/iPlay/releases)
+[Download Android TV APK](https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v10.09.1.apk) · [All releases](https://github.com/skt019/iPlay/releases)
 </details>
 
 
 | Platform | Status |
 | :--- | :--- |
-| Direct APK | Live — v10.09.0 |
-| GitHub Releases | Live — v10.09.0 |
+| Direct APK | Live — v10.09.1 |
+| GitHub Releases | Live — v10.09.1 |
 | Official Website | [Live — skt019.github.io/iPlay](https://skt019.github.io/iPlay/) |
 | Obtainium | Live |
 | Aptoide Connect | Submitted — Pending review |

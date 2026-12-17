@@ -188,6 +188,18 @@ public class SettingsStore {
     public boolean isAutoUpdateEnabled() { return prefs.getBoolean("auto_update_enabled", true); }
     public void setAutoUpdateEnabled(boolean b) { prefs.edit().putBoolean("auto_update_enabled", b).apply(); }
 
+    public long getFirstLaunchTimestamp(long now) {
+        long ts = prefs.getLong("first_launch_ts", 0L);
+        if (ts <= 0L) {
+            prefs.edit().putLong("first_launch_ts", now).apply();
+            return now;
+        }
+        return ts;
+    }
+
+    public long getLastAutoUpdateCheckMs() { return prefs.getLong("last_auto_update_check_ms", 0L); }
+    public void setLastAutoUpdateCheckMs(long ts) { prefs.edit().putLong("last_auto_update_check_ms", ts).apply(); }
+
     public boolean isPipEnabled() { return prefs.getBoolean("pip_popup_video", true); }
     public void setPipEnabled(boolean b) { prefs.edit().putBoolean("pip_popup_video", b).apply(); }
 
