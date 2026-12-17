@@ -315,7 +315,7 @@ public class MusicPlaybackService extends Service {
                 try {
                     if (mediaPlayer.isPlaying()) {
                         mediaPlayer.pause();
-                        RadioRecorder.stopIfRecording("Playback paused — radio recording saved");
+                        RadioRecorder.stopIfRecording("Playback paused");
                         saveCurrentPosition();
                         updateNotificationAndSession();
                         notifyPlayState(false);
@@ -369,7 +369,7 @@ public class MusicPlaybackService extends Service {
                 try {
                     if (mediaPlayer.isPlaying()) {
                         mediaPlayer.pause();
-                        RadioRecorder.stopIfRecording("Sleep timer — radio recording saved");
+                        RadioRecorder.stopIfRecording("Sleep timer");
                     }
                 } catch (Exception ignored) {}
             }
@@ -393,7 +393,7 @@ public class MusicPlaybackService extends Service {
                             if (mediaPlayer.isPlaying()) {
                                 pausedByAudioFocus = (focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT);
                                 mediaPlayer.pause();
-                                RadioRecorder.stopIfRecording("Playback paused — radio recording saved");
+                                RadioRecorder.stopIfRecording("Playback paused");
                                 saveCurrentPosition();
                                 updateNotificationAndSession();
                                 notifyPlayState(false);
@@ -769,7 +769,7 @@ public class MusicPlaybackService extends Service {
 
     public void playAtIndex(int index) {
         if (queueUris.isEmpty()) return;
-        RadioRecorder.stopIfRecording("Track changed — radio recording saved");
+        RadioRecorder.stopIfRecording("Track changed");
         saveCurrentPosition();
         currentIndex = (index + queueUris.size()) % queueUris.size();
 
@@ -964,7 +964,7 @@ public class MusicPlaybackService extends Service {
             if (mediaPlayer.isPlaying()) {
                 mediaPlayer.pause();
                 handler.removeCallbacks(radioMetaPollRunnable);
-                RadioRecorder.stopIfRecording("Playback paused — radio recording saved");
+                RadioRecorder.stopIfRecording("Playback paused");
                 saveCurrentPosition();
                 updateNotificationAndSession();
                 notifyPlayState(false);
@@ -1054,7 +1054,7 @@ public class MusicPlaybackService extends Service {
 
     public void stopSelfCleanly(boolean explicitStop) {
         explicitStopRequested = explicitStop;
-        RadioRecorder.stopIfRecording("Playback stopped — radio recording saved");
+        RadioRecorder.stopIfRecording("Playback stopped");
         if (explicitStop) {
             if (settings != null) settings.clearAudioSession();
         } else {

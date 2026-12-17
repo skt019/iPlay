@@ -1,2 +1,4 @@
-Separated Favourites across IPTV, Video, Music, and Radio: IPTV favourites stay strictly inside IPTV -> Favourite (top star & quick chip synced, plus existing mixed IPTV links auto-migrated out of Videos), Radio favourites stay in Radio, Music favourites stay in Music (with new ★ Favourites filter chip) & Favourite -> Music, and Video favourites stay in Favourite -> Videos.
-Includes all v10.09.6 IPTV channel-list persistence & instant launch fixes, v10.09.5 PiP sync & 200% Volume Booster, and v10.09.4 240p–1080p quality upgrades.
+- Radio Recording Fix (#19): Reliable idempotent finalization, flush/close & MediaStore/disk verification before saving to Music/iPlay Radio.
+- Radio Favourites (#20, #21): Favorited radio stations now keep their full station display name (never raw web100 URL segments) and appear under Playlists -> Favourite -> Music.
+- Scaled Folder Cards (#22): Full-width proportional folder artwork containers on grid and list views.
+- Folder 2x2 Collage Preview (#23): Deterministic cached 2x2 video & album-art previews on folder cards with Settings -> Library toggle and scroll-idle guard.

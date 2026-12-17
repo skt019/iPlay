@@ -51,8 +51,20 @@ public class ThumbnailLoader {
             });
     private static final ThreadPoolExecutor PREVIEW_FRAME_EXEC = new ThreadPoolExecutor(
             1, 1, 10L, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>());
+    private static final ThreadPoolExecutor COLLAGE_EXEC = new ThreadPoolExecutor(
+            1, 1, 10L, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>());
     private static final int PREVIEW_CACHE_KB = Math.max(4 * 1024,
             Math.min(10 * 1024, (int) (Runtime.getRuntime().maxMemory() / 1024L / 16L)));
+    private static final int COLLAGE_CACHE_KB = Math.max(4 * 1024,
+            Math.min(12 * 1024, (int) (Runtime.getRuntime().maxMemory() / 1024L / 14L)));
+    private static final LruCache<String, Bitmap> COLLAGE_CACHE =
+            new LruCache<String, Bitmap>(COLLAGE_CACHE_KB) {
+                @Override
+                protected int sizeOf(String key, Bitmap value) {
+                    return Math.max(1, value.getByteCount() / 1024);
+                }
+            };
+    private static final Set<String> NO_COLLAGE = Collections.synchronizedSet(new HashSet<String>());
     private static final LruCache<String, Bitmap[]> PREVIEW_FRAMES_CACHE =
             new LruCache<String, Bitmap[]>(PREVIEW_CACHE_KB) {
                 @Override
@@ -70,6 +82,7 @@ public class ThumbnailLoader {
         EXECUTOR.allowCoreThreadTimeOut(true);
         META_EXECUTOR.allowCoreThreadTimeOut(true);
         PREVIEW_FRAME_EXEC.allowCoreThreadTimeOut(true);
+        COLLAGE_EXEC.allowCoreThreadTimeOut(true);
     }
     private static volatile boolean paused = false;
     private static volatile boolean flinging = false;
@@ -199,6 +212,204 @@ public class ThumbnailLoader {
 
     public interface ArtLoadedCallback {
         void onArtLoaded(Bitmap bitmap);
+    }
+
+    public interface FolderCollageCallback {
+        void onCollageResult(String collageKey, boolean hasCollage);
+    }
+
+    public static String buildFolderCollageKey(String folderKey, java.util.List<VideoItem> candidates) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(folderKey != null ? folderKey : "folder");
+        if (candidates != null) {
+            int lim = Math.min(8, candidates.size());
+            sb.append('#').append(lim);
+            for (int i = 0; i < lim; i++) {
+                VideoItem vi = candidates.get(i);
+                sb.append(':').append(vi != null && vi.uriString != null ? vi.uriString.hashCode() : 0);
+            }
+        }
+        return sb.toString();
+    }
+
+    public static void loadFolderCollage(
+            final Context context,
+            final String collageKey,
+            final java.util.List<VideoItem> candidates,
+            final ImageView target,
+            final FolderCollageCallback callback) {
+        if (target == null) return;
+        target.setTag(collageKey);
+        if (context == null || candidates == null || candidates.isEmpty() || NO_COLLAGE.contains(collageKey)) {
+            target.setImageDrawable(null);
+            if (callback != null) callback.onCollageResult(collageKey, false);
+            return;
+        }
+        Bitmap cached = COLLAGE_CACHE.get(collageKey);
+        if (cached != null && !cached.isRecycled()) {
+            target.setImageBitmap(cached);
+            if (callback != null) callback.onCollageResult(collageKey, true);
+            return;
+        }
+        target.setImageDrawable(null);
+        if (callback != null) callback.onCollageResult(collageKey, false);
+        if (paused || flinging) return;
+
+        final Context appCtx = context.getApplicationContext();
+        final java.util.ArrayList<VideoItem> copy = new java.util.ArrayList<>(candidates);
+        COLLAGE_EXEC.execute(new Runnable() {
+            @Override public void run() {
+                if (paused || flinging || !collageKey.equals(target.getTag())) return;
+                java.util.ArrayList<Bitmap> tiles = new java.util.ArrayList<>(4);
+                for (int i = 0; i < copy.size() && tiles.size() < 4; i++) {
+                    if (paused || flinging || !collageKey.equals(target.getTag())) return;
+                    VideoItem item = copy.get(i);
+                    if (item == null || item.uriString == null) continue;
+                    Bitmap b = CACHE.get(item.uriString);
+                    if (b == null || b.isRecycled()) {
+                        if (NO_ART.contains(item.uriString)) continue;
+                        b = item.isAudio
+                                ? fetchAlbumArt(appCtx, item, 180)
+                                : fetchVideoBitmapTiny(appCtx, item);
+                        if (b != null && !b.isRecycled()) {
+                            CACHE.put(item.uriString, b);
+                        } else {
+                            if (NO_ART.size() > 500) NO_ART.clear();
+                            NO_ART.add(item.uriString);
+                        }
+                    }
+                    if (b != null && !b.isRecycled()) {
+                        tiles.add(b);
+                    }
+                }
+                if (paused || flinging || !collageKey.equals(target.getTag())) return;
+                if (tiles.isEmpty()) {
+                    if (NO_COLLAGE.size() > 400) NO_COLLAGE.clear();
+                    NO_COLLAGE.add(collageKey);
+                    MAIN.post(new Runnable() {
+                        @Override public void run() {
+                            if (collageKey.equals(target.getTag()) && callback != null) {
+                                callback.onCollageResult(collageKey, false);
+                            }
+                        }
+                    });
+                    return;
+                }
+                final Bitmap collage = composeCollageBitmap(tiles);
+                if (collage == null) return;
+                COLLAGE_CACHE.put(collageKey, collage);
+                MAIN.post(new Runnable() {
+                    @Override public void run() {
+                        if (!collage.isRecycled() && collageKey.equals(target.getTag())) {
+                            target.setImageBitmap(collage);
+                            if (callback != null) callback.onCollageResult(collageKey, true);
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    private static Bitmap composeCollageBitmap(java.util.List<Bitmap> tiles) {
+        if (tiles == null || tiles.isEmpty()) return null;
+        final int w = 320;
+        final int h = 200;
+        final int gap = 3;
+        try {
+            Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565);
+            android.graphics.Canvas canvas = new android.graphics.Canvas(out);
+            canvas.drawColor(android.graphics.Color.parseColor("#111827"));
+            int n = Math.min(4, tiles.size());
+            if (n == 1) {
+                drawCenterCropTile(canvas, tiles.get(0), 0, 0, w, h);
+            } else if (n == 2) {
+                int halfW = (w - gap) / 2;
+                drawCenterCropTile(canvas, tiles.get(0), 0, 0, halfW, h);
+                drawCenterCropTile(canvas, tiles.get(1), halfW + gap, 0, w, h);
+            } else if (n == 3) {
+                int halfW = (w - gap) / 2;
+                int halfH = (h - gap) / 2;
+                drawCenterCropTile(canvas, tiles.get(0), 0, 0, halfW, halfH);
+                drawCenterCropTile(canvas, tiles.get(1), halfW + gap, 0, w, halfH);
+                drawCenterCropTile(canvas, tiles.get(2), 0, halfH + gap, w, h);
+            } else {
+                int halfW = (w - gap) / 2;
+                int halfH = (h - gap) / 2;
+                drawCenterCropTile(canvas, tiles.get(0), 0, 0, halfW, halfH);
+                drawCenterCropTile(canvas, tiles.get(1), halfW + gap, 0, w, halfH);
+                drawCenterCropTile(canvas, tiles.get(2), 0, halfH + gap, halfW, h);
+                drawCenterCropTile(canvas, tiles.get(3), halfW + gap, halfH + gap, w, h);
+            }
+            return out;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static void drawCenterCropTile(
+            android.graphics.Canvas canvas, Bitmap bmp, int left, int top, int right, int bottom) {
+        if (bmp == null || bmp.isRecycled()) return;
+        int bw = bmp.getWidth();
+        int bh = bmp.getHeight();
+        int dw = Math.max(1, right - left);
+        int dh = Math.max(1, bottom - top);
+        if (bw <= 0 || bh <= 0) return;
+        float srcRatio = bw / (float) bh;
+        float dstRatio = dw / (float) dh;
+        android.graphics.Rect src;
+        if (srcRatio > dstRatio) {
+            int cropW = Math.max(1, Math.round(bh * dstRatio));
+            int x0 = Math.max(0, (bw - cropW) / 2);
+            src = new android.graphics.Rect(x0, 0, Math.min(bw, x0 + cropW), bh);
+        } else {
+            int cropH = Math.max(1, Math.round(bw / dstRatio));
+            int y0 = Math.max(0, (bh - cropH) / 2);
+            src = new android.graphics.Rect(0, y0, bw, Math.min(bh, y0 + cropH));
+        }
+        android.graphics.Rect dst = new android.graphics.Rect(left, top, right, bottom);
+        android.graphics.Paint paint = new android.graphics.Paint(
+                android.graphics.Paint.ANTI_ALIAS_FLAG | android.graphics.Paint.FILTER_BITMAP_FLAG);
+        canvas.drawBitmap(bmp, src, dst, paint);
+    }
+
+    @SuppressWarnings("deprecation")
+    private static Bitmap fetchVideoBitmapTiny(Context context, VideoItem item) {
+        Uri uri = item.getUri();
+        boolean isFileUri = "file".equalsIgnoreCase(uri.getScheme());
+        ContentResolver cr = context.getContentResolver();
+        if (!isFileUri && Build.VERSION.SDK_INT >= 29) {
+            try {
+                Bitmap b = cr.loadThumbnail(uri, new Size(200, 140), null);
+                if (b != null) return scaleBitmapDown(b, 200);
+            } catch (Throwable ignored) {}
+        }
+        try {
+            if (!isFileUri && item.id > 0) {
+                Bitmap b = MediaStore.Video.Thumbnails.getThumbnail(
+                        cr, item.id, MediaStore.Video.Thumbnails.MINI_KIND, null);
+                if (b != null) return scaleBitmapDown(b, 200);
+            }
+        } catch (Throwable ignored) {}
+        MediaMetadataRetriever mmr = new MediaMetadataRetriever();
+        try {
+            if (isFileUri && item.path != null && !item.path.isEmpty()) {
+                mmr.setDataSource(item.path);
+            } else {
+                mmr.setDataSource(context, uri);
+            }
+            Bitmap raw;
+            if (Build.VERSION.SDK_INT >= 27) {
+                raw = mmr.getScaledFrameAtTime(
+                        1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 200, 140);
+            } else {
+                raw = mmr.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+            }
+            return scaleBitmapDown(raw, 200);
+        } catch (Throwable ignored) {
+            return null;
+        } finally {
+            try { mmr.release(); } catch (Throwable ignored) {}
+        }
     }
 
     public interface PreviewFramesCallback {

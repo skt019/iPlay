@@ -163,6 +163,9 @@ public class SettingsStore {
     public boolean isVideoPreviewEnabled() { return prefs.getBoolean("video_preview_enabled", true); }
     public void setVideoPreviewEnabled(boolean b) { prefs.edit().putBoolean("video_preview_enabled", b).apply(); }
 
+    public boolean isFolderCollageEnabled() { return prefs.getBoolean("folder_collage_preview", true); }
+    public void setFolderCollageEnabled(boolean b) { prefs.edit().putBoolean("folder_collage_preview", b).apply(); }
+
     public boolean isAutoBrightnessEnabled() { return prefs.getBoolean("auto_brightness_video", true); }
     public void setAutoBrightnessEnabled(boolean b) { prefs.edit().putBoolean("auto_brightness_video", b).apply(); }
 

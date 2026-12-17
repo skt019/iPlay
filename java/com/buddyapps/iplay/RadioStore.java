@@ -85,6 +85,18 @@ public class RadioStore {
             }
         }
         if (!removed) {
+            if (st.name == null || st.name.trim().isEmpty()) {
+                Station known = findStationByUrl(st.streamUrl);
+                if (known != null && known.name != null && !known.name.trim().isEmpty()) {
+                    st.name = known.name;
+                    if (st.country == null || st.country.isEmpty()) st.country = known.country;
+                    if (st.tags == null || st.tags.isEmpty()) st.tags = known.tags;
+                    if (st.faviconUrl == null || st.faviconUrl.isEmpty()) st.faviconUrl = known.faviconUrl;
+                    if (st.bitrate <= 0) st.bitrate = known.bitrate;
+                } else {
+                    st.name = "Live Radio";
+                }
+            }
             st.isFavourite = true;
             favs.add(0, st);
         } else {
@@ -92,6 +104,23 @@ public class RadioStore {
         }
         prefs.edit().putString(KEY_FAVS, toJsonArray(favs).toString()).apply();
         return !removed;
+    }
+
+    public boolean addFavouriteIfAbsent(Station st) {
+        if (st == null || st.streamUrl == null || st.streamUrl.isEmpty()) return false;
+        if (isFavourite(st.streamUrl)) return false;
+        return toggleFavourite(st);
+    }
+
+    public Station findStationByUrl(String streamUrl) {
+        if (streamUrl == null || streamUrl.isEmpty()) return null;
+        for (Station s : getFavouriteStations()) {
+            if (streamUrl.equals(s.streamUrl)) return s;
+        }
+        for (Station s : getCachedStations()) {
+            if (streamUrl.equals(s.streamUrl)) return s;
+        }
+        return null;
     }
 
     public List<Station> fetchStations(String category, String searchQuery) {

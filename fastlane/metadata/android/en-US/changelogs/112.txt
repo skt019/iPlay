@@ -1,0 +1,4 @@
+- Radio Recording Fix (#19): Reliable idempotent finalization, flush/close & MediaStore/disk verification before saving to Music/iPlay Radio.
+- Radio Favourites (#20, #21): Favorited radio stations now keep their full station display name (never raw web100 URL segments) and appear under Playlists -> Favourite -> Music.
+- Scaled Folder Cards (#22): Full-width proportional folder artwork containers on grid and list views.
+- Folder 2x2 Collage Preview (#23): Deterministic cached 2x2 video & album-art previews on folder cards with Settings -> Library toggle and scroll-idle guard.

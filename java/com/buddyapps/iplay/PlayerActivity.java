@@ -227,12 +227,13 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     syncRadioRecordButtonState();
                     if (saved) {
                         String prefix = (error != null && !error.isEmpty())
-                                ? (error + ": ") : "Saved to Music/iPlay Radio/";
+                                ? (error + " — saved to Music/iPlay Radio/")
+                                : "Saved to Music/iPlay Radio/";
                         Toast.makeText(PlayerActivity.this,
                                 prefix + fileName, Toast.LENGTH_LONG).show();
                     } else if (error != null && !error.isEmpty()) {
                         Toast.makeText(PlayerActivity.this,
-                                "Recording stopped: " + error, Toast.LENGTH_SHORT).show();
+                                "Recording not saved: " + error, Toast.LENGTH_SHORT).show();
                     }
                 }
             });
@@ -5089,7 +5090,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
     private void playAtIndex(int index) {
         if (queueUris.isEmpty()) return;
-        RadioRecorder.stopIfRecording("Track changed — radio recording saved");
+        RadioRecorder.stopIfRecording("Track changed");
         syncRadioRecordButtonState();
         saveCurrentPosition();
         abLoopStartMs = -1;
@@ -6506,7 +6507,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         if (!isPrepared || mediaPlayer == null) return;
         if (mediaPlayer.isPlaying()) {
             mediaPlayer.pause();
-            RadioRecorder.stopIfRecording("Playback paused — radio recording saved");
+            RadioRecorder.stopIfRecording("Playback paused");
             syncRadioRecordButtonState();
             handler.removeCallbacks(hideControlsRunnable);
             if (isInPipMode()) {
@@ -7523,7 +7524,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             try {
                 if (mp.isPlaying()) {
                     mp.pause();
-                    RadioRecorder.stopIfRecording("Playback paused — radio recording saved");
+                    RadioRecorder.stopIfRecording("Playback paused");
                     syncRadioRecordButtonState();
                 }
             } catch (Exception ignored) {}
@@ -7843,7 +7844,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             MusicPlaybackService.stopPlayback(this);
         }
         if (!keepService) {
-            RadioRecorder.stopIfRecording("Playback stopped — radio recording saved");
+            RadioRecorder.stopIfRecording("Playback stopped");
         }
         RadioRecorder.getInstance().setListener(null);
         if (castManager != null) {
@@ -7875,7 +7876,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private void toggleRadioRecording() {
         RadioRecorder rr = RadioRecorder.getInstance();
         if (rr.isRecording()) {
-            rr.stopRecording("Recording saved");
+            rr.stopRecording("Stopped");
             syncRadioRecordButtonState();
             return;
         }

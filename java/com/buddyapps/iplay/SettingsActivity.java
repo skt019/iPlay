@@ -571,6 +571,11 @@ public class SettingsActivity extends Activity {
                     settings.isVideoPreviewEnabled(), new SwitchCb() {
                         @Override public void onToggle(boolean on) { settings.setVideoPreviewEnabled(on); }
                     });
+            addSwitchRow("Folder 2×2 Thumbnail Collage",
+                    "Show up to 4 cached video & album art previews inside folder cards",
+                    settings.isFolderCollageEnabled(), new SwitchCb() {
+                        @Override public void onToggle(boolean on) { settings.setFolderCollageEnabled(on); }
+                    });
             addActionRow("🔄 Rescan Phone Folders",
                     "Scan and index newly downloaded videos, movies, and music files",
                     new Runnable() {

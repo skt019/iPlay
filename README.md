@@ -27,7 +27,7 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 
 ## Contents
 
-- [Latest Release — v10.09.7](#latest-release--v10097)
+- [Latest Release — v10.09.8](#latest-release--v10098)
 - [Android Download](#android-download)
 - [Why Choose iPlay Pro?](#why-choose-iplay-pro)
 - [App Highlights](#app-highlights)
@@ -37,20 +37,20 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 
 ---
 
-## Latest Release — v10.09.7
+## Latest Release — v10.09.8
 
-**iPlay v10.09.7** cleanly separates IPTV, Music, Video, and Radio favourites and delivers persistent, fast, lag-free IPTV & media playback:
+**iPlay v10.09.8** resolves GitHub issues #19–#23 with reliable Live Radio recording, proper Radio Favourite naming & Music categorization, proportional Folder cards, and cached 2×2 Folder thumbnail collages:
 
-- **Separated Favourites (IPTV / Music / Video / Radio):** IPTV favourites stay strictly inside **IPTV → Favourite**, Music has its own **★ Favourites** chip + **Favourite → Music**, and Videos stay strictly inside **Favourite → Videos**.
-- **Persistent IPTV List & Fast Launch:** atomic synchronized cache, instant `< 1ms` deduplicated lookup, and auto-recovery when toggling IPTV ON/OFF.
-- **Synced Mini-Player & PiP Auto-Dismiss + 200% Volume Booster:** instant Play/Pause icon sync, PiP auto-dismiss when app playback starts, and `🔊 Boost` (`100%–200%`) right in player controls.
-- **240p–1080p Quality Selector & Smooth 4K HW Playback:** quality switching on every video & channel + zero-copy HW rendering.
+- **Radio Recording Reliability (#19):** idempotent stop/pause/toggle finalization flushes, closes, and verifies recordings into `Music/iPlay Radio` before reporting saved.
+- **Radio Favourites Under Music + Proper Station Names (#20, #21):** saved radio stations preserve their full display name and appear under **Playlists → Favourite → Music** alongside **Radio → ★ Saved**.
+- **Proportional Folder Cards & 2×2 Thumbnail Collage (#22, #23):** full-width folder preview boxes in grid & list views with deterministic cached 2×2 video/album-art collages and a **Settings → Library** toggle.
+- **Separated Favourites & Smooth IPTV Playback:** IPTV stays in **IPTV → Favourite**, Videos in **Favourite → Videos**, Music in **Music → ★ Favourites** & **Favourite → Music**, plus PiP sync & 200% Volume Booster.
 
 ## Android Download
 
 <div align="center">
 
-<a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.09.7.apk"><img src="assets/badges/badge_apk.svg" alt="Direct APK" height="54" /></a>
+<a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.09.8.apk"><img src="assets/badges/badge_apk.svg" alt="Direct APK" height="54" /></a>
 <a href="https://github.com/skt019/iPlay/releases/latest"><img src="assets/badges/badge_github.svg" alt="GitHub Releases" height="54" /></a>
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.buddyapps.iplay%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fskt019%2FiPlay%22%2C%22author%22%3A%22skt019%22%2C%22name%22%3A%22iPlay%22%7D"><img src="assets/badges/badge_obtainium.png" alt="Obtainium" height="54" /></a>
 <a href="https://orionstore.pages.dev/"><img src="assets/badges/badge_orion.svg" alt="Orion Store" height="54" /></a>
@@ -62,26 +62,26 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 Tap a platform name to see its current download status. Only builds that actually exist are offered.
 
 <details>
-<summary><img src="assets/platforms/android.svg" alt="" width="24" /> <strong> Android phone &amp; tablet — Available (v10.09.7)</strong></summary>
+<summary><img src="assets/platforms/android.svg" alt="" width="24" /> <strong> Android phone &amp; tablet — Available (v10.09.8)</strong></summary>
 
 ARM64 APK for Android 8.0 and newer (targetSdkVersion 36).
 
-[Download APK](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.09.7.apk) · [All Android releases](https://github.com/skt019/iPlay/releases)
+[Download APK](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.09.8.apk) · [All Android releases](https://github.com/skt019/iPlay/releases)
 </details>
 
 <details>
-<summary><img src="assets/platforms/android-tv.svg" alt="" width="24" /> <strong> Android TV — Leanback build (v10.09.7)</strong></summary>
+<summary><img src="assets/platforms/android-tv.svg" alt="" width="24" /> <strong> Android TV — Leanback build (v10.09.8)</strong></summary>
 
 ARM64 APK with Leanback launcher entry and basic D-pad playback controls.
 
-[Download Android TV APK](https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v10.09.7.apk) · [All releases](https://github.com/skt019/iPlay/releases)
+[Download Android TV APK](https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v10.09.8.apk) · [All releases](https://github.com/skt019/iPlay/releases)
 </details>
 
 
 | Platform | Status |
 | :--- | :--- |
-| Direct APK | Live — v10.09.7 |
-| GitHub Releases | Live — v10.09.7 |
+| Direct APK | Live — v10.09.8 |
+| GitHub Releases | Live — v10.09.8 |
 | Official Website | [Live — skt019.github.io/iPlay](https://skt019.github.io/iPlay/) |
 | Obtainium | Live |
 | Aptoide Connect | Submitted — Pending review |

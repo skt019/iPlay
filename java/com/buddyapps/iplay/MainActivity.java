@@ -3098,9 +3098,45 @@ public class MainActivity extends Activity {
         return ordered;
     }
 
+    private RadioStore.Station findRadioStationByUrl(String uri) {
+        if (uri == null || uri.isEmpty()) return null;
+        if (radioStore != null) {
+            for (RadioStore.Station s : radioStore.getFavouriteStations()) {
+                if (uri.equals(s.streamUrl)) return s;
+            }
+        }
+        for (RadioStore.Station s : radioStations) {
+            if (uri.equals(s.streamUrl)) return s;
+        }
+        if (radioStore != null) {
+            for (RadioStore.Station s : radioStore.getCachedStations()) {
+                if (uri.equals(s.streamUrl)) return s;
+            }
+        }
+        return null;
+    }
+
+    private VideoItem radioStationToVideoItem(RadioStore.Station st) {
+        VideoItem vi = new VideoItem();
+        vi.isAudio = true;
+        vi.uriString = st.streamUrl;
+        String cleanName = (st.name != null && !st.name.trim().isEmpty()) ? st.name.trim() : "Live Radio";
+        vi.title = cleanName;
+        vi.displayName = cleanName;
+        vi.artist = (st.country != null && !st.country.isEmpty() ? st.country : "Live Radio")
+                + (st.bitrate > 0 ? " • " + st.bitrate + "kbps" : "");
+        vi.folderName = (st.tags != null && !st.tags.isEmpty()) ? st.tags : "Live Radio";
+        vi.artUrl = st.faviconUrl != null ? st.faviconUrl : "";
+        vi.mimeType = "audio/*";
+        return vi;
+    }
+
     private VideoItem resolvePlaylistMediaItem(String uri) {
         if (uri == null || uri.isEmpty()) return null;
-        if (UniversalPlayer.isHttpStream(uri)) return null;
+        if (UniversalPlayer.isHttpStream(uri)) {
+            RadioStore.Station st = findRadioStationByUrl(uri);
+            return st != null ? radioStationToVideoItem(st) : null;
+        }
         VideoItem v = library.byUri.get(uri);
         if (v != null) return v;
         for (VideoItem item : library.allVideos) {
@@ -3134,7 +3170,12 @@ public class MainActivity extends Activity {
         }
         if (strayHttp.isEmpty()) return;
         for (String u : strayHttp) {
-            if (iptvStore != null) iptvStore.addFavouriteUrl(u);
+            RadioStore.Station radioSt = findRadioStationByUrl(u);
+            if (radioSt != null && radioStore != null) {
+                radioStore.addFavouriteIfAbsent(radioSt);
+            } else if (iptvStore != null) {
+                iptvStore.addFavouriteUrl(u);
+            }
             playlistStore.removeVideoFromPlaylist(PlaylistStore.ID_FAVOURITE, u);
         }
         fav.videoUris.removeAll(strayHttp);
@@ -3144,12 +3185,25 @@ public class MainActivity extends Activity {
         separateStrayIptvFromFavPlaylist(fav);
         int vids = 0;
         int mus = 0;
+        java.util.HashSet<String> seenMusicUris = new java.util.HashSet<>();
         if (fav != null) {
             for (String uri : fav.videoUris) {
                 VideoItem v = resolvePlaylistMediaItem(uri);
                 if (v != null) {
-                    if (v.isAudio) mus++;
-                    else vids++;
+                    if (v.isAudio) {
+                        mus++;
+                        if (v.uriString != null) seenMusicUris.add(v.uriString);
+                    } else {
+                        vids++;
+                    }
+                }
+            }
+        }
+        if (radioStore != null) {
+            for (RadioStore.Station st : radioStore.getFavouriteStations()) {
+                if (st.streamUrl != null && !seenMusicUris.contains(st.streamUrl)) {
+                    mus++;
+                    seenMusicUris.add(st.streamUrl);
                 }
             }
         }
@@ -3168,16 +3222,31 @@ public class MainActivity extends Activity {
             }
             return out;
         }
-        boolean splitFav = PlaylistStore.ID_FAVOURITE.equals(p.id)
+        boolean isFavPlaylist = PlaylistStore.ID_FAVOURITE.equals(p.id);
+        boolean splitFav = isFavPlaylist
                 && openedPlaylist != null
                 && PlaylistStore.ID_FAVOURITE.equals(openedPlaylist.id);
-        if (PlaylistStore.ID_FAVOURITE.equals(p.id)) {
+        if (isFavPlaylist) {
             separateStrayIptvFromFavPlaylist(p);
         }
         boolean wantMusic = (favFilter == FAV_FILTER_MUSIC);
+        java.util.HashSet<String> seenUris = new java.util.HashSet<>();
         for (String uri : p.videoUris) {
             VideoItem v = resolvePlaylistMediaItem(uri);
-            if (v != null && (!splitFav || v.isAudio == wantMusic) && matchesSearch(v)) out.add(v);
+            if (v != null && (!splitFav || v.isAudio == wantMusic) && matchesSearch(v)) {
+                out.add(v);
+                if (v.uriString != null) seenUris.add(v.uriString);
+            }
+        }
+        if (isFavPlaylist && (!splitFav || wantMusic) && radioStore != null) {
+            for (RadioStore.Station st : radioStore.getFavouriteStations()) {
+                if (st.streamUrl == null || seenUris.contains(st.streamUrl)) continue;
+                VideoItem rv = radioStationToVideoItem(st);
+                if (matchesSearch(rv)) {
+                    out.add(rv);
+                    seenUris.add(st.streamUrl);
+                }
+            }
         }
         return out;
     }
@@ -3756,6 +3825,31 @@ public class MainActivity extends Activity {
             Object tag = rowView.getTag();
             if (!(tag instanceof GridRowHolder)) continue;
             GridRowHolder grh = (GridRowHolder) tag;
+            if (grh.type == GRID_FOLDER) {
+                if (settings != null && settings.isFolderCollageEnabled()) {
+                    boolean isMus = activeTab == TAB_MUSIC;
+                    for (int c = 0; c < grh.cols && c < grh.holders.length; c++) {
+                        Object hObj = grh.holders[c];
+                        if (!(hObj instanceof FolderHolder)) continue;
+                        final FolderHolder fh = (FolderHolder) hObj;
+                        if (fh.boundFolder == null || fh.collageIv == null) continue;
+                        if (fh.collageIv.getDrawable() == null) {
+                            boolean audioOnly = isMus || (fh.boundFolder.totalVideoCount == 0 && fh.boundFolder.totalAudioCount > 0);
+                            List<VideoItem> cands = selectFolderPreviewItems(fh.boundFolder, audioOnly);
+                            if (!cands.isEmpty()) {
+                                String cKey = ThumbnailLoader.buildFolderCollageKey(fh.boundFolder.key, cands);
+                                ThumbnailLoader.loadFolderCollage(MainActivity.this, cKey, cands, fh.collageIv,
+                                        new ThumbnailLoader.FolderCollageCallback() {
+                                            @Override public void onCollageResult(String key, boolean hasCollage) {
+                                                applyFolderVisualState(fh, hasCollage);
+                                            }
+                                        });
+                            }
+                        }
+                    }
+                }
+                continue;
+            }
             if (grh.type != GRID_MEDIA) continue;
             for (int c = 0; c < grh.cols && c < grh.holders.length; c++) {
                 Object hObj = grh.holders[c];
@@ -3796,6 +3890,31 @@ public class MainActivity extends Activity {
             Object tag = rowView.getTag();
             if (!(tag instanceof GridRowHolder)) continue;
             GridRowHolder grh = (GridRowHolder) tag;
+            if (grh.type == GRID_FOLDER) {
+                if (settings != null && settings.isFolderCollageEnabled()) {
+                    boolean isMus = activeTab == TAB_MUSIC;
+                    for (int c = 0; c < grh.cols && c < grh.holders.length; c++) {
+                        Object hObj = grh.holders[c];
+                        if (!(hObj instanceof FolderHolder)) continue;
+                        final FolderHolder fh = (FolderHolder) hObj;
+                        if (fh.boundFolder == null || fh.collageIv == null) continue;
+                        if (fh.collageIv.getDrawable() == null) {
+                            boolean audioOnly = isMus || (fh.boundFolder.totalVideoCount == 0 && fh.boundFolder.totalAudioCount > 0);
+                            List<VideoItem> cands = selectFolderPreviewItems(fh.boundFolder, audioOnly);
+                            if (!cands.isEmpty()) {
+                                String cKey = ThumbnailLoader.buildFolderCollageKey(fh.boundFolder.key, cands);
+                                ThumbnailLoader.loadFolderCollage(MainActivity.this, cKey, cands, fh.collageIv,
+                                        new ThumbnailLoader.FolderCollageCallback() {
+                                            @Override public void onCollageResult(String key, boolean hasCollage) {
+                                                applyFolderVisualState(fh, hasCollage);
+                                            }
+                                        });
+                            }
+                        }
+                    }
+                }
+                continue;
+            }
             if (grh.type != GRID_MEDIA) continue;
             for (int c = 0; c < grh.cols && c < grh.holders.length; c++) {
                 Object hObj = grh.holders[c];
@@ -3944,6 +4063,9 @@ public class MainActivity extends Activity {
 
     private boolean isInFavourite(String uri) {
         if (uri == null) return false;
+        if (UniversalPlayer.isHttpStream(uri) && radioStore != null) {
+            return radioStore.isFavourite(uri);
+        }
         for (PlaylistStore.Playlist p : playlistStore.getAll()) {
             if (PlaylistStore.ID_FAVOURITE.equals(p.id)) {
                 return p.videoUris.contains(uri);
@@ -3952,29 +4074,48 @@ public class MainActivity extends Activity {
         return false;
     }
 
+    private boolean toggleRadioItemFavourite(VideoItem item) {
+        if (item == null || radioStore == null || item.uriString == null) return false;
+        RadioStore.Station st = findRadioStationByUrl(item.uriString);
+        if (st == null) {
+            st = new RadioStore.Station();
+            st.streamUrl = item.uriString;
+            st.name = (item.title != null && !item.title.trim().isEmpty()) ? item.title.trim() : "Live Radio";
+            st.country = item.artist != null ? item.artist : "";
+            st.tags = item.folderName != null ? item.folderName : "";
+            st.faviconUrl = item.artUrl != null ? item.artUrl : "";
+        }
+        boolean added = radioStore.toggleFavourite(st);
+        playlistStore.removeVideoFromPlaylist(PlaylistStore.ID_FAVOURITE, item.uriString);
+        return added;
+    }
+
     private void showMediaMenu(final VideoItem item, final List<VideoItem> contextQueue, final int idx) {
         final boolean inPrivate = activeTab == TAB_PLAYLISTS
                 && openedPlaylist != null
                 && PlaylistStore.ID_PRIVATE.equals(openedPlaylist.id);
+        final boolean isRadioStream = item != null && UniversalPlayer.isHttpStream(item.uriString);
         final boolean isFav = isInFavourite(item.uriString);
         List<String> opts = new ArrayList<>();
-        opts.add(item.isAudio ? "Play Song" : "Play Video");
+        opts.add(isRadioStream ? "Play Radio" : (item.isAudio ? "Play Song" : "Play Video"));
         if (inPrivate) {
             opts.add("🔓 Restore to Phone");
             opts.add("File Info");
             opts.add("🗑 Delete Permanently");
         } else {
             opts.add(isFav ? "★ Remove from Favourite" : "★ Add to Favourite");
-            opts.add("Add to Playlist");
-            if (!item.isAudio) {
-                opts.add("🔒 Move to Private");
-            }
-            if (activeTab == TAB_PLAYLISTS && openedPlaylist != null && !openedPlaylist.isSmart) {
-                opts.add("Remove from Playlist");
+            if (!isRadioStream) {
+                opts.add("Add to Playlist");
+                if (!item.isAudio) {
+                    opts.add("🔒 Move to Private");
+                }
+                if (activeTab == TAB_PLAYLISTS && openedPlaylist != null && !openedPlaylist.isSmart) {
+                    opts.add("Remove from Playlist");
+                }
             }
             opts.add("File Info");
             opts.add("📤 Share");
-            if (settings.isAllowMediaDelete()) {
+            if (!isRadioStream && settings.isAllowMediaDelete()) {
                 opts.add("☑ Multi-Select & Delete");
                 opts.add("Delete from Device");
             }
@@ -3990,7 +4131,7 @@ public class MainActivity extends Activity {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         String choice = arr[which];
-                        if ("Play Video".equals(choice) || "Play Song".equals(choice)) {
+                        if ("Play Video".equals(choice) || "Play Song".equals(choice) || "Play Radio".equals(choice)) {
                             openPlayer(contextQueue, idx);
                         } else if ("🔓 Restore to Phone".equals(choice)) {
                             confirmRestoreFromPrivate(item);
@@ -3999,13 +4140,29 @@ public class MainActivity extends Activity {
                         } else if ("🔒 Move to Private".equals(choice)) {
                             confirmAndMoveSingleToPrivate(item);
                         } else if ("★ Add to Favourite".equals(choice)) {
-                            playlistStore.addVideoToPlaylist(PlaylistStore.ID_FAVOURITE, item.uriString);
-                            Toast.makeText(MainActivity.this, "Added to Favourite ★", Toast.LENGTH_SHORT).show();
+                            if (isRadioStream) {
+                                toggleRadioItemFavourite(item);
+                                Toast.makeText(MainActivity.this, "Added to Radio & Music Favourites ★", Toast.LENGTH_SHORT).show();
+                            } else {
+                                playlistStore.addVideoToPlaylist(PlaylistStore.ID_FAVOURITE, item.uriString);
+                                Toast.makeText(MainActivity.this, "Added to Favourite ★", Toast.LENGTH_SHORT).show();
+                            }
                             if (activeTab == TAB_PLAYLISTS) reloadPlaylistState();
+                            else if (activeTab == TAB_RADIO) {
+                                rebuildSubHeader();
+                                rebuildVisibleRows();
+                            }
                         } else if ("★ Remove from Favourite".equals(choice)) {
-                            playlistStore.removeVideoFromPlaylist(PlaylistStore.ID_FAVOURITE, item.uriString);
+                            if (isRadioStream) {
+                                toggleRadioItemFavourite(item);
+                            } else {
+                                playlistStore.removeVideoFromPlaylist(PlaylistStore.ID_FAVOURITE, item.uriString);
+                            }
                             Toast.makeText(MainActivity.this, "Removed from Favourite", Toast.LENGTH_SHORT).show();
                             if (activeTab == TAB_PLAYLISTS) reloadPlaylistState();
+                            else if (activeTab == TAB_RADIO && "★ Saved".equals(radioCategory)) {
+                                loadRadioStationsAsync();
+                            }
                         } else if ("Add to Playlist".equals(choice)) {
                             showPickPlaylistDialog(item);
                         } else if ("Remove from Playlist".equals(choice) && openedPlaylist != null) {
@@ -4738,6 +4895,76 @@ public class MainActivity extends Activity {
         boolean wasAudio = false;
     }
 
+    private static class FolderHolder {
+        LinearLayout card;
+        FrameLayout previewBox;
+        ImageView collageIv;
+        TextView icon;
+        TextView countPill;
+        TextView nameTv;
+        TextView pathTv;
+        TextView statsTv;
+        FolderItem boundFolder;
+        int cols = 1;
+        boolean audioOnly = false;
+        String lastStyleKey = "";
+        boolean lastHasCollage = false;
+    }
+
+    private List<VideoItem> selectFolderPreviewItems(FolderItem f, boolean audioOnly) {
+        if (f == null) return Collections.emptyList();
+        List<VideoItem> all = f.collectAllMediaRecursive();
+        if (all.isEmpty()) return Collections.emptyList();
+        List<VideoItem> picked = new ArrayList<>();
+        for (VideoItem v : all) {
+            if (v != null && v.uriString != null && v.isAudio == audioOnly) {
+                picked.add(v);
+            }
+        }
+        if (picked.isEmpty() && !audioOnly) {
+            for (VideoItem v : all) {
+                if (v != null && v.uriString != null) picked.add(v);
+            }
+        }
+        if (picked.isEmpty()) return Collections.emptyList();
+        Collections.sort(picked, new Comparator<VideoItem>() {
+            @Override public int compare(VideoItem a, VideoItem b) {
+                int c = Long.compare(b.dateModifiedSec, a.dateModifiedSec);
+                if (c != 0) return c;
+                String ua = a.uriString != null ? a.uriString : "";
+                String ub = b.uriString != null ? b.uriString : "";
+                return ua.compareTo(ub);
+            }
+        });
+        int lim = Math.min(8, picked.size());
+        return new ArrayList<>(picked.subList(0, lim));
+    }
+
+    private void applyFolderVisualState(FolderHolder h, boolean hasCollage) {
+        if (h == null || h.icon == null || h.collageIv == null) return;
+        h.collageIv.setVisibility(hasCollage ? View.VISIBLE : View.GONE);
+        if (h.lastHasCollage == hasCollage && h.icon.getLayoutParams() != null) {
+            return;
+        }
+        h.lastHasCollage = hasCollage;
+        if (hasCollage) {
+            int badgeSz = UiHelper.dp(MainActivity.this, h.cols == 1 ? 22 : (h.cols >= 4 ? 18 : 24));
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                    badgeSz, badgeSz, Gravity.TOP | Gravity.START);
+            int m = UiHelper.dp(MainActivity.this, h.cols >= 3 ? 4 : 5);
+            lp.setMargins(m, m, 0, 0);
+            h.icon.setLayoutParams(lp);
+            h.icon.setTextSize(h.cols == 1 ? 11 : (h.cols >= 4 ? 9.5f : 12));
+            h.icon.setBackground(UiHelper.roundRectPx(MainActivity.this, Color.argb(175, 10, 14, 24), 7));
+        } else {
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER);
+            h.icon.setLayoutParams(lp);
+            h.icon.setTextSize(h.cols == 1 ? 26 : (h.cols == 2 ? 36 : (h.cols == 3 ? 28 : 22)));
+            h.icon.setBackground(null);
+        }
+    }
+
     private class LibraryAdapter extends BaseAdapter {
         @Override public int getCount() { return displayRows.size(); }
         @Override public Object getItem(int position) {
@@ -5166,38 +5393,56 @@ public class MainActivity extends Activity {
             return grh.rowRoot;
         }
 
-        private class FolderHolder {
-            LinearLayout card;
-            TextView icon;
-            TextView nameTv;
-            TextView pathTv;
-            TextView statsTv;
-            FolderItem boundFolder;
-        }
-
         private FolderHolder createFolderCell(int cols) {
             final FolderHolder h = new FolderHolder();
+            h.cols = cols;
             boolean isGrid = cols >= 2;
             h.card = new LinearLayout(MainActivity.this);
             h.card.setOrientation(isGrid ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
-            h.card.setGravity(Gravity.CENTER);
+            h.card.setGravity(isGrid ? Gravity.TOP : Gravity.CENTER_VERTICAL);
             h.card.setBackground(UiHelper.borderedRectPx(
                     MainActivity.this, UiHelper.BG_CARD, UiHelper.BORDER_SUBTLE, 1, cols >= 3 ? 12 : 14));
             h.card.setElevation(UiHelper.dp(MainActivity.this, 2));
-            int pad = UiHelper.dp(MainActivity.this, !isGrid ? 12 : (cols == 2 ? 10 : 8));
+            int pad = UiHelper.dp(MainActivity.this, !isGrid ? 10 : (cols == 2 ? 8 : (cols == 3 ? 7 : 5)));
             h.card.setPadding(pad, pad, pad, pad);
 
-            int iconSize = UiHelper.dp(MainActivity.this, !isGrid ? 46 : (cols == 2 ? 40 : (cols == 3 ? 34 : 28)));
+            h.previewBox = new FrameLayout(MainActivity.this);
+            h.previewBox.setClipToOutline(true);
+            int padDp = !isGrid ? 10 : (cols == 2 ? 8 : (cols == 3 ? 7 : 5));
+            int slotW = approxSlotInnerWidthPx(cols, padDp);
+            int prevW = !isGrid ? UiHelper.dp(MainActivity.this, 78) : ViewGroup.LayoutParams.MATCH_PARENT;
+            int prevH = !isGrid ? UiHelper.dp(MainActivity.this, 64)
+                    : Math.max(UiHelper.dp(MainActivity.this, 76),
+                    Math.min(UiHelper.dp(MainActivity.this, 152), Math.round(slotW * 0.60f)));
+            h.previewBox.setLayoutParams(new LinearLayout.LayoutParams(prevW, prevH));
+
+            h.collageIv = new ImageView(MainActivity.this);
+            h.collageIv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            h.collageIv.setLayoutParams(new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            h.collageIv.setVisibility(View.GONE);
+            h.previewBox.addView(h.collageIv);
+
             h.icon = new TextView(MainActivity.this);
-            h.icon.setTextSize(!isGrid ? 22 : (cols == 2 ? 19 : (cols == 3 ? 16 : 14)));
             h.icon.setGravity(Gravity.CENTER);
-            h.icon.setBackground(UiHelper.makeGradientPill(
-                    MainActivity.this,
-                    UiHelper.withAlpha(UiHelper.ACCENT, 55),
-                    UiHelper.withAlpha(UiHelper.PURPLE, 42),
-                    UiHelper.withAlpha(UiHelper.ACCENT, 95), 12));
-            h.icon.setLayoutParams(new LinearLayout.LayoutParams(iconSize, iconSize));
-            h.card.addView(h.icon);
+            h.icon.setTextSize(!isGrid ? 26 : (cols == 2 ? 36 : (cols == 3 ? 28 : 22)));
+            h.icon.setLayoutParams(new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
+            h.previewBox.addView(h.icon);
+
+            h.countPill = UiHelper.makeBadge(MainActivity.this, "", Color.argb(195, 8, 12, 22), Color.WHITE);
+            h.countPill.setTextSize(cols >= 4 ? 8f : 9.2f);
+            h.countPill.setPadding(UiHelper.dp(MainActivity.this, 5), UiHelper.dp(MainActivity.this, 1),
+                    UiHelper.dp(MainActivity.this, 5), UiHelper.dp(MainActivity.this, 1));
+            FrameLayout.LayoutParams cpLp = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.BOTTOM | Gravity.END);
+            cpLp.setMargins(0, 0, UiHelper.dp(MainActivity.this, 5), UiHelper.dp(MainActivity.this, 5));
+            h.countPill.setLayoutParams(cpLp);
+            h.countPill.setVisibility(isGrid ? View.VISIBLE : View.GONE);
+            h.previewBox.addView(h.countPill);
+
+            h.card.addView(h.previewBox);
 
             LinearLayout col = new LinearLayout(MainActivity.this);
             col.setOrientation(LinearLayout.VERTICAL);
@@ -5205,7 +5450,7 @@ public class MainActivity extends Activity {
                 col.setGravity(Gravity.CENTER_HORIZONTAL);
                 LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                cLp.topMargin = UiHelper.dp(MainActivity.this, 6);
+                cLp.topMargin = UiHelper.dp(MainActivity.this, 7);
                 col.setLayoutParams(cLp);
             } else {
                 LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
@@ -5276,10 +5521,16 @@ public class MainActivity extends Activity {
             GridRowHolder grh = ensureRowShell(row, convertView);
             int cols = row.cols;
             boolean isMus = activeTab == TAB_MUSIC;
+            int padDp = cols == 1 ? 10 : (cols == 2 ? 8 : (cols == 3 ? 7 : 5));
+            int gridTrackW = approxSlotInnerWidthPx(cols, padDp);
+            boolean collageOn = settings != null && settings.isFolderCollageEnabled();
             for (int c = 0; c < cols; c++) {
-                FolderHolder h = (FolderHolder) grh.holders[c];
+                final FolderHolder h = (FolderHolder) grh.holders[c];
+                h.cols = cols;
                 if (c >= row.items.size()) {
                     h.boundFolder = null;
+                    h.collageIv.setTag(null);
+                    h.collageIv.setImageDrawable(null);
                     grh.slots[c].setVisibility(View.INVISIBLE);
                     continue;
                 }
@@ -5287,12 +5538,57 @@ public class MainActivity extends Activity {
                 FolderItem f = (FolderItem) row.items.get(c);
                 h.boundFolder = f;
                 boolean audioOnlyFolder = isMus || (f.totalVideoCount == 0 && f.totalAudioCount > 0);
+                h.audioOnly = audioOnlyFolder;
+
+                int prevW = (cols == 1) ? UiHelper.dp(MainActivity.this, 78) : ViewGroup.LayoutParams.MATCH_PARENT;
+                int prevH = (cols == 1) ? UiHelper.dp(MainActivity.this, 64)
+                        : Math.max(UiHelper.dp(MainActivity.this, 76),
+                        Math.min(UiHelper.dp(MainActivity.this, 152), Math.round(gridTrackW * 0.60f)));
+                ViewGroup.LayoutParams pLp = h.previewBox.getLayoutParams();
+                if (pLp == null || pLp.width != prevW || pLp.height != prevH) {
+                    h.previewBox.setLayoutParams(new LinearLayout.LayoutParams(prevW, prevH));
+                }
+
                 h.icon.setText(audioOnlyFolder ? "🎵" : "📁");
-                h.icon.setBackground(UiHelper.makeGradientPill(
-                        MainActivity.this,
-                        Color.parseColor(audioOnlyFolder ? "#EC4899" : "#F59E0B"),
-                        Color.parseColor(audioOnlyFolder ? "#8B5CF6" : "#EA580C"),
-                        UiHelper.withAlpha(Color.WHITE, 95), 12));
+                String styleKey = (audioOnlyFolder ? "aud" : "vid") + ":" + cols;
+                if (!styleKey.equals(h.lastStyleKey)) {
+                    h.lastStyleKey = styleKey;
+                    h.previewBox.setBackground(UiHelper.makeGradientPill(
+                            MainActivity.this,
+                            UiHelper.withAlpha(Color.parseColor(audioOnlyFolder ? "#EC4899" : "#F59E0B"), 185),
+                            UiHelper.withAlpha(Color.parseColor(audioOnlyFolder ? "#8B5CF6" : "#EA580C"), 195),
+                            UiHelper.withAlpha(Color.WHITE, 90), 12));
+                }
+
+                int totalItems = Math.max(f.videos.size(), f.getTotalMediaCount());
+                if (cols >= 2 && totalItems > 0) {
+                    h.countPill.setVisibility(View.VISIBLE);
+                    h.countPill.setText(String.valueOf(totalItems));
+                } else {
+                    h.countPill.setVisibility(View.GONE);
+                }
+
+                if (collageOn) {
+                    List<VideoItem> cands = selectFolderPreviewItems(f, audioOnlyFolder);
+                    if (!cands.isEmpty()) {
+                        String cKey = ThumbnailLoader.buildFolderCollageKey(f.key, cands);
+                        ThumbnailLoader.loadFolderCollage(MainActivity.this, cKey, cands, h.collageIv,
+                                new ThumbnailLoader.FolderCollageCallback() {
+                                    @Override public void onCollageResult(String key, boolean hasCollage) {
+                                        applyFolderVisualState(h, hasCollage);
+                                    }
+                                });
+                    } else {
+                        h.collageIv.setTag(null);
+                        h.collageIv.setImageDrawable(null);
+                        applyFolderVisualState(h, false);
+                    }
+                } else {
+                    h.collageIv.setTag(null);
+                    h.collageIv.setImageDrawable(null);
+                    applyFolderVisualState(h, false);
+                }
+
                 h.nameTv.setText(f.name);
                 String summary = formatFolderStats(f, isMus, cols);
                 if (cols == 1) {
