@@ -1,0 +1,3 @@
+Fixed file & video delete crash: safely handles MediaStore, direct file:// / RMVB, and SAF document URIs without IllegalArgumentException crashes.
+Added in-grid Multi-Select & Multi-Delete mode: tap "☑ Select" or long-press any file -> "☑ Multi-Select & Delete" to select multiple videos/music files (or Select All) and delete them in one tap.
+Updated Settings Delete Manager to show all device videos and music with safe batch deletion.

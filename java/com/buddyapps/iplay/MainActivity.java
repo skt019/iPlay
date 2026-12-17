@@ -167,7 +167,13 @@ public class MainActivity extends Activity {
     private FolderItem openedMusicFolder = null;
     private PlaylistStore.Playlist openedPlaylist = null;
     private boolean privateUnlocked = false;
-    private VideoItem pendingDeleteItem = null;
+    private final List<VideoItem> pendingDeleteItems = new ArrayList<>();
+    private boolean multiSelectMode = false;
+    private final java.util.LinkedHashSet<String> selectedDeleteUris = new java.util.LinkedHashSet<>();
+    private LinearLayout multiSelectBar;
+    private TextView multiSelectCountTv;
+    private TextView multiSelectAllBtn;
+    private TextView multiSelectDeleteBtn;
     private final List<VideoItem> pendingPrivateSrcs = new ArrayList<>();
     private final List<VideoItem> pendingPrivateVaultCopies = new ArrayList<>();
     private String searchQuery = "";
@@ -898,6 +904,64 @@ public class MainActivity extends Activity {
         subHeaderBox.setPadding(UiHelper.dp(this, 12), UiHelper.dp(this, 4),
                 UiHelper.dp(this, 12), UiHelper.dp(this, 6));
         rootLayout.addView(subHeaderBox);
+
+        // Multi-Select & Multi-Delete Action Bar
+        multiSelectBar = new LinearLayout(this);
+        multiSelectBar.setOrientation(LinearLayout.HORIZONTAL);
+        multiSelectBar.setGravity(Gravity.CENTER_VERTICAL);
+        multiSelectBar.setBackground(UiHelper.borderedRectPx(
+                this, UiHelper.BG_ELEVATED, UiHelper.ACCENT, 1, 13));
+        multiSelectBar.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 6),
+                UiHelper.dp(this, 8), UiHelper.dp(this, 6));
+        LinearLayout.LayoutParams msbLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        msbLp.setMargins(sidePad, UiHelper.dp(this, 2), sidePad, UiHelper.dp(this, 6));
+        multiSelectBar.setLayoutParams(msbLp);
+        multiSelectBar.setVisibility(View.GONE);
+
+        multiSelectCountTv = new TextView(this);
+        multiSelectCountTv.setText("0 selected");
+        multiSelectCountTv.setTextColor(UiHelper.TEXT_PRIMARY);
+        multiSelectCountTv.setTextSize(13f);
+        multiSelectCountTv.setTypeface(null, Typeface.BOLD);
+        multiSelectCountTv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        multiSelectBar.addView(multiSelectCountTv);
+
+        multiSelectAllBtn = UiHelper.makePill(this, "All", false);
+        multiSelectAllBtn.setTextSize(11f);
+        LinearLayout.LayoutParams maLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        maLp.rightMargin = UiHelper.dp(this, 6);
+        multiSelectAllBtn.setLayoutParams(maLp);
+        multiSelectAllBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { toggleSelectAllMedia(); }
+        });
+        multiSelectBar.addView(multiSelectAllBtn);
+
+        multiSelectDeleteBtn = new TextView(this);
+        multiSelectDeleteBtn.setText("🗑 Delete");
+        multiSelectDeleteBtn.setTextSize(11f);
+        multiSelectDeleteBtn.setTypeface(null, Typeface.BOLD);
+        multiSelectDeleteBtn.setTextColor(Color.WHITE);
+        multiSelectDeleteBtn.setPadding(UiHelper.dp(this, 11), UiHelper.dp(this, 5),
+                UiHelper.dp(this, 11), UiHelper.dp(this, 5));
+        multiSelectDeleteBtn.setBackground(UiHelper.roundRectPx(this, Color.parseColor("#DC2626"), 14));
+        LinearLayout.LayoutParams mdLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mdLp.rightMargin = UiHelper.dp(this, 6);
+        multiSelectDeleteBtn.setLayoutParams(mdLp);
+        multiSelectDeleteBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { confirmAndDeleteSelectedMedia(); }
+        });
+        multiSelectBar.addView(multiSelectDeleteBtn);
+
+        TextView closeSelBtn = UiHelper.makePill(this, "✕", false);
+        closeSelBtn.setTextSize(12f);
+        closeSelBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { exitMultiSelectMode(); }
+        });
+        multiSelectBar.addView(closeSelBtn);
+        rootLayout.addView(multiSelectBar);
 
         // Content Frame
         contentFrame = new FrameLayout(this);
@@ -1643,6 +1707,7 @@ public class MainActivity extends Activity {
 
     private void switchTabInternal(int tab, boolean recordHistory) {
         stopVideoPreview("switch-tab");
+        if (multiSelectMode) exitMultiSelectMode();
         if (!visibleNavTabs.contains(tab)) {
             tab = visibleNavTabs.isEmpty() ? TAB_RECENT : visibleNavTabs.get(0);
         }
@@ -2608,6 +2673,18 @@ public class MainActivity extends Activity {
         playBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openPlayer(items, 0); }
         });
+        if (items != null && !items.isEmpty() && canShowMultiSelectForCurrentTab()) {
+            TextView selBtn = UiHelper.makePill(this, "☑ Select", false);
+            selBtn.setTextSize(10.5f);
+            LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            sLp.rightMargin = UiHelper.dp(this, 6);
+            selBtn.setLayoutParams(sLp);
+            selBtn.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { enterMultiSelectMode(null); }
+            });
+            bar.addView(selBtn);
+        }
         bar.addView(playBtn);
         subHeaderBox.addView(bar);
     }
@@ -2715,6 +2792,19 @@ public class MainActivity extends Activity {
         strip.addView(countTv);
 
         if (!list.isEmpty()) {
+            if (canShowMultiSelectForCurrentTab()) {
+                TextView selBtn = UiHelper.makePill(this, "☑ Select", false);
+                selBtn.setTextSize(11);
+                selBtn.setPadding(UiHelper.dp(this, 9), UiHelper.dp(this, 4), UiHelper.dp(this, 9), UiHelper.dp(this, 4));
+                LinearLayout.LayoutParams slLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                slLp.rightMargin = UiHelper.dp(this, 6);
+                selBtn.setLayoutParams(slLp);
+                selBtn.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { enterMultiSelectMode(null); }
+                });
+                strip.addView(selBtn);
+            }
             TextView shufBtn = UiHelper.makePill(this, "🔀", false);
             shufBtn.setTextSize(11);
             shufBtn.setPadding(UiHelper.dp(this, 9), UiHelper.dp(this, 4), UiHelper.dp(this, 9), UiHelper.dp(this, 4));
@@ -3126,6 +3216,12 @@ public class MainActivity extends Activity {
         if (listView != null) {
             listView.setPadding(sidePx, UiHelper.dp(this, 4), sidePx, UiHelper.dp(this, 16));
         }
+        if (multiSelectBar != null && multiSelectBar.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+            LinearLayout.LayoutParams msLp = (LinearLayout.LayoutParams) multiSelectBar.getLayoutParams();
+            msLp.leftMargin = sidePx;
+            msLp.rightMargin = sidePx;
+            multiSelectBar.setLayoutParams(msLp);
+        }
         if (miniPlayerBar != null && miniPlayerBar.getLayoutParams() instanceof LinearLayout.LayoutParams) {
             LinearLayout.LayoutParams mp = (LinearLayout.LayoutParams) miniPlayerBar.getLayoutParams();
             mp.leftMargin = sidePx;
@@ -3533,6 +3629,7 @@ public class MainActivity extends Activity {
     }
 
     private boolean isVideoPreviewTabEligible() {
+        if (multiSelectMode) return false;
         if (activeTab == TAB_IPTV || activeTab == TAB_RADIO || activeTab == TAB_MUSIC) return false;
         if (activeTab == TAB_RECENT || activeTab == TAB_ALL) return true;
         if (activeTab == TAB_FOLDERS) return openedFolder != null || currentTreeFolder != null;
@@ -3835,8 +3932,12 @@ public class MainActivity extends Activity {
             opts.add("File Info");
             opts.add("📤 Share");
             if (settings.isAllowMediaDelete()) {
+                opts.add("☑ Multi-Select & Delete");
                 opts.add("Delete from Device");
             }
+        }
+        if (inPrivate) {
+            opts.add("☑ Multi-Select & Delete");
         }
 
         final String[] arr = opts.toArray(new String[0]);
@@ -3871,6 +3972,8 @@ public class MainActivity extends Activity {
                             showMediaInfoDialog(item);
                         } else if ("📤 Share".equals(choice)) {
                             shareMediaItem(item);
+                        } else if ("☑ Multi-Select & Delete".equals(choice)) {
+                            enterMultiSelectMode(item);
                         } else if ("Delete from Device".equals(choice)) {
                             confirmAndDeleteSingleMedia(item);
                         }
@@ -3879,14 +3982,142 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    private boolean canShowMultiSelectForCurrentTab() {
+        boolean inPrivate = activeTab == TAB_PLAYLISTS
+                && openedPlaylist != null
+                && PlaylistStore.ID_PRIVATE.equals(openedPlaylist.id);
+        if (inPrivate) return true;
+        if (settings == null || !settings.isAllowMediaDelete()) return false;
+        return activeTab == TAB_RECENT || activeTab == TAB_ALL
+                || (activeTab == TAB_FOLDERS && (openedFolder != null || (currentTreeFolder != null && currentTreeFolder != rootFolderNode)))
+                || (activeTab == TAB_MUSIC && (openedMusicFolder != null || musicFilter != MUSIC_FOLDERS))
+                || (activeTab == TAB_PLAYLISTS && openedPlaylist != null);
+    }
+
+    private void enterMultiSelectMode(VideoItem initialItem) {
+        stopVideoPreview("multi-select");
+        multiSelectMode = true;
+        selectedDeleteUris.clear();
+        if (initialItem != null && initialItem.uriString != null) {
+            selectedDeleteUris.add(initialItem.uriString);
+        }
+        updateMultiSelectBar();
+        if (listAdapter != null) listAdapter.notifyDataSetChanged();
+    }
+
+    private void exitMultiSelectMode() {
+        multiSelectMode = false;
+        selectedDeleteUris.clear();
+        updateMultiSelectBar();
+        if (listAdapter != null) listAdapter.notifyDataSetChanged();
+    }
+
+    private void toggleSelectAllMedia() {
+        if (!multiSelectMode) return;
+        int selectableCount = 0;
+        for (VideoItem v : cachedMediaList) {
+            if (v != null && v.uriString != null && !UniversalPlayer.isHttpStream(v.uriString)) {
+                selectableCount++;
+            }
+        }
+        if (selectableCount == 0) return;
+        if (selectedDeleteUris.size() >= selectableCount) {
+            selectedDeleteUris.clear();
+        } else {
+            selectedDeleteUris.clear();
+            for (VideoItem v : cachedMediaList) {
+                if (v != null && v.uriString != null && !UniversalPlayer.isHttpStream(v.uriString)) {
+                    selectedDeleteUris.add(v.uriString);
+                }
+            }
+        }
+        updateMultiSelectBar();
+        if (listAdapter != null) listAdapter.notifyDataSetChanged();
+    }
+
+    private void updateMultiSelectBar() {
+        if (multiSelectBar == null) return;
+        multiSelectBar.setVisibility(multiSelectMode ? View.VISIBLE : View.GONE);
+        if (!multiSelectMode) return;
+        int count = selectedDeleteUris.size();
+        multiSelectCountTv.setText(count + " selected");
+        multiSelectDeleteBtn.setAlpha(count > 0 ? 1f : 0.45f);
+        multiSelectDeleteBtn.setText(count > 0 ? ("🗑 Delete (" + count + ")") : "🗑 Delete");
+    }
+
+    private void confirmAndDeleteSelectedMedia() {
+        if (selectedDeleteUris.isEmpty()) {
+            Toast.makeText(this, "Tap files to select them first", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final List<VideoItem> targets = new ArrayList<>();
+        for (VideoItem v : cachedMediaList) {
+            if (v != null && v.uriString != null && selectedDeleteUris.contains(v.uriString)) {
+                targets.add(v);
+            }
+        }
+        if (targets.isEmpty()) {
+            exitMultiSelectMode();
+            return;
+        }
+        final boolean inPrivate = activeTab == TAB_PLAYLISTS
+                && openedPlaylist != null
+                && PlaylistStore.ID_PRIVATE.equals(openedPlaylist.id);
+        new AlertDialog.Builder(this)
+                .setTitle(inPrivate ? "🗑 Delete Permanently" : "Delete Selected Files")
+                .setMessage(inPrivate
+                        ? ("Delete " + targets.size() + " selected file(s) permanently from Private Vault? This cannot be undone.")
+                        : ("Delete " + targets.size() + " selected file(s) permanently from device?"))
+                .setPositiveButton("Delete", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        if (inPrivate) {
+                            int gone = 0;
+                            for (VideoItem vi : targets) {
+                                if (privateVault.deleteVaultItem(vi)) gone++;
+                            }
+                            exitMultiSelectMode();
+                            Toast.makeText(MainActivity.this,
+                                    "Deleted " + gone + " file(s) permanently", Toast.LENGTH_SHORT).show();
+                            rebuildSubHeader();
+                            rebuildVisibleRows();
+                            return;
+                        }
+                        pendingDeleteItems.clear();
+                        pendingDeleteItems.addAll(targets);
+                        MediaRepository.requestDeleteMedia(
+                                MainActivity.this,
+                                targets,
+                                REQ_DELETE_MEDIA,
+                                new MediaRepository.DeleteCallback() {
+                                    @Override public void onComplete(int deletedCount) {
+                                        pendingDeleteItems.clear();
+                                        exitMultiSelectMode();
+                                        if (deletedCount > 0) {
+                                            Toast.makeText(MainActivity.this,
+                                                    "Deleted " + deletedCount + " file(s)", Toast.LENGTH_SHORT).show();
+                                            reloadLibraryAsync(false);
+                                        } else {
+                                            Toast.makeText(MainActivity.this,
+                                                    "Could not delete selected file(s)", Toast.LENGTH_SHORT).show();
+                                        }
+                                    }
+                                });
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
     private void confirmAndDeleteSingleMedia(final VideoItem item) {
+        if (item == null) return;
         new AlertDialog.Builder(this)
                 .setTitle("Delete " + (item.isAudio ? "Music" : "Video"))
                 .setMessage("Delete \"" + item.title + "\" permanently from device?")
                 .setPositiveButton("Delete", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
-                        pendingDeleteItem = item;
+                        pendingDeleteItems.clear();
+                        pendingDeleteItems.add(item);
                         MediaRepository.requestDeleteMedia(
                                 MainActivity.this,
                                 Collections.singletonList(item),
@@ -3894,7 +4125,7 @@ public class MainActivity extends Activity {
                                 new MediaRepository.DeleteCallback() {
                                     @Override
                                     public void onComplete(int deletedCount) {
-                                        pendingDeleteItem = null;
+                                        pendingDeleteItems.clear();
                                         if (deletedCount > 0) {
                                             Toast.makeText(MainActivity.this, "Deleted", Toast.LENGTH_SHORT).show();
                                             reloadLibraryAsync(false);
@@ -3923,14 +4154,18 @@ public class MainActivity extends Activity {
                 }
             }
         } else if (requestCode == REQ_DELETE_MEDIA) {
+            int deletedCount = pendingDeleteItems.size();
             if (resultCode == RESULT_OK) {
-                if (pendingDeleteItem != null) {
-                    MediaRepository.purgeItemsFromPlaylists(this, Collections.singletonList(pendingDeleteItem));
+                if (!pendingDeleteItems.isEmpty()) {
+                    MediaRepository.purgeItemsFromPlaylists(this, pendingDeleteItems);
                 }
-                Toast.makeText(this, "Deleted from device", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this,
+                        deletedCount > 1 ? ("Deleted " + deletedCount + " file(s) from device") : "Deleted from device",
+                        Toast.LENGTH_SHORT).show();
                 reloadLibraryAsync(false);
             }
-            pendingDeleteItem = null;
+            pendingDeleteItems.clear();
+            if (multiSelectMode) exitMultiSelectMode();
         } else if (requestCode == REQ_HIDE_TO_PRIVATE) {
             if (resultCode == RESULT_OK && !pendingPrivateVaultCopies.isEmpty()) {
                 privateVault.commitVaultItems(pendingPrivateVaultCopies);
@@ -4452,6 +4687,7 @@ public class MainActivity extends Activity {
         TextView resumeBadge;
         TextView metaTv;
         TextView menuBtn;
+        TextView checkBadge;
         VideoItem boundItem;
         int boundPos;
         boolean wasAudio = false;
@@ -4639,6 +4875,20 @@ public class MainActivity extends Activity {
                 h.thumbBox.addView(h.menuBtn);
             }
 
+            h.checkBadge = new TextView(MainActivity.this);
+            h.checkBadge.setText("☐");
+            h.checkBadge.setTextSize(13f);
+            h.checkBadge.setTypeface(null, Typeface.BOLD);
+            h.checkBadge.setGravity(Gravity.CENTER);
+            h.checkBadge.setTextColor(Color.WHITE);
+            FrameLayout.LayoutParams cbLp = new FrameLayout.LayoutParams(
+                    UiHelper.dp(MainActivity.this, 24), UiHelper.dp(MainActivity.this, 24),
+                    Gravity.TOP | Gravity.END);
+            cbLp.setMargins(0, UiHelper.dp(MainActivity.this, 4), UiHelper.dp(MainActivity.this, 4), 0);
+            h.checkBadge.setLayoutParams(cbLp);
+            h.checkBadge.setVisibility(View.GONE);
+            h.thumbBox.addView(h.checkBadge);
+
             h.card.addView(h.thumbBox);
 
             LinearLayout infoCol = new LinearLayout(MainActivity.this);
@@ -4728,12 +4978,29 @@ public class MainActivity extends Activity {
             });
             h.card.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View view) {
-                    if (h.boundItem != null) openPlayer(cachedMediaList, h.boundPos);
+                    if (h.boundItem == null) return;
+                    if (multiSelectMode) {
+                        if (UniversalPlayer.isHttpStream(h.boundItem.uriString)) return;
+                        if (selectedDeleteUris.contains(h.boundItem.uriString)) {
+                            selectedDeleteUris.remove(h.boundItem.uriString);
+                        } else {
+                            selectedDeleteUris.add(h.boundItem.uriString);
+                        }
+                        updateMultiSelectBar();
+                        if (listAdapter != null) listAdapter.notifyDataSetChanged();
+                    } else {
+                        openPlayer(cachedMediaList, h.boundPos);
+                    }
                 }
             });
             h.card.setOnLongClickListener(new View.OnLongClickListener() {
                 @Override public boolean onLongClick(View view) {
-                    if (h.boundItem != null) showMediaMenu(h.boundItem, cachedMediaList, h.boundPos);
+                    if (h.boundItem == null) return true;
+                    if (multiSelectMode) {
+                        h.card.performClick();
+                    } else {
+                        showMediaMenu(h.boundItem, cachedMediaList, h.boundPos);
+                    }
                     return true;
                 }
             });
@@ -4786,8 +5053,27 @@ public class MainActivity extends Activity {
                     h.titleTv.setTextSize(roomyGrid ? 12.5f : (cols == 3 ? 11.2f : 10.2f));
                     if (h.badgesRow != null) h.badgesRow.setVisibility(roomyGrid ? View.VISIBLE : View.GONE);
                     if (h.metaTv != null) h.metaTv.setVisibility(roomyGrid ? View.VISIBLE : View.GONE);
-                    if (h.menuBtn != null) h.menuBtn.setVisibility((cols <= 3 || roomyGrid) ? View.VISIBLE : View.GONE);
+                    if (h.menuBtn != null) h.menuBtn.setVisibility(!multiSelectMode && (cols <= 3 || roomyGrid) ? View.VISIBLE : View.GONE);
                 }
+                boolean isSelected = multiSelectMode && v.uriString != null && selectedDeleteUris.contains(v.uriString);
+                if (h.checkBadge != null) {
+                    if (multiSelectMode && !UniversalPlayer.isHttpStream(v.uriString)) {
+                        h.checkBadge.setVisibility(View.VISIBLE);
+                        h.checkBadge.setText(isSelected ? "✓" : "");
+                        h.checkBadge.setBackground(UiHelper.roundRectPx(
+                                MainActivity.this,
+                                isSelected ? UiHelper.ACCENT : Color.argb(150, 0, 0, 0),
+                                12));
+                    } else {
+                        h.checkBadge.setVisibility(View.GONE);
+                    }
+                }
+                h.card.setBackground(UiHelper.borderedRectPx(
+                        MainActivity.this,
+                        isSelected ? UiHelper.blendColor(UiHelper.BG_CARD, UiHelper.ACCENT, 0.22f) : UiHelper.BG_CARD,
+                        isSelected ? UiHelper.ACCENT : UiHelper.BORDER_SUBTLE,
+                        isSelected ? 2 : 1,
+                        cols >= 3 ? 11 : 14));
                 h.noteTv.setText(v.isAudio ? "♫" : "🎬");
                 h.noteTv.setVisibility(View.VISIBLE);
                 ThumbnailLoader.load(MainActivity.this, v, h.iv, throttledMetaRefreshRunnable);
@@ -6848,7 +7134,9 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (activeTab == TAB_FOLDERS && settings.isFolderHierarchyEnabled()
+        if (multiSelectMode) {
+            exitMultiSelectMode();
+        } else if (activeTab == TAB_FOLDERS && settings.isFolderHierarchyEnabled()
                 && currentTreeFolder != null && currentTreeFolder != rootFolderNode) {
             currentTreeFolder = (currentTreeFolder.parent != null) ? currentTreeFolder.parent : rootFolderNode;
             if (listView != null) listView.setSelection(0);

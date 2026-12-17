@@ -1010,41 +1010,70 @@ public class MediaRepository {
             List<VideoItem> items,
             int requestCode,
             DeleteCallback onImmediateDone) {
-        if (items == null || items.isEmpty()) {
-            if (onImmediateDone != null) onImmediateDone.onComplete(0);
-            return;
-        }
-        List<Uri> uris = new ArrayList<>();
-        for (VideoItem item : items) {
-            if (item != null && item.uriString != null && !item.uriString.isEmpty()) {
-                uris.add(item.getUri());
-            }
-        }
-        if (uris.isEmpty()) {
+        if (activity == null || activity.isFinishing()
+                || (Build.VERSION.SDK_INT >= 17 && activity.isDestroyed())
+                || items == null || items.isEmpty()) {
             if (onImmediateDone != null) onImmediateDone.onComplete(0);
             return;
         }
         ContentResolver cr = activity.getContentResolver();
-        if (Build.VERSION.SDK_INT >= 30) {
+        List<VideoItem> immediateDeleted = new ArrayList<>();
+        List<Uri> mediaStoreUris = new ArrayList<>();
+        List<VideoItem> mediaStoreItems = new ArrayList<>();
+
+        for (VideoItem item : items) {
+            if (item == null || item.uriString == null || item.uriString.isEmpty()) continue;
+            Uri uri;
             try {
-                PendingIntent pi = MediaStore.createDeleteRequest(cr, uris);
-                activity.startIntentSenderForResult(
-                        pi.getIntentSender(), requestCode, null, 0, 0, 0);
-            } catch (IntentSender.SendIntentException | SecurityException e) {
-                if (onImmediateDone != null) onImmediateDone.onComplete(0);
+                uri = item.getUri();
+            } catch (Throwable ignored) {
+                continue;
             }
+            if (uri == null) continue;
+            String scheme = uri.getScheme();
+            String auth = uri.getAuthority();
+            if ("content".equalsIgnoreCase(scheme) && "media".equalsIgnoreCase(auth)) {
+                mediaStoreUris.add(uri);
+                mediaStoreItems.add(item);
+            } else {
+                if (deleteDirectOrSafItem(activity, cr, item, uri)) {
+                    immediateDeleted.add(item);
+                }
+            }
+        }
+
+        if (!immediateDeleted.isEmpty()) {
+            purgeItemsFromPlaylists(activity, immediateDeleted);
+        }
+
+        if (mediaStoreUris.isEmpty()) {
+            if (onImmediateDone != null) onImmediateDone.onComplete(immediateDeleted.size());
             return;
         }
 
-        int deleted = 0;
-        for (VideoItem item : items) {
+        if (Build.VERSION.SDK_INT >= 30) {
             try {
-                int rows = cr.delete(item.getUri(), null, null);
+                PendingIntent pi = MediaStore.createDeleteRequest(cr, mediaStoreUris);
+                activity.startIntentSenderForResult(
+                        pi.getIntentSender(), requestCode, null, 0, 0, 0);
+                return;
+            } catch (Throwable ignored) {
+                // Fall back to direct / MediaStore delete (e.g. if a URI is invalid or All-Files access is granted)
+            }
+        }
+
+        int fallbackDeleted = 0;
+        List<VideoItem> fallbackGone = new ArrayList<>();
+        for (VideoItem item : mediaStoreItems) {
+            try {
+                Uri uri = item.getUri();
+                int rows = cr.delete(uri, null, null);
                 if (rows > 0) {
-                    deleted++;
-                } else if (item.path != null && !item.path.isEmpty()) {
-                    File f = new File(item.path);
-                    if (f.exists() && f.delete()) deleted++;
+                    fallbackDeleted++;
+                    fallbackGone.add(item);
+                } else if (deleteFileIfPossible(item)) {
+                    fallbackDeleted++;
+                    fallbackGone.add(item);
                 }
             } catch (SecurityException sec) {
                 if (Build.VERSION.SDK_INT >= 29 && sec instanceof RecoverableSecurityException) {
@@ -1053,15 +1082,58 @@ public class MediaRepository {
                         activity.startIntentSenderForResult(
                                 rse.getUserAction().getActionIntent().getIntentSender(),
                                 requestCode, null, 0, 0, 0);
+                        if (!fallbackGone.isEmpty()) purgeItemsFromPlaylists(activity, fallbackGone);
                         return;
-                    } catch (IntentSender.SendIntentException ignored) {}
+                    } catch (Throwable ignored) {}
+                } else if (deleteFileIfPossible(item)) {
+                    fallbackDeleted++;
+                    fallbackGone.add(item);
+                }
+            } catch (Throwable ignored) {
+                if (deleteFileIfPossible(item)) {
+                    fallbackDeleted++;
+                    fallbackGone.add(item);
                 }
             }
         }
-        if (deleted > 0) {
-            purgeItemsFromPlaylists(activity, items);
+        if (!fallbackGone.isEmpty()) {
+            purgeItemsFromPlaylists(activity, fallbackGone);
         }
-        if (onImmediateDone != null) onImmediateDone.onComplete(deleted);
+        if (onImmediateDone != null) {
+            onImmediateDone.onComplete(immediateDeleted.size() + fallbackDeleted);
+        }
+    }
+
+    private static boolean deleteDirectOrSafItem(Context ctx, ContentResolver cr, VideoItem item, Uri uri) {
+        try {
+            if ("content".equalsIgnoreCase(uri.getScheme())) {
+                if (DocumentsContract.isDocumentUri(ctx, uri)) {
+                    try {
+                        if (DocumentsContract.deleteDocument(cr, uri)) return true;
+                    } catch (Throwable ignored) {}
+                }
+                try {
+                    if (cr.delete(uri, null, null) > 0) return true;
+                } catch (Throwable ignored) {}
+            }
+        } catch (Throwable ignored) {}
+        return deleteFileIfPossible(item);
+    }
+
+    private static boolean deleteFileIfPossible(VideoItem item) {
+        if (item == null) return false;
+        String targetPath = item.path;
+        if ((targetPath == null || targetPath.isEmpty()) && item.uriString != null
+                && item.uriString.startsWith("file://")) {
+            try { targetPath = Uri.parse(item.uriString).getPath(); } catch (Throwable ignored) {}
+        }
+        if (targetPath == null || targetPath.isEmpty()) return false;
+        try {
+            File f = new File(targetPath);
+            return !f.exists() || f.delete();
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     public static void purgeItemsFromPlaylists(Context ctx, List<VideoItem> items) {

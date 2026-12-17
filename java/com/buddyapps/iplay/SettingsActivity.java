@@ -1065,8 +1065,8 @@ public class SettingsActivity extends Activity {
             public void run() {
                 itemsBox.removeAllViews();
                 List<VideoItem> list = new ArrayList<>();
-                if (filterMode[0] == 0 || filterMode[0] == 1) list.addAll(lib.recentVideos);
-                if (filterMode[0] == 0 || filterMode[0] == 2) list.addAll(lib.recentMusic);
+                if (filterMode[0] == 0 || filterMode[0] == 1) list.addAll(lib.allVideos);
+                if (filterMode[0] == 0 || filterMode[0] == 2) list.addAll(lib.allMusic);
 
                 if (list.isEmpty()) {
                     TextView empty = new TextView(SettingsActivity.this);
@@ -1210,6 +1210,12 @@ public class SettingsActivity extends Activity {
                 final List<VideoItem> targets = new ArrayList<>();
                 for (String u : selectedUris) {
                     VideoItem vi = lib.byUri.get(u);
+                    if (vi == null) {
+                        for (VideoItem x : lib.allVideos) if (u.equals(x.uriString)) { vi = x; break; }
+                    }
+                    if (vi == null) {
+                        for (VideoItem x : lib.allMusic) if (u.equals(x.uriString)) { vi = x; break; }
+                    }
                     if (vi != null) targets.add(vi);
                 }
                 if (targets.isEmpty()) return;
@@ -1226,6 +1232,8 @@ public class SettingsActivity extends Activity {
                                     @Override
                                     public void run() {
                                         for (VideoItem gone : targets) {
+                                            lib.allVideos.remove(gone);
+                                            lib.allMusic.remove(gone);
                                             lib.recentVideos.remove(gone);
                                             lib.recentMusic.remove(gone);
                                             lib.byUri.remove(gone.uriString);
