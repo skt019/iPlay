@@ -44,19 +44,23 @@ d8 --release --min-api "$MINSDK" --lib "$SDK_JAR" --output "$OUT/dex" \
   $(find "$P/build/classes" -name '*.class') "$LIB_JAR"
 
 echo "4/5 Package"
-python3 - "$OUT/base.apk" "$OUT/dex/classes.dex" "$P/libs/arm64-v8a" "$OUT/aligned.apk" <<'EOF'
+python3 - "$OUT/base.apk" "$OUT/dex/classes.dex" "$P/libs" "$OUT/aligned.apk" <<'EOF'
 import sys, os, zipfile
-src, dex, libdir, dst = sys.argv[1:]
+src, dex, libsroot, dst = sys.argv[1:]
 with zipfile.ZipFile(src) as zin, zipfile.ZipFile(dst, "w") as zout:
     entries = [(i, zin.read(i.filename)) for i in zin.infolist()]
     entries.append((zipfile.ZipInfo("classes.dex"), open(dex, "rb").read()))
     entries[-1][0].compress_type = zipfile.ZIP_DEFLATED
-    if os.path.isdir(libdir):
-        for fn in sorted(os.listdir(libdir)):
-            if fn.endswith(".so"):
-                zi = zipfile.ZipInfo("lib/arm64-v8a/" + fn)
-                zi.compress_type = zipfile.ZIP_DEFLATED
-                entries.append((zi, open(os.path.join(libdir, fn), "rb").read()))
+    if os.path.isdir(libsroot):
+        for abi in sorted(os.listdir(libsroot)):
+            abidir = os.path.join(libsroot, abi)
+            if not os.path.isdir(abidir):
+                continue
+            for fn in sorted(os.listdir(abidir)):
+                if fn.endswith(".so"):
+                    zi = zipfile.ZipInfo(f"lib/{abi}/{fn}")
+                    zi.compress_type = zipfile.ZIP_DEFLATED
+                    entries.append((zi, open(os.path.join(abidir, fn), "rb").read()))
     for info, data in entries:
         out = zipfile.ZipInfo(info.filename, date_time=info.date_time)
         out.compress_type = info.compress_type
@@ -77,7 +81,8 @@ if [ ! -f "$KEYDIR/apps.jks" ]; then
   keytool -genkeypair -keystore "$KEYDIR/apps.jks" -alias apps -keyalg RSA -keysize 2048 -validity 10000 \
     -storepass "$(cat "$KEYDIR/password")" -keypass "$(cat "$KEYDIR/password")" -dname "CN=Buddy apps" >/dev/null 2>&1
 fi
-apksigner sign --ks "$KEYDIR/apps.jks" --ks-key-alias apps --ks-pass "file:$KEYDIR/password" \
+apksigner sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+  --ks "$KEYDIR/apps.jks" --ks-key-alias apps --ks-pass "file:$KEYDIR/password" \
   --out "$OUT/app.apk" "$OUT/aligned.apk"
 apksigner verify "$OUT/app.apk"
 echo "Built $OUT/app.apk"

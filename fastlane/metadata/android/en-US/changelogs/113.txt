@@ -1,0 +1,4 @@
+- Sound Lab Upgrade: Real LibVLC audio filter chaining (headphone binaural 7.1, stereo_widen, spatializer 3D room reverb Room/Hall/Cinema/Plate, compressor Studio MBC & Night Mode), distinct 35 tuning modes across all 7 engines, working Clear Voice & Reset, Test playback & real-time live EQ sync across Video & Music.
+- Smart TV Compatibility (#32): Multi-ABI native libs (armeabi-v7a, arm64-v8a, x86, x86_64), HRTF binaural table, minSdk 24 (Android 7.0+), v1+v2+v3 APK signatures & optional hardware feature declarations.
+- Clean Launcher Emblem (#34): Crisp emblem-only launcher icon separated from in-app iPlay brand mark.
+- Mini-Player Artwork (#24), Subtitles Carry-Over (#25), Folder Sort Memory & Subfolders (#27), Local Radio + Global Fallback (#28), HLS .m3u8 Radio Recording (#29), Up Next Queue Thumbnails (#30), Compact Player Controls (#31), Audio Portrait Lock & Landscape Layout (#33).

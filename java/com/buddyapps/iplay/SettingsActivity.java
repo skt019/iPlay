@@ -466,6 +466,16 @@ public class SettingsActivity extends Activity {
             addChoiceRow("Auto-Rotation Mode", settings.getRotateMode(), SettingsStore.ROTATE_MODES, new ChoiceCb() {
                 @Override public void onPicked(int idx, String val) { settings.setRotateMode(val); }
             });
+            addSwitchRow("Rotate Audio Player Screen",
+                    "Keep Music & Radio locked Portrait by default, or allow sensor rotation",
+                    settings.isAudioRotateWithSensor(), new SwitchCb() {
+                        @Override public void onToggle(boolean on) { settings.setAudioRotateWithSensor(on); }
+                    });
+            addSwitchRow("Auto-Enable Embedded Subtitles",
+                    "Keep subtitles active across videos that contain embedded subtitle tracks",
+                    settings.isAutoSubtitleEnabled(), new SwitchCb() {
+                        @Override public void onToggle(boolean on) { settings.setAutoSubtitleEnabled(on); }
+                    });
             final String[] aspectLabels = {"Auto Fit", "Full Screen (Stretch)", "16:9", "4:3", "Crop Fill"};
             int curAspect = Math.max(0, Math.min(aspectLabels.length - 1, settings.getDefaultAspect()));
             addChoiceRow("Default Aspect Ratio", aspectLabels[curAspect], aspectLabels, new ChoiceCb() {
@@ -575,6 +585,17 @@ public class SettingsActivity extends Activity {
                     "Show up to 4 cached video & album art previews inside folder cards",
                     settings.isFolderCollageEnabled(), new SwitchCb() {
                         @Override public void onToggle(boolean on) { settings.setFolderCollageEnabled(on); }
+                    });
+            final String[] folderSortLabels = {"Latest", "Name A–Z", "Most Items"};
+            addChoiceRow("Default Folder Sort Order",
+                    folderSortLabels[settings.getDefaultFolderSort()],
+                    folderSortLabels, new ChoiceCb() {
+                        @Override public void onPicked(int idx, String val) { settings.setDefaultFolderSort(idx); }
+                    });
+            addSwitchRow("Local Radio Station Detection",
+                    "Use country/location lookup for the Local radio chip (falls back to Top Global automatically)",
+                    settings.isRadioLocalFilterEnabled(), new SwitchCb() {
+                        @Override public void onToggle(boolean on) { settings.setRadioLocalFilterEnabled(on); }
                     });
             addActionRow("🔄 Rescan Phone Folders",
                     "Scan and index newly downloaded videos, movies, and music files",

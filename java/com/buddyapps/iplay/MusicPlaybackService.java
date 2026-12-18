@@ -662,6 +662,16 @@ public class MusicPlaybackService extends Service {
                 ? queueArtUrls.get(currentIndex) : "";
     }
 
+    public String getCurrentTrackUri() {
+        return (currentIndex >= 0 && currentIndex < queueUris.size())
+                ? queueUris.get(currentIndex) : "";
+    }
+
+    public long getCurrentAlbumId() {
+        return (currentIndex >= 0 && currentIndex < queueAlbumIds.size())
+                ? queueAlbumIds.get(currentIndex) : 0L;
+    }
+
     public Bitmap getCachedArtBitmap() {
         return cachedArtBitmap != null && !cachedArtBitmap.isRecycled() ? cachedArtBitmap : stationFallbackArt;
     }
@@ -1289,7 +1299,7 @@ public class MusicPlaybackService extends Service {
             nb.setLargeIcon(cachedArtBitmap);
         } else {
             try {
-                Bitmap logo = BitmapFactory.decodeResource(getResources(), R.drawable.ic_launcher);
+                Bitmap logo = BitmapFactory.decodeResource(getResources(), R.drawable.ic_brand_logo);
                 if (logo != null) nb.setLargeIcon(logo);
             } catch (Throwable ignored) {}
         }

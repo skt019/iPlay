@@ -410,7 +410,7 @@ public class DolbyDialogHelper {
                         if (fromUser) engine.setSurroundStrength(p);
                         return (p / 10) + "%";
                     }
-                });
+                }, onStateChanged);
 
         // Bass Boost
         addSliderRow(activity, root, "Deep Bass Boost", engine.getBassStrength() / 10 + "%",
@@ -419,7 +419,7 @@ public class DolbyDialogHelper {
                         if (fromUser) engine.setBassStrength(p);
                         return (p / 10) + "%";
                     }
-                });
+                }, onStateChanged);
 
         // Dialogue Clarity
         addSliderRow(activity, root, "Dialogue Clarity", engine.getDialogueBoost() / 10 + "%",
@@ -428,7 +428,7 @@ public class DolbyDialogHelper {
                         if (fromUser) engine.setDialogueBoost(p);
                         return (p / 10) + "%";
                     }
-                });
+                }, onStateChanged);
 
         // Crystal Clarity (Treble & Vocal Sparkle)
         addSliderRow(activity, root, "Crystal Clarity", engine.getCrystalClarity() / 10 + "%",
@@ -437,7 +437,7 @@ public class DolbyDialogHelper {
                         if (fromUser) engine.setCrystalClarity(p);
                         return (p / 10) + "%";
                     }
-                });
+                }, onStateChanged);
 
         // Volume Boost (100% - 200%)
         addSliderRow(activity, root, "Volume Boost", engine.getVolumeBoostPct() + "%",
@@ -447,7 +447,7 @@ public class DolbyDialogHelper {
                         if (fromUser) engine.setVolumeBoostPct(pct);
                         return pct + "%";
                     }
-                });
+                }, onStateChanged);
 
         // 3D Height Elevation (Atmos 7.1.2 Overhead Immersion)
         addSliderRow(activity, root, "3D Height Channels (Atmos 7.1.2)", engine.getHeightElevation() / 10 + "%",
@@ -456,7 +456,7 @@ public class DolbyDialogHelper {
                         if (fromUser) engine.setHeightElevation(p);
                         return (p / 10) + "%";
                     }
-                });
+                }, onStateChanged);
 
         // Acoustic Soundstage Width
         addSliderRow(activity, root, "Acoustic Soundstage Width", engine.getStageWidth() / 10 + "%",
@@ -465,7 +465,7 @@ public class DolbyDialogHelper {
                         if (fromUser) engine.setStageWidth(p);
                         return (p / 10) + "%";
                     }
-                });
+                }, onStateChanged);
 
         // 3D Room Acoustics (Reverb)
         addSectionLabel(activity, root, "3D Room Acoustics");
@@ -494,6 +494,8 @@ public class DolbyDialogHelper {
                                 ? UiHelper.roundRectPx(activity, UiHelper.ACCENT, 18)
                                 : UiHelper.borderedRectPx(activity, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 18));
                     }
+                    statusTv.setText(engine.getSystemSpatialStatus());
+                    if (onStateChanged != null) onStateChanged.run();
                 }
             });
             reverbRow.addView(p);
@@ -566,6 +568,29 @@ public class DolbyDialogHelper {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         brLp.topMargin = UiHelper.dp(activity, 14);
         btnRow.setLayoutParams(brLp);
+
+        Button resetBtn = new Button(activity);
+        resetBtn.setText("↺ Reset");
+        resetBtn.setAllCaps(false);
+        resetBtn.setTextSize(11.5f);
+        resetBtn.setTextColor(UiHelper.TEXT_SECONDARY);
+        resetBtn.setBackground(UiHelper.borderedRectPx(
+                activity, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 10));
+        LinearLayout.LayoutParams rsLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, UiHelper.dp(activity, 40));
+        rsLp.rightMargin = UiHelper.dp(activity, 6);
+        resetBtn.setPadding(UiHelper.dp(activity, 10), 0, UiHelper.dp(activity, 10), 0);
+        resetBtn.setLayoutParams(rsLp);
+        resetBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                engine.resetSoundLabToDefaults();
+                if (onStateChanged != null) onStateChanged.run();
+                if (onClose != null) onClose.run();
+                showDialog(activity, engine, audioSessionId, onStateChanged);
+                Toast.makeText(activity, "Sound Lab reset to defaults", Toast.LENGTH_SHORT).show();
+            }
+        });
+        btnRow.addView(resetBtn);
 
         final Button[] testBtnHolder = new Button[1];
         final android.media.MediaPlayer[] testMpHolder = new android.media.MediaPlayer[1];
@@ -1112,9 +1137,10 @@ public class DolbyDialogHelper {
         actBanner.addView(actBtnPill);
         box.addView(actBanner);
 
-        // Engine Signature Acoustic Response Curve (distinct per engine)
-        EngineCurveView curveView = new EngineCurveView(
-                activity, spec.name, spec.accentColor, DolbyAudioEngine.getPreviewCurveForEngine(spec.name));
+        // Engine Signature Acoustic Response Curve (distinct per engine + live tuning mode)
+        final EngineCurveView curveView = new EngineCurveView(
+                activity, spec.name, spec.accentColor,
+                DolbyAudioEngine.getPreviewCurveForEngine(spec.name, engine));
         LinearLayout.LayoutParams cvLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(activity, 74));
         cvLp.topMargin = UiHelper.dp(activity, 10);
@@ -1198,6 +1224,7 @@ public class DolbyDialogHelper {
                 if (dtsxStageHolder[0] != null) {
                     dtsxStageHolder[0].invalidate();
                 }
+                curveView.updateCurve(DolbyAudioEngine.getPreviewCurveForEngine(spec.name, engine));
             }
         };
 
@@ -1542,7 +1569,34 @@ public class DolbyDialogHelper {
                     });
         }
 
-        // Bottom Actions: Test Sound + Full 5-Band EQ + Done
+        // Shared Room Acoustics & Mastering Controls for every Engine Studio
+        addReverbPillRow(activity, box, "3D Room Acoustics (" + spec.shortBadge + ")", engine, ensureThisEngineActive);
+        if (DolbyAudioEngine.ENGINE_DOLBY_ATMOS.equals(spec.name)) {
+            addEngineToggleRow(activity, box, "Digital Studio Mastering (MBC + Limiter)",
+                    "3-band dynamic range enhancer & anti-distortion limiter", engine.isStudioMbcEnabled(),
+                    new CompoundButton.OnCheckedChangeListener() {
+                        @Override public void onCheckedChanged(CompoundButton b, boolean c) {
+                            engine.setStudioMbcEnabled(c);
+                            ensureThisEngineActive.run();
+                        }
+                    });
+        }
+
+        // Bottom Actions: Test Sound + Reset + Full 5-Band EQ + Done
+        final Button[] testBtnHolder = new Button[1];
+        final android.media.MediaPlayer[] testMpHolder = new android.media.MediaPlayer[1];
+        sv.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) {}
+            @Override public void onViewDetachedFromWindow(View v) {
+                if (testMpHolder[0] != null) {
+                    try { testMpHolder[0].stop(); } catch (Throwable ignored) {}
+                    try { testMpHolder[0].release(); } catch (Throwable ignored) {}
+                    testMpHolder[0] = null;
+                    if (sessionId > 0) engine.attachToSession(sessionId);
+                }
+            }
+        });
+
         LinearLayout btnRow = new LinearLayout(activity);
         btnRow.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams brLp = new LinearLayout.LayoutParams(
@@ -1550,14 +1604,65 @@ public class DolbyDialogHelper {
         brLp.topMargin = UiHelper.dp(activity, 14);
         btnRow.setLayoutParams(brLp);
 
+        Button testBtn = new Button(activity);
+        testBtn.setText("🎧 Test");
+        testBtn.setAllCaps(false);
+        testBtn.setTextSize(11.5f);
+        testBtn.setTextColor(spec.accentColor);
+        testBtn.setBackground(UiHelper.borderedRectPx(
+                activity, UiHelper.BG_ELEVATED, UiHelper.withAlpha(spec.accentColor, 140), 1, 12));
+        LinearLayout.LayoutParams tbLp = new LinearLayout.LayoutParams(0, UiHelper.dp(activity, 40), 0.9f);
+        tbLp.rightMargin = UiHelper.dp(activity, 6);
+        testBtn.setLayoutParams(tbLp);
+        testBtnHolder[0] = testBtn;
+        testBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (testMpHolder[0] != null) {
+                    try { testMpHolder[0].stop(); } catch (Throwable ignored) {}
+                    try { testMpHolder[0].release(); } catch (Throwable ignored) {}
+                    testMpHolder[0] = null;
+                    if (sessionId > 0) engine.attachToSession(sessionId);
+                    testBtnHolder[0].setText("🎧 Test");
+                    return;
+                }
+                ensureThisEngineActive.run();
+                try {
+                    final android.media.MediaPlayer mp = new android.media.MediaPlayer();
+                    mp.setAudioAttributes(DolbyAudioEngine.buildMediaAudioAttributes(true));
+                    DolbyAudioEngine.setMediaDataSource(
+                            activity, mp, DolbyAudioEngine.ASSET_PREFIX + "ambient/dolby_71_test.wav");
+                    mp.setOnPreparedListener(new android.media.MediaPlayer.OnPreparedListener() {
+                        @Override public void onPrepared(android.media.MediaPlayer prepared) {
+                            engine.attachToSession(prepared.getAudioSessionId());
+                            prepared.start();
+                            testBtnHolder[0].setText("⏹ Stop");
+                        }
+                    });
+                    mp.setOnCompletionListener(new android.media.MediaPlayer.OnCompletionListener() {
+                        @Override public void onCompletion(android.media.MediaPlayer finished) {
+                            try { finished.release(); } catch (Throwable ignored) {}
+                            testMpHolder[0] = null;
+                            if (sessionId > 0) engine.attachToSession(sessionId);
+                            if (testBtnHolder[0] != null) testBtnHolder[0].setText("🎧 Test");
+                        }
+                    });
+                    mp.prepareAsync();
+                    testMpHolder[0] = mp;
+                } catch (Throwable t) {
+                    Toast.makeText(activity, "Could not start 7.1 test", Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+        btnRow.addView(testBtn);
+
         Button eqBtn = new Button(activity);
         eqBtn.setText("5-Band EQ ›");
         eqBtn.setAllCaps(false);
-        eqBtn.setTextSize(12);
+        eqBtn.setTextSize(11.5f);
         eqBtn.setTextColor(UiHelper.TEXT_PRIMARY);
         eqBtn.setBackground(UiHelper.borderedRectPx(
                 activity, UiHelper.BG_ELEVATED, UiHelper.withAlpha(spec.accentColor, 120), 1, 12));
-        eqBtn.setLayoutParams(new LinearLayout.LayoutParams(0, UiHelper.dp(activity, 40), 1.2f));
+        eqBtn.setLayoutParams(new LinearLayout.LayoutParams(0, UiHelper.dp(activity, 40), 1.15f));
         eqBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (holder[0] != null) holder[0].dismiss();
@@ -1573,8 +1678,8 @@ public class DolbyDialogHelper {
         doneBtn.setTypeface(null, Typeface.BOLD);
         doneBtn.setTextColor(UiHelper.contrastTextOn(spec.accentColor));
         doneBtn.setBackground(UiHelper.roundRectPx(activity, spec.accentColor, 12));
-        LinearLayout.LayoutParams dbLp = new LinearLayout.LayoutParams(0, UiHelper.dp(activity, 40), 1f);
-        dbLp.leftMargin = UiHelper.dp(activity, 8);
+        LinearLayout.LayoutParams dbLp = new LinearLayout.LayoutParams(0, UiHelper.dp(activity, 40), 0.9f);
+        dbLp.leftMargin = UiHelper.dp(activity, 6);
         doneBtn.setLayoutParams(dbLp);
         doneBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { if (holder[0] != null) holder[0].dismiss(); }
@@ -1691,7 +1796,7 @@ public class DolbyDialogHelper {
     private static class EngineCurveView extends View {
         private final String title;
         private final int accentColor;
-        private final float[] curve;
+        private float[] curve;
         private final float density;
         private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -1730,6 +1835,13 @@ public class DolbyDialogHelper {
             txtPaint.setTextSize(9f * density);
             txtPaint.setTypeface(Typeface.DEFAULT_BOLD);
             txtPaint.setColor(0xFF94A3B8);
+        }
+
+        void updateCurve(float[] nextCurve) {
+            if (nextCurve != null && nextCurve.length == 8) {
+                this.curve = nextCurve;
+                invalidate();
+            }
         }
 
         @Override protected void onDraw(Canvas canvas) {

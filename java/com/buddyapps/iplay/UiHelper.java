@@ -815,7 +815,7 @@ public class UiHelper {
         final int radiusDp = Math.max(4, Math.round(sizeDp * 0.22f));
         final float radius = dp(ctx, radiusDp);
         ImageView iv = new ImageView(ctx);
-        iv.setImageResource(R.drawable.ic_launcher);
+        iv.setImageResource(R.drawable.ic_brand_logo);
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
         if (isLightTheme(ctx)) {
             int pad = dp(ctx, Math.max(2, sizeDp / 10));

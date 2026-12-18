@@ -691,9 +691,10 @@ public class UniversalPlayer {
         if (FORCE_VLC_EXTS.contains(ext)) return true;
         SettingsStore st = new SettingsStore(appCtx);
         DolbyAudioEngine eng = new DolbyAudioEngine(appCtx);
-        if (audioOnly && eng.isAtmosEnabled()
+        if ((audioOnly || Build.VERSION.SDK_INT >= 31) && eng.isAtmosEnabled()
                 && !st.isSpatial8dEnabled()
                 && Math.abs(st.getAudioPitch() - 1.0f) < 0.02f
+                && !uriStr.startsWith(DolbyAudioEngine.ASSET_PREFIX)
                 && isVlcAvailable(appCtx)) {
             return true;
         }
@@ -987,12 +988,8 @@ public class UniversalPlayer {
                 media.setHWDecoderEnabled(true, false);
             }
             DolbyAudioEngine initEng = new DolbyAudioEngine(appCtx);
-            if (!isHttpStream(uriStr)) {
-                DolbyAudioEngine.addVlcAudioFilterOptions(media, initEng);
-                activeVlcAudioFilterSig = DolbyAudioEngine.getVlcFilterSignature(initEng);
-            } else {
-                activeVlcAudioFilterSig = "";
-            }
+            DolbyAudioEngine.addVlcAudioFilterOptions(media, initEng);
+            activeVlcAudioFilterSig = DolbyAudioEngine.getVlcFilterSignature(initEng);
             final Media vlcMediaRef = media;
             media.setEventListener(new IMedia.EventListener() {
                 @Override
@@ -1426,11 +1423,15 @@ public class UniversalPlayer {
     }
 
     public void ensureSoundLabDspActive(DolbyAudioEngine eng) {
+        ensureSoundLabDspActive(eng, true);
+    }
+
+    public void ensureSoundLabDspActive(DolbyAudioEngine eng, boolean allowHotSwap) {
         if (released || eng == null) return;
         if (usingVlc) {
             applyDolbyToVlcIfNeeded(eng);
             String targetSig = DolbyAudioEngine.getVlcFilterSignature(eng);
-            if (!isHttpStream(currentUriStr) && prepared && !targetSig.equals(activeVlcAudioFilterSig)) {
+            if (allowHotSwap && !isHttpStream(currentUriStr) && prepared && !targetSig.equals(activeVlcAudioFilterSig)) {
                 boolean wasPlaying = isPlaying();
                 int curPos = getCurrentPosition();
                 this.pendingResumeMs = Math.max(0, curPos);
@@ -1440,7 +1441,8 @@ public class UniversalPlayer {
             }
             return;
         }
-        if (!isOggAudioSource(currentUriStr) && (audioOnly || Build.VERSION.SDK_INT >= 31) && eng.isAtmosEnabled()
+        if (allowHotSwap && !isOggAudioSource(currentUriStr)
+                && (audioOnly || Build.VERSION.SDK_INT >= 31) && eng.isAtmosEnabled()
                 && !eng.isSpatial8dMode() && Math.abs(currentPitch - 1.0f) < 0.02f
                 && !isHttpStream(currentUriStr) && isVlcAvailable(appCtx)) {
             boolean wasPlaying = isPlaying();
@@ -1452,7 +1454,7 @@ public class UniversalPlayer {
         }
     }
 
-    /** Sync distinct 10-band Sound Lab Engine EQ + user sliders + preamp into LibVLC's Equalizer. */
+    /** Sync distinct 10-band Sound Lab Engine + Tuning Mode EQ + user sliders + preamp into LibVLC's Equalizer. */
     public void applyDolbyToVlcIfNeeded(DolbyAudioEngine eng) {
         if (!usingVlc || vlcMp == null || eng == null || released) return;
         try {
@@ -1466,27 +1468,31 @@ public class UniversalPlayer {
             DolbyAudioEngine.OutputRouteInfo route = eng.getActiveOutputRoute();
             boolean isBt = route.isBluetooth;
             boolean btTune = isBt && eng.isBluetoothAtmosBoostEnabled();
-            float btScale = isBt ? (btTune ? 0.88f : 0.75f) : 1.0f;
+            float btScale = isBt ? (btTune ? 0.90f : 0.74f) : 1.0f;
 
             String prof = eng.getProfile();
             String soundEngine = eng.getSoundEngine();
             float[] baseCurve = DolbyAudioEngine.getEngine10BandCurveDb(soundEngine);
+            float[] modeDelta = eng.getSelectedMode10BandDeltaDb();
+            boolean atmos71 = eng.isAtmos71Enabled();
             float lfeScale = eng.getEffectiveLfeScale();
             float centerScale = eng.getEffectiveCenterScale();
             float surroundScale = eng.getEffectiveSurroundScale();
 
             // Relative user slider deltas around nominal defaults so each Sound Lab engine retains its true signature
-            float bassDelta = ((eng.getBassStrength() - 550) / 1000f) * 8.0f * btScale;
-            float midDelta = ((eng.getDialogueBoost() - 550) / 1000f) * 7.0f * btScale;
-            float highDelta = ((eng.getCrystalClarity() - 650) / 1000f) * 7.5f * btScale;
+            float bassDelta = ((eng.getBassStrength() - 550) / 1000f) * 8.5f * btScale;
+            float midDelta = ((eng.getDialogueBoost() - 550) / 1000f) * 7.5f * btScale;
+            float highDelta = ((eng.getCrystalClarity() - 650) / 1000f) * 8.0f * btScale;
             float lfeDeltaDb = (lfeScale - 0.85f) * 8.0f * btScale;
             float centerDeltaDb = (centerScale - 0.85f) * 7.0f * btScale;
             float heightScale = eng.getHeightElevation() / 1000f;
             float widthScale = eng.getStageWidth() / 1000f;
-            float surroundAirDeltaDb = ((surroundScale - 0.80f) * 5.0f + (heightScale - 0.70f) * 3.8f) * btScale;
+            float surroundAirDeltaDb = ((surroundScale - 0.80f) * 5.0f
+                    + (heightScale - 0.70f) * 4.2f
+                    + (atmos71 ? 1.2f : -1.4f)) * btScale;
             boolean night = eng.isNightMode();
             int volBoost = eng.getVolumeBoostPct();
-            float preampDb = Math.max(-4f, Math.min(8f,
+            float preampDb = Math.max(-4f, Math.min(9f,
                     (volBoost - 100) * 0.14f + (night ? 2.5f : 0f)
                             + (widthScale - 0.75f) * 1.6f + eng.getEnginePreampOffsetDb()));
             eq.setPreAmp(preampDb);
@@ -1497,16 +1503,25 @@ public class UniversalPlayer {
                 float db;
                 if (DolbyAudioEngine.PROFILE_CUSTOM.equals(prof)) {
                     int idx = Math.min(4, (b * 5) / Math.max(1, bands));
-                    db = eng.getCustomBandLevel(idx) / 100f;
+                    db = (eng.getCustomBandLevel(idx) / 100f) + (lfeDeltaDb * (hz <= 190f ? 0.5f : 0f));
                 } else {
-                    float engineBase = baseCurve[Math.min(b, baseCurve.length - 1)] * btScale;
+                    float engineBase = (baseCurve[Math.min(b, baseCurve.length - 1)]
+                            + modeDelta[Math.min(b, modeDelta.length - 1)]) * btScale;
                     float modeTint = 0f;
                     if (DolbyAudioEngine.PROFILE_VOICE.equals(prof)) {
-                        modeTint = (hz <= 200f) ? -5.0f : (hz <= 3500f ? 3.5f : 0.5f);
+                        modeTint = (hz <= 200f) ? -5.0f : (hz <= 3500f ? 3.8f : 0.8f);
                     } else if (DolbyAudioEngine.PROFILE_CONCERT.equals(prof)) {
-                        modeTint = (hz >= 500f && hz <= 2500f) ? 2.0f : (hz > 4000f ? 2.2f : -0.5f);
+                        modeTint = (hz >= 500f && hz <= 2500f) ? 2.2f : (hz > 4000f ? 2.6f : -0.6f);
                     } else if (DolbyAudioEngine.PROFILE_GAMING.equals(prof)) {
-                        modeTint = (hz >= 1000f && hz <= 6000f) ? 2.5f : 0f;
+                        modeTint = (hz >= 1000f && hz <= 6000f) ? 2.8f : (hz <= 180f ? 1.2f : 0f);
+                    } else if (DolbyAudioEngine.PROFILE_CINEMA71.equals(prof)) {
+                        modeTint = (hz <= 180f) ? 2.4f : (hz >= 3500f ? 2.2f : 0.4f);
+                    } else if (DolbyAudioEngine.PROFILE_MUSIC.equals(prof)) {
+                        modeTint = (hz <= 180f) ? 1.8f : (hz >= 4000f ? 2.0f : -0.6f);
+                    } else if (DolbyAudioEngine.PROFILE_MOVIE.equals(prof)) {
+                        modeTint = (hz <= 180f) ? 1.5f : ((hz >= 800f && hz <= 3000f) ? 1.4f : 1.0f);
+                    } else if (DolbyAudioEngine.PROFILE_DYNAMIC.equals(prof)) {
+                        modeTint = (hz <= 180f || hz >= 6000f) ? 1.2f : 0.6f;
                     }
                     db = engineBase + modeTint;
                     if (hz <= 190f) db += bassDelta + lfeDeltaDb;

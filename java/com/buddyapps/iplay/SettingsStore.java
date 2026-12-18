@@ -166,6 +166,38 @@ public class SettingsStore {
     public boolean isFolderCollageEnabled() { return prefs.getBoolean("folder_collage_preview", true); }
     public void setFolderCollageEnabled(boolean b) { prefs.edit().putBoolean("folder_collage_preview", b).apply(); }
 
+    public int getDefaultFolderSort() { return Math.max(0, Math.min(2, prefs.getInt("default_folder_sort", 0))); }
+    public void setDefaultFolderSort(int s) { prefs.edit().putInt("default_folder_sort", Math.max(0, Math.min(2, s))).apply(); }
+
+    public int getDefaultAllVideoSort() { return Math.max(0, Math.min(3, prefs.getInt("default_all_video_sort", 0))); }
+    public void setDefaultAllVideoSort(int s) { prefs.edit().putInt("default_all_video_sort", Math.max(0, Math.min(3, s))).apply(); }
+
+    public boolean isAutoSubtitleEnabled() { return prefs.getBoolean("auto_subtitle_enabled", false); }
+    public void setAutoSubtitleEnabled(boolean b) { prefs.edit().putBoolean("auto_subtitle_enabled", b).apply(); }
+
+    public String getPreferredSubtitleLang() { return prefs.getString("pref_subtitle_lang", ""); }
+    public void setPreferredSubtitleLang(String lang) {
+        prefs.edit().putString("pref_subtitle_lang", lang != null ? lang : "").apply();
+    }
+
+    public boolean isAudioRotateWithSensor() { return prefs.getBoolean("audio_rotate_with_sensor", false); }
+    public void setAudioRotateWithSensor(boolean b) { prefs.edit().putBoolean("audio_rotate_with_sensor", b).apply(); }
+
+    public boolean isCompactQuickBarExpanded() { return prefs.getBoolean("compact_quick_bar_expanded", true); }
+    public void setCompactQuickBarExpanded(boolean b) { prefs.edit().putBoolean("compact_quick_bar_expanded", b).apply(); }
+
+    public boolean isRadioLocalFilterEnabled() { return prefs.getBoolean("radio_local_location", true); }
+    public void setRadioLocalFilterEnabled(boolean b) { prefs.edit().putBoolean("radio_local_location", b).apply(); }
+
+    public String getLastRadioCountryCode() { return prefs.getString("last_radio_cc", ""); }
+    public String getLastRadioCountryName() { return prefs.getString("last_radio_cn", ""); }
+    public void saveLastRadioCountry(String cc, String name) {
+        prefs.edit()
+                .putString("last_radio_cc", cc != null ? cc : "")
+                .putString("last_radio_cn", name != null ? name : "")
+                .apply();
+    }
+
     public boolean isAutoBrightnessEnabled() { return prefs.getBoolean("auto_brightness_video", true); }
     public void setAutoBrightnessEnabled(boolean b) { prefs.edit().putBoolean("auto_brightness_video", b).apply(); }
 

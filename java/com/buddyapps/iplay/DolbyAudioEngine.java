@@ -412,10 +412,8 @@ public class DolbyAudioEngine {
         return eng.isAtmosEnabled();
     }
 
-    public void setSoundEngine(String engine) {
-        if (engine == null || engine.isEmpty()) engine = ENGINE_DOLBY_ATMOS;
-        SharedPreferences.Editor ed = prefs.edit()
-                .putString(KEY_SOUND_ENGINE, engine)
+    private void writeEngineDefaults(SharedPreferences.Editor ed, String engine) {
+        ed.putString(KEY_SOUND_ENGINE, engine)
                 .putBoolean(KEY_ENABLED, true)
                 .putBoolean(KEY_ATMOS_71, true);
         if (ENGINE_DTS_X.equals(engine)) {
@@ -489,6 +487,29 @@ public class DolbyAudioEngine {
                     .putInt(KEY_VIRTUAL_MODE, 0)
                     .putInt(KEY_REVERB, 0);
         }
+    }
+
+    public void setSoundEngine(String engine) {
+        if (engine == null || engine.isEmpty()) engine = ENGINE_DOLBY_ATMOS;
+        SharedPreferences.Editor ed = prefs.edit();
+        writeEngineDefaults(ed, engine);
+        ed.apply();
+        applyCurrentSettings();
+    }
+
+    public void resetSoundLabToDefaults() {
+        SharedPreferences.Editor ed = prefs.edit();
+        writeEngineDefaults(ed, ENGINE_DOLBY_ATMOS);
+        ed.putInt(KEY_VOL_BOOST, 100)
+                .putBoolean(KEY_NIGHT, false)
+                .putBoolean(KEY_STUDIO_MBC, true)
+                .putBoolean(KEY_BT_ATMOS, true)
+                .putString(KEY_SPEAKER_PRESET, SPK_CINEMA);
+        int[] cin = presetLevelsFor(SPK_CINEMA);
+        if (cin != null) {
+            for (int i = 0; i < SPEAKER_COUNT; i++) ed.putInt("spk_level_" + i, cin[i]);
+        }
+        for (int b = 0; b < 5; b++) ed.putInt("eq_band_" + b, 0);
         ed.apply();
         applyCurrentSettings();
     }
@@ -499,7 +520,16 @@ public class DolbyAudioEngine {
         return prefs.getString(key, spec.modeNames[0]);
     }
 
-    /** Activates an engine and tunes acoustic DSP parameters specifically for that engine + mode. */
+    public int getSelectedEngineModeIndex(String engine) {
+        EngineSpec spec = getEngineSpec(engine);
+        String sel = getSelectedEngineMode(engine);
+        for (int i = 0; i < spec.modeNames.length; i++) {
+            if (spec.modeNames[i].equals(sel)) return i;
+        }
+        return 0;
+    }
+
+    /** Activates an engine and tunes acoustic DSP parameters specifically for that engine + mode in one atomic apply. */
     public void applyEngineMode(String engine, String modeName) {
         EngineSpec spec = getEngineSpec(engine);
         String key = "sound_lab_mode_" + spec.shortBadge.replaceAll("[^A-Za-z0-9]", "_");
@@ -511,8 +541,9 @@ public class DolbyAudioEngine {
             }
         }
         String chosen = spec.modeNames[modeIdx];
-        setSoundEngine(spec.name);
-        SharedPreferences.Editor ed = prefs.edit().putString(key, chosen);
+        SharedPreferences.Editor ed = prefs.edit();
+        writeEngineDefaults(ed, spec.name);
+        ed.putString(key, chosen);
         // Reset night mode unless specifically chosen below so normal cinema modes keep full sub-bass impact
         if (!((ENGINE_DTS_X.equals(spec.name) && modeIdx == 4)
                 || (ENGINE_APPLE_SPATIAL.equals(spec.name) && modeIdx == 2))) {
@@ -530,7 +561,7 @@ public class DolbyAudioEngine {
             if (modeIdx == 0) ed.putInt(KEY_BASS, 600).putInt(KEY_SURROUND, 850).putInt(KEY_CLARITY, 660).putInt(KEY_REVERB, 1).putString(KEY_PROFILE, PROFILE_DYNAMIC);
             else if (modeIdx == 1) ed.putInt(KEY_BASS, 760).putInt(KEY_SURROUND, 880).putInt(KEY_REVERB, 1).putString(KEY_PROFILE, PROFILE_MOVIE);
             else if (modeIdx == 2) ed.putInt(KEY_BASS, 500).putInt(KEY_SURROUND, 780).putInt(KEY_CLARITY, 820).putString(KEY_PROFILE, PROFILE_MUSIC);
-            else if (modeIdx == 3) ed.putInt(KEY_STAGE_WIDTH, 1000).putInt(KEY_SURROUND, 980).putInt(KEY_HEIGHT, 920);
+            else if (modeIdx == 3) ed.putInt(KEY_STAGE_WIDTH, 1000).putInt(KEY_SURROUND, 980).putInt(KEY_HEIGHT, 920).putInt(KEY_REVERB, 2);
             else if (modeIdx == 4) ed.putInt(KEY_DIALOGUE, 940).putInt(KEY_BASS, 340).putInt(KEY_REVERB, 0).putString(KEY_PROFILE, PROFILE_VOICE);
         } else if (ENGINE_AURO_3D.equals(spec.name)) {
             if (modeIdx == 0) ed.putInt(KEY_HEIGHT, 960).putInt(KEY_SURROUND, 880).putInt(KEY_REVERB, 2).putString(KEY_PROFILE, PROFILE_CONCERT);
@@ -543,25 +574,25 @@ public class DolbyAudioEngine {
             else if (modeIdx == 1) ed.putInt(KEY_BASS, 880).putInt(KEY_VOL_BOOST, 130).putInt(KEY_VIRTUAL_MODE, 2).putBoolean(KEY_STUDIO_MBC, true);
             else if (modeIdx == 2) ed.putInt(KEY_VIRTUAL_MODE, 1).putInt(KEY_STAGE_WIDTH, 960).putInt(KEY_SURROUND, 940);
             else if (modeIdx == 3) ed.putInt(KEY_CLARITY, 940).putInt(KEY_SURROUND, 990).putString(KEY_PROFILE, PROFILE_GAMING);
-            else if (modeIdx == 4) ed.putInt(KEY_DIALOGUE, 980).putInt(KEY_BASS, 340).putString(KEY_PROFILE, PROFILE_VOICE);
+            else if (modeIdx == 4) ed.putInt(KEY_DIALOGUE, 980).putInt(KEY_BASS, 340).putInt(KEY_REVERB, 0).putString(KEY_PROFILE, PROFILE_VOICE);
         } else if (ENGINE_SONY_360.equals(spec.name)) {
-            if (modeIdx == 0) ed.putInt(KEY_SURROUND, 950).putInt(KEY_CLARITY, 950).putInt(KEY_HEIGHT, 900).putString(KEY_PROFILE, PROFILE_MUSIC);
-            else if (modeIdx == 1) ed.putInt(KEY_DIALOGUE, 920).putInt(KEY_CLARITY, 980).putInt(KEY_SURROUND, 920);
-            else if (modeIdx == 2) ed.putInt(KEY_BASS, 880).putInt(KEY_SURROUND, 990).putInt(KEY_STAGE_WIDTH, 980);
+            if (modeIdx == 0) ed.putInt(KEY_SURROUND, 950).putInt(KEY_CLARITY, 950).putInt(KEY_HEIGHT, 900).putInt(KEY_REVERB, 2).putString(KEY_PROFILE, PROFILE_MUSIC);
+            else if (modeIdx == 1) ed.putInt(KEY_DIALOGUE, 920).putInt(KEY_CLARITY, 980).putInt(KEY_SURROUND, 920).putInt(KEY_REVERB, 1);
+            else if (modeIdx == 2) ed.putInt(KEY_BASS, 880).putInt(KEY_SURROUND, 990).putInt(KEY_STAGE_WIDTH, 980).putInt(KEY_REVERB, 4);
             else if (modeIdx == 3) ed.putInt(KEY_BASS, 480).putInt(KEY_CLARITY, 920).putInt(KEY_REVERB, 1);
             else if (modeIdx == 4) ed.putInt(KEY_SURROUND, 860).putInt(KEY_CLARITY, 840).putInt(KEY_REVERB, 0);
         } else if (ENGINE_APPLE_SPATIAL.equals(spec.name)) {
-            if (modeIdx == 0) ed.putInt(KEY_SURROUND, 820).putInt(KEY_BASS, 560).putInt(KEY_DIALOGUE, 680).putString(KEY_PROFILE, PROFILE_MUSIC);
-            else if (modeIdx == 1) ed.putInt(KEY_BASS, 700).putInt(KEY_CLARITY, 880).putInt(KEY_SURROUND, 880).putString(KEY_PROFILE, PROFILE_MUSIC);
-            else if (modeIdx == 2) ed.putBoolean(KEY_NIGHT, true).putInt(KEY_DIALOGUE, 860).putInt(KEY_BASS, 400);
+            if (modeIdx == 0) ed.putInt(KEY_SURROUND, 820).putInt(KEY_BASS, 560).putInt(KEY_DIALOGUE, 680).putInt(KEY_REVERB, 1).putString(KEY_PROFILE, PROFILE_MUSIC);
+            else if (modeIdx == 1) ed.putInt(KEY_BASS, 700).putInt(KEY_CLARITY, 880).putInt(KEY_SURROUND, 880).putInt(KEY_REVERB, 1).putString(KEY_PROFILE, PROFILE_MUSIC);
+            else if (modeIdx == 2) ed.putBoolean(KEY_NIGHT, true).putInt(KEY_DIALOGUE, 860).putInt(KEY_BASS, 400).putInt(KEY_REVERB, 0);
             else if (modeIdx == 3) ed.putInt(KEY_REVERB, 0).putInt(KEY_CLARITY, 860).putInt(KEY_SURROUND, 720);
-            else if (modeIdx == 4) ed.putInt(KEY_STAGE_WIDTH, 920).putInt(KEY_DIALOGUE, 820).putString(KEY_PROFILE, PROFILE_MOVIE);
+            else if (modeIdx == 4) ed.putInt(KEY_STAGE_WIDTH, 920).putInt(KEY_DIALOGUE, 820).putInt(KEY_REVERB, 3).putString(KEY_PROFILE, PROFILE_MOVIE);
         } else {
-            if (modeIdx == 0) ed.putString(KEY_PROFILE, PROFILE_CINEMA71).putInt(KEY_HEIGHT, 900).putInt(KEY_SURROUND, 900);
-            else if (modeIdx == 1) ed.putString(KEY_PROFILE, PROFILE_DYNAMIC);
-            else if (modeIdx == 2) ed.putString(KEY_PROFILE, PROFILE_MOVIE);
-            else if (modeIdx == 3) ed.putString(KEY_PROFILE, PROFILE_MUSIC);
-            else if (modeIdx == 4) ed.putString(KEY_PROFILE, PROFILE_VOICE);
+            if (modeIdx == 0) ed.putString(KEY_PROFILE, PROFILE_CINEMA71).putInt(KEY_HEIGHT, 900).putInt(KEY_SURROUND, 900).putInt(KEY_REVERB, 3);
+            else if (modeIdx == 1) ed.putString(KEY_PROFILE, PROFILE_DYNAMIC).putInt(KEY_REVERB, 0);
+            else if (modeIdx == 2) ed.putString(KEY_PROFILE, PROFILE_MOVIE).putInt(KEY_REVERB, 1);
+            else if (modeIdx == 3) ed.putString(KEY_PROFILE, PROFILE_MUSIC).putInt(KEY_REVERB, 0);
+            else if (modeIdx == 4) ed.putString(KEY_PROFILE, PROFILE_VOICE).putInt(KEY_REVERB, 0);
         }
         ed.apply();
         applyCurrentSettings();
@@ -587,65 +618,212 @@ public class DolbyAudioEngine {
         return CURVE_DOLBY_ATMOS;
     }
 
-    /** Normalized 8-band response profile (0..1) matching the true 10-band DSP signature for each engine. */
+    /** Per-mode 10-band acoustic offset (dB) so all 5 sub-modes inside every Sound Lab engine sound distinct. */
+    public float[] getSelectedMode10BandDeltaDb() {
+        String e = getSoundEngine();
+        int m = getSelectedEngineModeIndex(e);
+        if (m == 0) return new float[]{0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f};
+        if (m == 1) {
+            if (ENGINE_DTS_X.equals(e) || ENGINE_DTS_VIRTUAL.equals(e)) {
+                return new float[]{3.5f, 3.0f, 0.5f, -1.5f, -1.0f, 1.5f, 3.0f, 3.2f, 2.0f, 1.5f};
+            }
+            if (ENGINE_SONY_360.equals(e) || ENGINE_APPLE_SPATIAL.equals(e)) {
+                return new float[]{0.5f, 1.0f, 0.5f, 1.5f, 3.5f, 4.0f, 2.5f, 1.8f, 2.2f, 2.0f};
+            }
+            return new float[]{1.8f, 1.5f, 0.8f, 0.5f, 1.2f, 2.4f, 2.8f, 2.4f, 2.6f, 2.2f};
+        }
+        if (m == 2) {
+            if (ENGINE_DTS_X.equals(e) || ENGINE_SONY_360.equals(e)) {
+                return new float[]{2.5f, 2.2f, -1.2f, -1.5f, 0.5f, 2.2f, 3.2f, 4.0f, 3.5f, 3.0f};
+            }
+            return new float[]{-1.2f, 0.5f, 1.5f, 2.0f, 1.8f, 2.2f, 1.8f, 1.2f, 1.5f, 1.8f};
+        }
+        if (m == 3) {
+            if (ENGINE_DTS_VIRTUAL.equals(e)) {
+                return new float[]{-2.0f, -1.0f, 0.5f, 2.0f, 3.8f, 4.5f, 4.0f, 2.5f, 1.5f, 0.8f};
+            }
+            return new float[]{-3.2f, -1.5f, 1.2f, 3.2f, 4.5f, 4.2f, 2.5f, 1.0f, 0.5f, 0f};
+        }
+        return new float[]{-3.8f, -2.0f, 0.8f, 2.5f, 3.2f, 2.8f, 1.5f, 0.2f, -0.5f, -0.8f};
+    }
+
+    /** Normalized 8-band response profile (0..1) matching the true 10-band DSP signature for each engine + mode. */
     public static float[] getPreviewCurveForEngine(String eng) {
+        return getPreviewCurveForEngine(eng, null);
+    }
+
+    public static float[] getPreviewCurveForEngine(String eng, DolbyAudioEngine live) {
         float[] curve = getEngine10BandCurveDb(eng);
+        float[] modeDelta = (live != null && eng.equals(live.getSoundEngine()))
+                ? live.getSelectedMode10BandDeltaDb() : null;
         float[] out = new float[8];
         for (int i = 0; i < 8; i++) {
-            out[i] = Math.max(0.10f, Math.min(0.96f, 0.42f + curve[i] * 0.044f));
+            float v = curve[i] + (modeDelta != null ? modeDelta[i] : 0f);
+            out[i] = Math.max(0.10f, Math.min(0.96f, 0.42f + v * 0.044f));
         }
         return out;
     }
 
-    /** Signature string identifying the LibVLC native spatial audio-filter topology for an engine. */
+    /** Signature string identifying the full LibVLC C++ audio-filter chain (spatial + reverb + compressor). */
     public static String getVlcFilterSignature(DolbyAudioEngine eng) {
         if (eng == null || !eng.isAtmosEnabled()) return "bypass";
         String e = eng.getSoundEngine();
-        if (ENGINE_DTS_X.equals(e)) return "sw_dtsx";
-        if (ENGINE_ECLIPSA.equals(e)) return "pure_eclipsa";
-        if (ENGINE_AURO_3D.equals(e)) return "sw_auro_hall";
-        if (ENGINE_DTS_VIRTUAL.equals(e)) return "sw_dts_virtual";
-        if (ENGINE_SONY_360.equals(e)) return "hp_sony360";
-        if (ENGINE_APPLE_SPATIAL.equals(e)) return "hp_apple";
-        return "hp_dolby";
+        boolean a71 = eng.isAtmos71Enabled();
+        int vm = eng.getVirtualModeIndex();
+        int rev = eng.getReverbIndex();
+        boolean mbc = eng.isStudioMbcEnabled();
+        boolean night = eng.isNightMode();
+        boolean btTune = eng.getActiveOutputRoute().isBluetooth && eng.isBluetoothAtmosBoostEnabled();
+        int wBucket = Math.round(eng.getStageWidth() / 200f);
+        int sBucket = Math.round(eng.getSurroundStrength() / 200f);
+        int hBucket = Math.round(eng.getHeightElevation() / 200f);
+        int vBucket = eng.getVolumeBoostPct() > 105 ? 1 : 0;
+        return e + "|71=" + (a71 ? 1 : 0) + "|vm=" + vm + "|r=" + rev
+                + "|mbc=" + (mbc ? 1 : 0) + "|n=" + (night ? 1 : 0)
+                + "|bt=" + (btTune ? 1 : 0) + "|w=" + wBucket + "|s=" + sBucket + "|h=" + hBucket + "|vb=" + vBucket;
     }
 
-    /** Attaches engine-specific LibVLC C++ audio-filter modules (headphone / stereo_widen) per engine. */
+    /**
+     * Attaches real LibVLC C++ audio filters matching all active Sound Lab controls:
+     * - Binaural HRTF / 7.1 virtualizer (`headphone`) or Stereo Horizon (`stereo_widen`)
+     * - 3D Room Acoustics (`spatializer`: Room / Hall / Cinema / Plate)
+     * - Digital Studio Mastering MBC / Night Mode (`compressor`)
+     */
     public static void addVlcAudioFilterOptions(org.videolan.libvlc.Media media, DolbyAudioEngine eng) {
         if (media == null || eng == null || !eng.isAtmosEnabled()) return;
         String e = eng.getSoundEngine();
-        if (ENGINE_DTS_X.equals(e)) {
-            media.addOption(":audio-filter=stereo_widen");
-            media.addOption(":stereowiden-delay=12");
-            media.addOption(":stereowiden-feedback=0.18");
-            media.addOption(":stereowiden-crossfeed=0.22");
-            media.addOption(":stereowiden-dry-mix=0.88");
-        } else if (ENGINE_ECLIPSA.equals(e)) {
-            media.addOption(":audio-filter=");
-        } else if (ENGINE_AURO_3D.equals(e)) {
-            media.addOption(":audio-filter=stereo_widen");
-            media.addOption(":stereowiden-delay=36");
-            media.addOption(":stereowiden-feedback=0.38");
-            media.addOption(":stereowiden-crossfeed=0.30");
-            media.addOption(":stereowiden-dry-mix=0.72");
-        } else if (ENGINE_DTS_VIRTUAL.equals(e)) {
-            media.addOption(":audio-filter=stereo_widen");
-            media.addOption(":stereowiden-delay=18");
-            media.addOption(":stereowiden-feedback=0.24");
-            media.addOption(":stereowiden-crossfeed=0.40");
-            media.addOption(":stereowiden-dry-mix=0.78");
-        } else if (ENGINE_SONY_360.equals(e)) {
-            media.addOption(":audio-filter=headphone");
-            media.addOption(":headphone-dim=18");
-            media.addOption(":headphone-compensate");
-        } else if (ENGINE_APPLE_SPATIAL.equals(e)) {
-            media.addOption(":audio-filter=headphone");
-            media.addOption(":headphone-dim=7");
-            media.addOption(":headphone-compensate");
+        boolean atmos71 = eng.isAtmos71Enabled();
+        int vMode = eng.getVirtualModeIndex();
+        int surround = eng.getSurroundStrength();
+        int width = eng.getStageWidth();
+        int height = eng.getHeightElevation();
+        int reverb = eng.getReverbIndex();
+        boolean mbc = eng.isStudioMbcEnabled();
+        boolean night = eng.isNightMode();
+        int volBoost = eng.getVolumeBoostPct();
+        OutputRouteInfo route = eng.getActiveOutputRoute();
+        boolean btTune = route.isBluetooth && eng.isBluetoothAtmosBoostEnabled();
+
+        java.util.ArrayList<String> chain = new java.util.ArrayList<>(4);
+
+        // 1) Spatial / Virtualizer stage (headphone binaural vs stereo_widen)
+        boolean useBinaural;
+        if (vMode == 1) {
+            useBinaural = true;
+        } else if (vMode == 2) {
+            useBinaural = false;
         } else {
-            media.addOption(":audio-filter=headphone");
-            media.addOption(":headphone-dim=11");
-            media.addOption(":headphone-compensate");
+            useBinaural = ENGINE_DOLBY_ATMOS.equals(e)
+                    || ENGINE_SONY_360.equals(e)
+                    || ENGINE_APPLE_SPATIAL.equals(e)
+                    || (ENGINE_ECLIPSA.equals(e) && (route.isHeadphones || btTune));
+        }
+
+        if (surround >= 50 || width >= 50 || atmos71) {
+            float wFrac = width / 1000f;
+            float sFrac = surround / 1000f;
+            float hFrac = height / 1000f;
+            if (useBinaural) {
+                int baseDim = ENGINE_SONY_360.equals(e) ? 14
+                        : (ENGINE_APPLE_SPATIAL.equals(e) ? 7
+                        : (ENGINE_ECLIPSA.equals(e) ? 8 : 10));
+                int dim = Math.max(5, Math.min(28,
+                        Math.round(baseDim + (wFrac * 6f) + (sFrac * 4f) + (atmos71 ? 2f : 0f))));
+                chain.add("headphone");
+                media.addOption(":headphone-dim=" + dim);
+                media.addOption(":headphone-compensate");
+                if (atmos71 && (ENGINE_DOLBY_ATMOS.equals(e) || ENGINE_DTS_X.equals(e) || ENGINE_SONY_360.equals(e))) {
+                    media.addOption(":headphone-dolby");
+                }
+            } else {
+                int delayMs = Math.max(8, Math.min(48,
+                        Math.round((ENGINE_AURO_3D.equals(e) ? 24f : 12f) + wFrac * 18f + hFrac * 8f)));
+                float fb = Math.max(0.10f, Math.min(0.45f,
+                        (ENGINE_AURO_3D.equals(e) ? 0.24f : 0.14f) + sFrac * 0.16f));
+                float cf = Math.max(0.12f, Math.min(0.55f,
+                        (ENGINE_DTS_VIRTUAL.equals(e) ? 0.26f : 0.16f) + wFrac * 0.22f));
+                float dry = Math.max(0.64f, Math.min(0.92f, 0.90f - sFrac * 0.18f));
+                chain.add("stereo_widen");
+                media.addOption(":stereowiden-delay=" + delayMs);
+                media.addOption(String.format(java.util.Locale.US, ":stereowiden-feedback=%.2f", fb));
+                media.addOption(String.format(java.util.Locale.US, ":stereowiden-crossfeed=%.2f", cf));
+                media.addOption(String.format(java.util.Locale.US, ":stereowiden-dry-mix=%.2f", dry));
+            }
+        }
+
+        // 2) 3D Room Acoustics / Reverb (`spatializer`)
+        if (reverb > 0 && reverb < REVERB_PRESETS.length) {
+            float roomSize;
+            float spWidth;
+            float wetDb;
+            float dryDb;
+            float damp;
+            if (reverb == 1) {
+                roomSize = 0.36f + (height / 1000f) * 0.10f;
+                spWidth = 0.65f + (width / 1000f) * 0.20f;
+                wetDb = -10.5f;
+                dryDb = -0.8f;
+                damp = 0.48f;
+            } else if (reverb == 2) {
+                roomSize = 0.64f + (height / 1000f) * 0.14f;
+                spWidth = 0.80f + (width / 1000f) * 0.15f;
+                wetDb = -7.2f;
+                dryDb = -1.6f;
+                damp = 0.34f;
+            } else if (reverb == 3) {
+                roomSize = 0.84f + (height / 1000f) * 0.12f;
+                spWidth = 0.96f;
+                wetDb = -5.6f;
+                dryDb = -2.0f;
+                damp = 0.28f;
+            } else {
+                roomSize = 0.52f;
+                spWidth = 0.92f;
+                wetDb = -6.5f;
+                dryDb = -1.2f;
+                damp = 0.14f;
+            }
+            chain.add("spatializer");
+            media.addOption(String.format(java.util.Locale.US, ":spatializer-roomsize=%.2f", Math.min(1.1f, roomSize)));
+            media.addOption(String.format(java.util.Locale.US, ":spatializer-width=%.2f", Math.min(1.0f, spWidth)));
+            media.addOption(String.format(java.util.Locale.US, ":spatializer-wet=%.1f", wetDb));
+            media.addOption(String.format(java.util.Locale.US, ":spatializer-dry=%.1f", dryDb));
+            media.addOption(String.format(java.util.Locale.US, ":spatializer-damp=%.2f", damp));
+        }
+
+        // 3) Digital Studio Mastering MBC / Night Mode / Anti-Clip Boost (`compressor`)
+        if (mbc || night || volBoost > 105) {
+            float extraGain = Math.min(7.5f, Math.max(0f, (volBoost - 100) * 0.08f));
+            chain.add("compressor");
+            if (night) {
+                media.addOption(":compressor-rms-peak=0.25");
+                media.addOption(":compressor-attack=8.0");
+                media.addOption(":compressor-release=120.0");
+                media.addOption(":compressor-threshold=-24.0");
+                media.addOption(":compressor-ratio=6.5");
+                media.addOption(":compressor-knee=4.0");
+                media.addOption(String.format(java.util.Locale.US, ":compressor-makeup-gain=%.1f", 4.5f + extraGain));
+            } else if (mbc) {
+                media.addOption(":compressor-rms-peak=0.30");
+                media.addOption(":compressor-attack=14.0");
+                media.addOption(":compressor-release=160.0");
+                media.addOption(":compressor-threshold=-15.0");
+                media.addOption(":compressor-ratio=3.2");
+                media.addOption(":compressor-knee=3.5");
+                media.addOption(String.format(java.util.Locale.US, ":compressor-makeup-gain=%.1f", 2.0f + extraGain));
+            } else {
+                media.addOption(":compressor-rms-peak=0.20");
+                media.addOption(":compressor-attack=6.0");
+                media.addOption(":compressor-release=100.0");
+                media.addOption(":compressor-threshold=-8.0");
+                media.addOption(":compressor-ratio=4.0");
+                media.addOption(":compressor-knee=2.5");
+                media.addOption(String.format(java.util.Locale.US, ":compressor-makeup-gain=%.1f", extraGain));
+            }
+        }
+
+        if (!chain.isEmpty()) {
+            media.addOption(":audio-filter=" + android.text.TextUtils.join(":", chain));
         }
     }
 

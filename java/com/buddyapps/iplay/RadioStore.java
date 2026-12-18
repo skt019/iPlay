@@ -123,6 +123,104 @@ public class RadioStore {
         return null;
     }
 
+    public static class LocalCountryResult {
+        public String code = "";
+        public String name = "";
+        public String source = "";
+    }
+
+    /** Detects local 2-letter ISO country via SIM/network, permitted Location+Geocoder, or IP geolocation; null on failure. */
+    public LocalCountryResult detectLocalCountry(Context ctx) {
+        if (ctx == null) return null;
+        Context appCtx = ctx.getApplicationContext();
+
+        // 1) Permitted coarse/fine GPS/network location + Geocoder (non-blocking lastKnownLocation only)
+        try {
+            boolean perm = appCtx.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                    == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            if (perm) {
+                android.location.LocationManager lm =
+                        (android.location.LocationManager) appCtx.getSystemService(Context.LOCATION_SERVICE);
+                if (lm != null && android.location.Geocoder.isPresent()) {
+                    android.location.Location loc = null;
+                    try { loc = lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER); } catch (Throwable ignored) {}
+                    if (loc == null) {
+                        try { loc = lm.getLastKnownLocation(android.location.LocationManager.PASSIVE_PROVIDER); } catch (Throwable ignored) {}
+                    }
+                    if (loc != null) {
+                        android.location.Geocoder geo = new android.location.Geocoder(appCtx, Locale.ENGLISH);
+                        @SuppressWarnings("deprecation")
+                        List<android.location.Address> list = geo.getFromLocation(loc.getLatitude(), loc.getLongitude(), 1);
+                        if (list != null && !list.isEmpty()) {
+                            String cc = list.get(0).getCountryCode();
+                            String cn = list.get(0).getCountryName();
+                            if (cc != null && cc.trim().length() == 2) {
+                                LocalCountryResult r = new LocalCountryResult();
+                                r.code = cc.trim().toUpperCase(Locale.US);
+                                r.name = (cn != null && !cn.trim().isEmpty())
+                                        ? cn.trim() : new Locale("", r.code).getDisplayCountry(Locale.ENGLISH);
+                                r.source = "location";
+                                return r;
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+
+        // 2) Cellular network / SIM country ISO (fast, zero GPS/network prompt)
+        try {
+            android.telephony.TelephonyManager tm =
+                    (android.telephony.TelephonyManager) appCtx.getSystemService(Context.TELEPHONY_SERVICE);
+            if (tm != null) {
+                String iso = tm.getNetworkCountryIso();
+                if (iso == null || iso.trim().length() != 2) iso = tm.getSimCountryIso();
+                if (iso != null && iso.trim().length() == 2) {
+                    LocalCountryResult r = new LocalCountryResult();
+                    r.code = iso.trim().toUpperCase(Locale.US);
+                    r.name = new Locale("", r.code).getDisplayCountry(Locale.ENGLISH);
+                    r.source = "network";
+                    return r;
+                }
+            }
+        } catch (Throwable ignored) {}
+
+        // 3) Lightweight IP geolocation fallback (works cleanly on Wi-Fi / Android TV without SIM)
+        String[] geoUrls = {"https://ipwho.is/", "https://ipapi.co/json/"};
+        for (String u : geoUrls) {
+            HttpURLConnection conn = null;
+            BufferedReader br = null;
+            try {
+                conn = (HttpURLConnection) new URL(u).openConnection();
+                conn.setConnectTimeout(2600);
+                conn.setReadTimeout(2600);
+                conn.setRequestProperty("User-Agent", "iPlay-Android/10.09");
+                if (conn.getResponseCode() >= 200 && conn.getResponseCode() < 300) {
+                    br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+                    StringBuilder sb = new StringBuilder();
+                    String line;
+                    while ((line = br.readLine()) != null) sb.append(line);
+                    JSONObject obj = new JSONObject(sb.toString());
+                    String cc = obj.optString("country_code", "").trim();
+                    String cn = obj.optString("country", "").trim();
+                    if (cn.isEmpty()) cn = obj.optString("country_name", "").trim();
+                    if (cc.length() == 2) {
+                        LocalCountryResult r = new LocalCountryResult();
+                        r.code = cc.toUpperCase(Locale.US);
+                        r.name = !cn.isEmpty() ? cn : new Locale("", r.code).getDisplayCountry(Locale.ENGLISH);
+                        r.source = "ip";
+                        return r;
+                    }
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                if (br != null) try { br.close(); } catch (Throwable ignored) {}
+                if (conn != null) conn.disconnect();
+            }
+        }
+        return null;
+    }
+
     public List<Station> fetchStations(String category, String searchQuery) {
         return fetchStations(category, "", searchQuery);
     }

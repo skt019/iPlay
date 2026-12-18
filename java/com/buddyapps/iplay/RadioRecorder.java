@@ -116,10 +116,57 @@ public class RadioRecorder {
                         throw new Exception("Stream unavailable for recording");
                     }
                     String ct = conn.getContentType();
+                    String lowerUrl = current.toLowerCase(Locale.US);
+                    String lct = ct != null ? ct.toLowerCase(Locale.US) : "";
+                    boolean isHls = lowerUrl.contains(".m3u8")
+                            || lct.contains("mpegurl")
+                            || lct.contains("vnd.apple");
+
                     String ext = ".mp3";
                     String mime = "audio/mpeg";
-                    if (ct != null) {
-                        String lct = ct.toLowerCase(Locale.US);
+                    String initialHlsUrl = current;
+                    String initialHlsBody = null;
+                    java.util.List<String> firstSegments = null;
+                    long hlsTargetSec = 4L;
+
+                    if (isHls) {
+                        initialHlsBody = readHttpText(conn.getInputStream());
+                        conn.disconnect();
+                        conn = null;
+                        activeConn = null;
+                        checkHlsEncryptionOrThrow(initialHlsBody);
+
+                        // Resolve master playlist -> media variant playlist
+                        String variantUrl = pickHlsVariantUrl(initialHlsUrl, initialHlsBody);
+                        if (variantUrl != null && !variantUrl.isEmpty()) {
+                            initialHlsUrl = variantUrl;
+                            initialHlsBody = fetchHttpTextWithRedirects(variantUrl);
+                            checkHlsEncryptionOrThrow(initialHlsBody);
+                        }
+                        if (!recording || stopRequested) return;
+                        hlsTargetSec = parseHlsTargetDurationSec(initialHlsBody);
+                        firstSegments = parseHlsSegmentUrls(initialHlsUrl, initialHlsBody);
+                        if (firstSegments.isEmpty()) {
+                            throw new Exception("HLS playlist has no playable audio segments");
+                        }
+                        String firstSegLower = firstSegments.get(0).toLowerCase(Locale.US);
+                        if (firstSegLower.contains(".mp3")) {
+                            ext = ".mp3";
+                            mime = "audio/mpeg";
+                        } else if (firstSegLower.contains(".aac")) {
+                            ext = ".aac";
+                            mime = "audio/aac";
+                        } else if (firstSegLower.contains(".m4a") || firstSegLower.contains(".mp4")) {
+                            ext = ".m4a";
+                            mime = "audio/mp4";
+                        } else if (firstSegLower.contains(".ogg") || firstSegLower.contains(".opus")) {
+                            ext = ".ogg";
+                            mime = "audio/ogg";
+                        } else {
+                            ext = ".ts";
+                            mime = "video/mp2t";
+                        }
+                    } else if (!lct.isEmpty()) {
                         if (lct.contains("aac") || lct.contains("mp4")) {
                             ext = ".aac";
                             mime = "audio/aac";
@@ -138,7 +185,7 @@ public class RadioRecorder {
                     currentFileName = safeTitle + "_" + stamp + ext;
 
                     ContentResolver cr = appCtx.getContentResolver();
-                    if (Build.VERSION.SDK_INT >= 29) {
+                    if (Build.VERSION.SDK_INT >= 29 && !".ts".equals(ext)) {
                         try {
                             ContentValues cv = new ContentValues();
                             cv.put(MediaStore.Audio.Media.DISPLAY_NAME, currentFileName);
@@ -166,25 +213,60 @@ public class RadioRecorder {
                         out = new FileOutputStream(fallbackFile);
                     }
 
-                    in = conn.getInputStream();
-                    byte[] buf = new byte[8192];
-                    long lastNotify = 0L;
-                    while (recording && !stopRequested) {
-                        int n = in.read(buf);
-                        if (n < 0) break;
-                        if (n > 0) {
-                            out.write(buf, 0, n);
-                            recordedBytes += n;
-                            long now = System.currentTimeMillis();
-                            if (now - lastNotify >= 500L) {
-                                lastNotify = now;
-                                final long el = now - startMs;
-                                final long by = recordedBytes;
-                                final Listener cb = activeListener;
-                                if (cb != null) {
-                                    mainHandler.post(new Runnable() {
-                                        @Override public void run() { cb.onProgress(el, by); }
-                                    });
+                    if (isHls) {
+                        java.util.LinkedHashSet<String> seenSegs = new java.util.LinkedHashSet<>();
+                        java.util.List<String> pendingSegs = firstSegments;
+                        long lastNotify = 0L;
+                        boolean playlistEnded = initialHlsBody != null && initialHlsBody.contains("#EXT-X-ENDLIST");
+                        while (recording && !stopRequested) {
+                            if (pendingSegs != null) {
+                                for (String segUrl : pendingSegs) {
+                                    if (!recording || stopRequested) break;
+                                    if (seenSegs.contains(segUrl)) continue;
+                                    seenSegs.add(segUrl);
+                                    if (seenSegs.size() > 120) {
+                                        java.util.Iterator<String> it = seenSegs.iterator();
+                                        if (it.hasNext()) { it.next(); it.remove(); }
+                                    }
+                                    long wrote = downloadSegmentToStream(segUrl, out);
+                                    if (wrote > 0L) {
+                                        recordedBytes += wrote;
+                                        long now = System.currentTimeMillis();
+                                        if (now - lastNotify >= 450L) {
+                                            lastNotify = now;
+                                            notifyProgress(now - startMs, recordedBytes);
+                                        }
+                                    }
+                                }
+                            }
+                            if (!recording || stopRequested || playlistEnded) break;
+                            long waitMs = Math.max(1200L, Math.min(4000L, hlsTargetSec * 500L));
+                            long slept = 0L;
+                            while (slept < waitMs && recording && !stopRequested) {
+                                Thread.sleep(200L);
+                                slept += 200L;
+                            }
+                            if (!recording || stopRequested) break;
+                            String refreshed = fetchHttpTextWithRedirects(initialHlsUrl);
+                            checkHlsEncryptionOrThrow(refreshed);
+                            playlistEnded = refreshed.contains("#EXT-X-ENDLIST");
+                            hlsTargetSec = parseHlsTargetDurationSec(refreshed);
+                            pendingSegs = parseHlsSegmentUrls(initialHlsUrl, refreshed);
+                        }
+                    } else {
+                        in = conn.getInputStream();
+                        byte[] buf = new byte[8192];
+                        long lastNotify = 0L;
+                        while (recording && !stopRequested) {
+                            int n = in.read(buf);
+                            if (n < 0) break;
+                            if (n > 0) {
+                                out.write(buf, 0, n);
+                                recordedBytes += n;
+                                long now = System.currentTimeMillis();
+                                if (now - lastNotify >= 500L) {
+                                    lastNotify = now;
+                                    notifyProgress(now - startMs, recordedBytes);
                                 }
                             }
                         }
@@ -258,6 +340,182 @@ public class RadioRecorder {
             }
         }, "iPlayRadioRecorder");
         worker.start();
+    }
+
+    private void notifyProgress(final long elapsedMs, final long bytes) {
+        final Listener cb = activeListener;
+        if (cb != null) {
+            mainHandler.post(new Runnable() {
+                @Override public void run() { cb.onProgress(elapsedMs, bytes); }
+            });
+        }
+    }
+
+    private static String readHttpText(InputStream in) throws Exception {
+        if (in == null) return "";
+        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[4096];
+        int total = 0;
+        int n;
+        while ((n = in.read(buf)) > 0) {
+            bos.write(buf, 0, n);
+            total += n;
+            if (total > 512 * 1024) break;
+        }
+        return new String(bos.toByteArray(), "UTF-8");
+    }
+
+    private String fetchHttpTextWithRedirects(String urlStr) throws Exception {
+        HttpURLConnection c = null;
+        InputStream in = null;
+        try {
+            String cur = urlStr;
+            for (int hop = 0; hop < 4 && !stopRequested; hop++) {
+                c = (HttpURLConnection) new URL(cur).openConnection();
+                activeConn = c;
+                c.setInstanceFollowRedirects(false);
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(10000);
+                c.setRequestProperty("User-Agent", IptvStore.DEFAULT_STREAM_UA);
+                int code = c.getResponseCode();
+                if (code == 301 || code == 302 || code == 307 || code == 308) {
+                    String loc = c.getHeaderField("Location");
+                    c.disconnect();
+                    if (loc == null || loc.isEmpty()) break;
+                    cur = new URL(new URL(cur), loc).toString();
+                    continue;
+                }
+                break;
+            }
+            if (c == null || c.getResponseCode() < 200 || c.getResponseCode() >= 400) {
+                throw new Exception("HLS playlist unreachable");
+            }
+            in = c.getInputStream();
+            return readHttpText(in);
+        } finally {
+            activeConn = null;
+            if (in != null) try { in.close(); } catch (Throwable ignored) {}
+            if (c != null) try { c.disconnect(); } catch (Throwable ignored) {}
+        }
+    }
+
+    private long downloadSegmentToStream(String segUrl, OutputStream out) {
+        HttpURLConnection c = null;
+        InputStream in = null;
+        long total = 0L;
+        try {
+            String cur = segUrl;
+            for (int hop = 0; hop < 3 && !stopRequested; hop++) {
+                c = (HttpURLConnection) new URL(cur).openConnection();
+                activeConn = c;
+                c.setInstanceFollowRedirects(false);
+                c.setConnectTimeout(6000);
+                c.setReadTimeout(9000);
+                c.setRequestProperty("User-Agent", IptvStore.DEFAULT_STREAM_UA);
+                int code = c.getResponseCode();
+                if (code == 301 || code == 302 || code == 307 || code == 308) {
+                    String loc = c.getHeaderField("Location");
+                    c.disconnect();
+                    if (loc == null || loc.isEmpty()) break;
+                    cur = new URL(new URL(cur), loc).toString();
+                    continue;
+                }
+                break;
+            }
+            if (c == null || c.getResponseCode() < 200 || c.getResponseCode() >= 400) return 0L;
+            in = c.getInputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while (recording && !stopRequested && (n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                total += n;
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            activeConn = null;
+            if (in != null) try { in.close(); } catch (Throwable ignored) {}
+            if (c != null) try { c.disconnect(); } catch (Throwable ignored) {}
+        }
+        return total;
+    }
+
+    private static void checkHlsEncryptionOrThrow(String body) throws Exception {
+        if (body == null) return;
+        for (String raw : body.split("\n")) {
+            String line = raw.trim();
+            if (line.startsWith("#EXT-X-KEY") && !line.contains("METHOD=NONE")) {
+                throw new Exception("Encrypted HLS radio stream cannot be recorded");
+            }
+        }
+    }
+
+    private static String pickHlsVariantUrl(String baseUrl, String body) {
+        if (body == null || !body.contains("#EXT-X-STREAM-INF")) return null;
+        String bestUrl = null;
+        long bestBw = -1L;
+        long pendingBw = 0L;
+        boolean expectUri = false;
+        for (String raw : body.split("\n")) {
+            String line = raw.trim();
+            if (line.isEmpty()) continue;
+            if (line.startsWith("#EXT-X-STREAM-INF")) {
+                expectUri = true;
+                pendingBw = 0L;
+                int bwIdx = line.indexOf("BANDWIDTH=");
+                if (bwIdx >= 0) {
+                    int start = bwIdx + 10;
+                    int end = start;
+                    while (end < line.length() && Character.isDigit(line.charAt(end))) end++;
+                    if (end > start) try { pendingBw = Long.parseLong(line.substring(start, end)); } catch (Throwable ignored) {}
+                }
+            } else if (line.startsWith("#")) {
+                continue;
+            } else if (expectUri) {
+                expectUri = false;
+                try {
+                    String resolved = new URL(new URL(baseUrl), line).toString();
+                    if (bestUrl == null || pendingBw >= bestBw) {
+                        bestBw = pendingBw;
+                        bestUrl = resolved;
+                    }
+                } catch (Throwable ignored) {}
+            }
+        }
+        return bestUrl;
+    }
+
+    private static long parseHlsTargetDurationSec(String body) {
+        if (body == null) return 4L;
+        for (String raw : body.split("\n")) {
+            String line = raw.trim();
+            if (line.startsWith("#EXT-X-TARGETDURATION:")) {
+                try {
+                    return Math.max(2L, Math.min(10L, Long.parseLong(line.substring(22).trim())));
+                } catch (Throwable ignored) {}
+            }
+        }
+        return 4L;
+    }
+
+    private static java.util.List<String> parseHlsSegmentUrls(String baseUrl, String body) {
+        java.util.ArrayList<String> out = new java.util.ArrayList<>();
+        if (body == null) return out;
+        boolean nextIsSeg = false;
+        for (String raw : body.split("\n")) {
+            String line = raw.trim();
+            if (line.isEmpty()) continue;
+            if (line.startsWith("#EXTINF")) {
+                nextIsSeg = true;
+            } else if (line.startsWith("#")) {
+                continue;
+            } else if (nextIsSeg) {
+                nextIsSeg = false;
+                try {
+                    out.add(new URL(new URL(baseUrl), line).toString());
+                } catch (Throwable ignored) {}
+            }
+        }
+        return out;
     }
 
     private static boolean verifyMediaUriNonEmpty(Context ctx, Uri uri, String mime) {
