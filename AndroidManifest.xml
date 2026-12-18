@@ -32,6 +32,7 @@
         android:enableOnBackInvokedCallback="false"
         android:extractNativeLibs="true"
         android:hardwareAccelerated="true"
+        android:largeHeap="true"
         android:resizeableActivity="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"

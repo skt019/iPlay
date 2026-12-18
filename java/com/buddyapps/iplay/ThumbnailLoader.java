@@ -31,8 +31,8 @@ import java.util.concurrent.TimeUnit;
  * Loads and caches video thumbnails and music album artwork asynchronously.
  */
 public class ThumbnailLoader {
-    private static final int MAX_CACHE_KB = Math.max(24 * 1024,
-            Math.min(64 * 1024, (int) (Runtime.getRuntime().maxMemory() / 1024L / 6L)));
+    private static final int MAX_CACHE_KB = Math.max(32 * 1024,
+            Math.min(96 * 1024, (int) (Runtime.getRuntime().maxMemory() / 1024L / 5L)));
     private static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>(MAX_CACHE_KB) {
         @Override
         protected int sizeOf(String key, Bitmap value) {
@@ -44,19 +44,19 @@ public class ThumbnailLoader {
     private static final Set<String> META_FAILED = Collections.synchronizedSet(new HashSet<String>());
     private static final String META_PREFS = "iplay_video_meta_cache";
     private static final ThreadPoolExecutor EXECUTOR = new ThreadPoolExecutor(
-            3, 3, 10L, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>());
+            5, 5, 10L, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>());
     private static final ThreadPoolExecutor META_EXECUTOR = new ThreadPoolExecutor(
-            1, 1, 10L, TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingDeque<Runnable>() {
+            2, 2, 10L, TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingDeque<Runnable>() {
                 @Override public boolean offer(Runnable r) { return offerFirst(r); }
             });
     private static final ThreadPoolExecutor PREVIEW_FRAME_EXEC = new ThreadPoolExecutor(
-            1, 1, 10L, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>());
+            2, 2, 10L, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>());
     private static final ThreadPoolExecutor COLLAGE_EXEC = new ThreadPoolExecutor(
-            1, 1, 10L, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>());
-    private static final int PREVIEW_CACHE_KB = Math.max(4 * 1024,
-            Math.min(10 * 1024, (int) (Runtime.getRuntime().maxMemory() / 1024L / 16L)));
-    private static final int COLLAGE_CACHE_KB = Math.max(4 * 1024,
-            Math.min(12 * 1024, (int) (Runtime.getRuntime().maxMemory() / 1024L / 14L)));
+            2, 2, 10L, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>());
+    private static final int PREVIEW_CACHE_KB = Math.max(8 * 1024,
+            Math.min(20 * 1024, (int) (Runtime.getRuntime().maxMemory() / 1024L / 12L)));
+    private static final int COLLAGE_CACHE_KB = Math.max(8 * 1024,
+            Math.min(24 * 1024, (int) (Runtime.getRuntime().maxMemory() / 1024L / 10L)));
     private static final LruCache<String, Bitmap> COLLAGE_CACHE =
             new LruCache<String, Bitmap>(COLLAGE_CACHE_KB) {
                 @Override
@@ -400,11 +400,11 @@ public class ThumbnailLoader {
             Bitmap raw;
             if (Build.VERSION.SDK_INT >= 27) {
                 raw = mmr.getScaledFrameAtTime(
-                        1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 200, 140);
+                        1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 320, 220);
             } else {
                 raw = mmr.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
             }
-            return scaleBitmapDown(raw, 200);
+            return scaleBitmapDown(raw, 320);
         } catch (Throwable ignored) {
             return null;
         } finally {
@@ -483,11 +483,11 @@ public class ThumbnailLoader {
                 Bitmap raw = null;
                 if (Build.VERSION.SDK_INT >= 27) {
                     raw = mmr.getScaledFrameAtTime(
-                            us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 240, 160);
+                            us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 280, 186);
                 } else {
                     raw = mmr.getFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
                 }
-                Bitmap scaled = scaleBitmapDown(raw, 220);
+                Bitmap scaled = scaleBitmapDown(raw, 260);
                 if (scaled != null && !scaled.isRecycled()) {
                     out.add(scaled);
                 }

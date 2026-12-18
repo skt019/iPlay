@@ -1,4 +1,4 @@
-- Sound Lab Upgrade: Real LibVLC audio filter chaining (headphone binaural 7.1, stereo_widen, spatializer 3D room reverb Room/Hall/Cinema/Plate, compressor Studio MBC & Night Mode), distinct 35 tuning modes across all 7 engines, working Clear Voice & Reset, Test playback & real-time live EQ sync across Video & Music.
-- Smart TV Compatibility (#32): Multi-ABI native libs (armeabi-v7a, arm64-v8a, x86, x86_64), HRTF binaural table, minSdk 24 (Android 7.0+), v1+v2+v3 APK signatures & optional hardware feature declarations.
-- Clean Launcher Emblem (#34): Crisp emblem-only launcher icon separated from in-app iPlay brand mark.
-- Mini-Player Artwork (#24), Subtitles Carry-Over (#25), Folder Sort Memory & Subfolders (#27), Local Radio + Global Fallback (#28), HLS .m3u8 Radio Recording (#29), Up Next Queue Thumbnails (#30), Compact Player Controls (#31), Audio Portrait Lock & Landscape Layout (#33).
+- Full-Freedom Performance & Smoothness: Enabled android:largeHeap="true", up to 96 MB HD thumbnail LRU cache, 24 MB folder collage cache, 20 MB inline preview frame cache, and higher concurrency across thumbnail, metadata, collage & IPTV logo loaders (400 cached channel logos).
+- Zero-Stutter List Updates: Metadata resolution updates only visible cards cleanly instead of forcing full list relayouts, preserving smooth scrolling and active inline video previews (plus preview activation inside nested hierarchy folders).
+- Strict Edition Update Isolation: iPlay Pro updater strictly resolves skt019/iPlay releases and ignores any Lite assets, keeping iPlay Pro and iPlay Lite updates 100% independent across separate GitHub repos.
+- Dual-Edition Website Hub: Download both iPlay Pro (Phone & Android TV) and iPlay Lite (offline, under 10 MB) cleanly from one site.

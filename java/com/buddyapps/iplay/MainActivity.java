@@ -142,10 +142,10 @@ public class MainActivity extends Activity {
                 @Override public void run() {
                     scheduled = false;
                     if (!isFinishing() && !isDestroyed() && listAdapter != null) {
-                        listAdapter.notifyDataSetChanged();
+                        refreshVisibleThumbnailsOnly();
                     }
                 }
-            }, 280L);
+            }, 220L);
         }
     };
     private final List<Integer> tabHistory = new ArrayList<>();
@@ -3632,6 +3632,11 @@ public class MainActivity extends Activity {
                             ? "This folder is empty" : "No video or audio folders found on phone");
                     emptyTv.setVisibility(empty ? View.VISIBLE : View.GONE);
                 }
+                if (listView != null) {
+                    listView.post(new Runnable() {
+                        @Override public void run() { scheduleVideoPreviewIfEligible(); }
+                    });
+                }
                 return;
             } else if (openedFolder != null) {
                 rawItems.addAll(getFilteredFolderVideos());
@@ -3938,6 +3943,7 @@ public class MainActivity extends Activity {
                 if (h.boundItem == null) continue;
                 ThumbnailLoader.applyCachedVideoMeta(MainActivity.this, h.boundItem);
                 applyMediaBadges(h, h.boundItem, grh.cols);
+                if (previewActiveHolder == h && previewActiveFrames != null) continue;
                 Object imgTag = h.iv.getTag();
                 String expected = h.boundItem.uriString;
                 if (h.iv.getDrawable() == null || imgTag == null || !String.valueOf(imgTag).equals(expected)) {

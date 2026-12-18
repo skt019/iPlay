@@ -32,10 +32,10 @@ public final class IptvLogoLoader {
 
     private static final int MAX_DIM_PX = 180;
     private static final long FAILED_URL_RETRY_MS = 60_000L;
-    private static final LruCache<String, Bitmap> MEM_CACHE = new LruCache<String, Bitmap>(180);
+    private static final LruCache<String, Bitmap> MEM_CACHE = new LruCache<String, Bitmap>(400);
     private static final Map<String, Long> FAILED_URLS =
             Collections.synchronizedMap(new HashMap<String, Long>());
-    private static final ExecutorService POOL = Executors.newFixedThreadPool(4);
+    private static final ExecutorService POOL = Executors.newFixedThreadPool(6);
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static volatile boolean flinging = false;
 

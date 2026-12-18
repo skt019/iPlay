@@ -196,7 +196,7 @@ public final class UpdateChecker {
                     String name = a.optString("name", "");
                     String lower = name.toLowerCase(java.util.Locale.US);
                     String dl = a.optString("browser_download_url", "");
-                    if (!lower.endsWith(".apk") || dl.isEmpty()) continue;
+                    if (!lower.endsWith(".apk") || lower.contains("lite") || dl.isEmpty()) continue;
                     long sz = a.optLong("size", 0L);
                     boolean looksTv = lower.contains("-tv") || lower.contains("_tv");
                     if (looksTv) {

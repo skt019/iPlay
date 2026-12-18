@@ -50,8 +50,8 @@
           "https://skt019.github.io/iPlay/screenshots/09-iptv-live-hub.png",
           "https://skt019.github.io/iPlay/screenshots/10-music-dolby-studio.png"
         ],
-        "downloadUrl": "https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.09.9.apk",
-        "softwareVersion": "10.09.9",
+        "downloadUrl": "https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.10.0.apk",
+        "softwareVersion": "10.10.0",
         "license": "https://github.com/skt019/iPlay/blob/main/LICENSE",
         "url": "https://skt019.github.io/iPlay/",
         "sameAs": [
@@ -228,10 +228,16 @@
       background: linear-gradient(135deg, rgba(81,200,255,.16), rgba(187,131,255,.16));
     }
     .btn.tv-btn:hover { background: linear-gradient(135deg, rgba(81,200,255,.26), rgba(187,131,255,.24)); }
+    .btn.lite-btn {
+      border: 1px solid rgba(94,229,189,.38);
+      color: #e8fff7;
+      background: linear-gradient(135deg, rgba(94,229,189,.16), rgba(81,200,255,.14));
+    }
+    .btn.lite-btn:hover { background: linear-gradient(135deg, rgba(94,229,189,.26), rgba(81,200,255,.22)); }
     .btn-icon { width: 18px; height: 18px; display: inline-block; flex-shrink: 0; }
     .platform-grid {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
       gap: 14px;
     }
     .platform-card {
@@ -754,7 +760,7 @@
       <a class="brand" href="#">
         <img src="icon.png" alt="iPlay" />
         <span class="brand-name">iPlay</span>
-        <span class="version">v10.09.9</span>
+        <span class="version">v10.10.0</span>
       </a>
       <div class="nav-links">
         <a href="#features">Features</a>
@@ -763,13 +769,17 @@
         <details class="nav-download" id="navDownloadMenu">
           <summary>Download ▾</summary>
           <div class="nav-download-menu">
-            <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.09.9.apk">
+            <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.10.0.apk">
               <img src="assets/platforms/android.svg" alt="" />
-              <span>Android Phone<small>Mobile &amp; Tablet APK · v10.09.9</small></span>
+              <span>iPlay Pro — Phone<small>Full-Freedom APK · v10.10.0</small></span>
             </a>
-            <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v10.09.9.apk">
+            <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v10.10.0.apk">
               <img src="assets/platforms/android-tv.svg" alt="" />
-              <span>Android TV<small>Universal TV APK · v10.09.9</small></span>
+              <span>iPlay Pro — Android TV<small>Universal TV APK · v10.10.0</small></span>
+            </a>
+            <a href="https://github.com/skt019/iPlay-Lite/releases/latest/download/iPlay-Lite-v1.0.1.apk">
+              <img src="assets/platforms/android.svg" alt="" />
+              <span>iPlay Lite (1.1 MB)<small>100% Offline · v1.0.1</small></span>
             </a>
           </div>
         </details>
@@ -777,29 +787,33 @@
     </nav>
 
     <div class="release-bar">
-      <div><strong>Latest release:</strong> full Sound Lab DSP overhaul, Smart TV multi-ABI compatibility, HLS radio recording, mini-player art &amp; cleaner UI.</div>
-      <a href="#release">Explore v10.09.9 ↓</a>
+      <div><strong>Latest releases:</strong> iPlay Pro v10.10.0 (unbounded full-freedom speed &amp; smoothness) + iPlay Lite v1.0.1 (1.1 MB offline edition) hosted together.</div>
+      <a href="#downloads">Compare Editions ↓</a>
     </div>
 
     <section class="hero">
       <div class="reveal">
         <div class="eyebrow"><i></i> No track · No ads · Open source</div>
-        <h1>iPlay Pro.<br><span class="gradient-text">Every screen.</span></h1>
+        <h1>iPlay Pro &amp; Lite.<br><span class="gradient-text">Every screen.</span></h1>
         <p class="hero-copy">
-          iPlay is an <strong>AMOLED-first Android media studio</strong> for video, music, Live IPTV, Radio and spatial audio — built for speed, privacy and a clean cinematic experience.
+          <strong>iPlay Pro</strong> is the full-freedom AMOLED studio for video, music, Live IPTV, Radio and 7.1 spatial audio. Need something ultra-light? Try <strong>iPlay Lite</strong> (1.1 MB, 100% offline with 5-Band EQ &amp; 3D).
         </p>
         <div class="cta-row">
-          <a class="btn primary" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.09.9.apk">
+          <a class="btn primary" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.10.0.apk">
             <img class="btn-icon" src="assets/platforms/android.svg" alt="" />
-            Android Phone APK
+            iPlay Pro APK
           </a>
-          <a class="btn tv-btn" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v10.09.9.apk">
+          <a class="btn tv-btn" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v10.10.0.apk">
             <img class="btn-icon" src="assets/platforms/android-tv.svg" alt="" />
             Android TV APK
           </a>
-          <a class="btn secondary" href="https://github.com/skt019/iPlay" target="_blank" rel="noopener">View on GitHub</a>
+          <a class="btn lite-btn" href="https://github.com/skt019/iPlay-Lite/releases/latest/download/iPlay-Lite-v1.0.1.apk">
+            <img class="btn-icon" src="assets/platforms/android.svg" alt="" />
+            iPlay Lite (1.1 MB)
+          </a>
+          <a class="btn secondary" href="https://github.com/skt019/iPlay" target="_blank" rel="noopener">Pro GitHub</a>
         </div>
-        <div class="hero-meta">Android 8.0+ · ARM64 · MIT License · <code>com.buddyapps.iplay</code></div>
+        <div class="hero-meta">Android 7.0+ · Full Multi-ABI &amp; Lite Editions · MIT License · Independent Repos &amp; Auto-Updates</div>
       </div>
 
       <div class="device-wrap reveal">
@@ -823,33 +837,45 @@
 
     <section class="section" id="downloads">
       <div class="section-head reveal">
-        <div class="kicker">Pick your platform</div>
+        <div class="kicker">Pick your edition &amp; platform</div>
         <h2>One tap to the right version.</h2>
-        <p>Tap a platform card to download iPlay for Android or Android TV.</p>
+        <p>Choose between full-freedom <strong>iPlay Pro</strong> (Mobile &amp; Android TV) or ultra-lightweight offline <strong>iPlay Lite</strong>. Each edition uses its own dedicated GitHub repository and updates independently.</p>
       </div>
       <div class="platform-grid">
-        <details class="platform-card reveal">
+        <details class="platform-card reveal" open>
           <summary>
             <span class="platform-logo"><img src="assets/platforms/android.svg" alt="" /></span>
-            <span class="platform-copy"><strong>Android</strong><span>Phone &amp; tablet · Android 8.0+</span></span>
+            <span class="platform-copy"><strong>iPlay Pro · Phone &amp; Tablet</strong><span>Full-freedom studio · v10.10.0</span></span>
             <span class="platform-chevron" aria-hidden="true">⌄</span>
           </summary>
           <div class="platform-details">
-            <p><span class="platform-state" style="color:var(--green)">Available · v10.09.9</span><br />Universal multi-ABI APK, signed v1/v2/v3 and ready to install (Android 7.0+ / API 24–36).</p>
-            <a class="platform-action" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.09.9.apk">Download APK</a>
-            <a class="platform-action" href="https://github.com/skt019/iPlay/releases/latest">All releases</a>
+            <p><span class="platform-state" style="color:var(--green)">Available · v10.10.0</span><br />Unbounded multi-ABI APK (LibVLC, 7 Spatial Sound Lab engines, Live IPTV &amp; Radio). Auto-updates from <code>skt019/iPlay</code>.</p>
+            <a class="platform-action" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.10.0.apk">Download Pro APK</a>
+            <a class="platform-action" href="https://github.com/skt019/iPlay" target="_blank" rel="noopener">Pro Repo</a>
           </div>
         </details>
-        <details class="platform-card reveal">
+        <details class="platform-card reveal" open>
           <summary>
             <span class="platform-logo"><img src="assets/platforms/android-tv.svg" alt="" /></span>
-            <span class="platform-copy"><strong>Android TV</strong><span>Leanback &amp; remote edition</span></span>
+            <span class="platform-copy"><strong>iPlay Pro · Android TV</strong><span>Leanback &amp; remote edition · v10.10.0</span></span>
             <span class="platform-chevron" aria-hidden="true">⌄</span>
           </summary>
           <div class="platform-details">
-            <p><span class="platform-state" style="color:var(--green)">Universal Smart TV build · v10.09.9</span><br />ARM32 + ARM64 + x86 + x86_64 APK with Leanback TV banner, D-pad controls &amp; Android 7.0+ support.</p>
-            <a class="platform-action" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v10.09.9.apk">Download TV APK</a>
-            <a class="platform-action" href="https://github.com/skt019/iPlay/releases/latest">All releases</a>
+            <p><span class="platform-state" style="color:var(--green)">Universal Smart TV · v10.10.0</span><br />ARM32 + ARM64 + x86 + x86_64 APK with Leanback TV banner, D-pad controls &amp; Android 7.0+ support.</p>
+            <a class="platform-action" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v10.10.0.apk">Download TV APK</a>
+            <a class="platform-action" href="https://github.com/skt019/iPlay/releases/latest" target="_blank" rel="noopener">Pro Releases</a>
+          </div>
+        </details>
+        <details class="platform-card reveal" open>
+          <summary>
+            <span class="platform-logo"><img src="assets/platforms/android.svg" alt="" /></span>
+            <span class="platform-copy"><strong>iPlay Lite · Offline</strong><span>1.1 MB (&lt;10 MB) · Simple EQ + 3D · v1.0.1</span></span>
+            <span class="platform-chevron" aria-hidden="true">⌄</span>
+          </summary>
+          <div class="platform-details">
+            <p><span class="platform-state" style="color:#5ee5bd">Available · v1.0.1 (~1.1 MB)</span><br />100% offline Video &amp; Music player with 5-Band Equalizer &amp; 3D Surround, zero IPTV/Radio/Sound Lab bloat, clean welcome screen. Auto-updates independently from <code>skt019/iPlay-Lite</code>.</p>
+            <a class="platform-action" href="https://github.com/skt019/iPlay-Lite/releases/latest/download/iPlay-Lite-v1.0.1.apk">Download Lite APK</a>
+            <a class="platform-action" href="https://github.com/skt019/iPlay-Lite" target="_blank" rel="noopener">Lite Repo</a>
           </div>
         </details>
       </div>
@@ -914,23 +940,26 @@
       <div class="bottom-grid">
         <article class="panel reveal">
           <div class="kicker">A little more you</div>
-          <h3>What’s new in v10.09.9</h3>
-          <p style="color:var(--muted);line-height:1.7;margin:-4px 0 20px">Complete Sound Lab real-time DSP engine overhaul, Smart TV multi-ABI compatibility, HLS radio recording, mini-player artwork &amp; UI polish.</p>
+          <h3>What’s new in v10.10.0 &amp; iPlay Lite v1.0.1</h3>
+          <p style="color:var(--muted);line-height:1.7;margin:-4px 0 20px">Full-freedom smoothness &amp; memory boost in iPlay Pro, dual-edition website hosting with iPlay Lite (1.1 MB), and isolated per-repo GitHub auto-updates.</p>
           <ul class="release-list">
-            <li><strong>Sound Lab Real DSP Overhaul:</strong> real LibVLC C++ filter chaining (<code>headphone</code> 7.1 HRTF, <code>stereo_widen</code>, <code>spatializer</code> Room/Hall/Cinema/Plate reverb, and <code>compressor</code> MBC/Night Mode) across all 7 engines &amp; 35 modes with live Video/Music sync.</li>
-            <li><strong>Smart TV Compatibility (#32):</strong> universal <code>armeabi-v7a</code>, <code>arm64-v8a</code>, <code>x86</code> &amp; <code>x86_64</code> build, Android 7.0+ (minSdk 24), v1+v2+v3 signing, and non-required TV hardware features.</li>
-            <li><strong>Player, Subtitles &amp; Mini-Player (#24–#34):</strong> active cover art in mini-player &amp; Up Next queue, persistent subtitles, portrait-locked audio mode, compact player buttons &amp; clean emblem-only launcher icon.</li>
-            <li><strong>Radio &amp; Folders Upgrade:</strong> live HLS <code>.m3u8</code> radio recording, location-based Local radio with Global fallback, persistent folder sort &amp; subfolder sort bar.</li>
+            <li><strong>iPlay Pro v10.10.0 — Full-Freedom Speed:</strong> Enabled <code>android:largeHeap="true"</code>, up to 96 MB HD thumbnail cache, 24 MB folder collage cache, 20 MB inline video preview cache, 400 cached IPTV channel logos, higher background decode concurrency, and visible-card-only metadata refresh so lists scroll effortlessly without stutter.</li>
+            <li><strong>iPlay Lite v1.0.1 — Hosted Alongside Pro:</strong> Ultra-light <code>1.1 MB</code> offline companion build with clean Android playback, Simple 5-Band EQ &amp; 3D Surround, name-free welcome overlay, and zero IPTV/Radio/Sound Lab bloat.</li>
+            <li><strong>Independent Repo Updates:</strong> <code>com.buddyapps.iplay</code> updates strictly from <code>skt019/iPlay</code> and ignores any Lite assets, while <code>com.buddyapps.iplaylite</code> updates independently from <code>skt019/iPlay-Lite</code>.</li>
+            <li><strong>Plus All v10.09.9 Upgrades:</strong> Real LibVLC 7.1 HRTF &amp; Sound Lab DSP engines, multi-ABI Smart TV compatibility, HLS radio recording, mini-player artwork &amp; compact touch/TV controls.</li>
           </ul>
-          <div style="margin-top:20px"><a class="platform-action" href="https://github.com/skt019/iPlay/releases/tag/v10.09.9">See full release notes</a></div>
+          <div style="margin-top:20px">
+            <a class="platform-action" href="https://github.com/skt019/iPlay/releases/tag/v10.10.0">Pro release notes</a>
+            <a class="platform-action" href="https://github.com/skt019/iPlay-Lite/releases/tag/v1.0.1" style="margin-left:8px">Lite release notes</a>
+          </div>
         </article>
         <article class="panel reveal">
           <div class="kicker">Share iPlay</div>
           <h3>Send it to a friend</h3>
-          <div class="copy-box" id="shareText">iPlay Pro v10.09.9
-No Track · No Ads · Universal Media
-Custom Bottom Navigation · XMLTV TV Guide
-Live Radio · Smart TV Cast · Voice Controls
+          <div class="copy-box" id="shareText">iPlay Pro v10.10.0 &amp; iPlay Lite v1.0.1
+No Track · No Ads · Open Source
+Pro: Full Multi-ABI Studio + IPTV + 7.1 Sound Lab
+Lite: 1.1 MB 100% Offline + 5-Band EQ &amp; 3D
 https://skt019.github.io/iPlay/</div>
           <button class="copy-btn" id="copyBtn" type="button">Copy Share Text</button>
         </article>

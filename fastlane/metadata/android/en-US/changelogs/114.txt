@@ -1,0 +1,4 @@
+- Full-Freedom Performance & Smoothness: Enabled android:largeHeap="true", up to 96 MB HD thumbnail LRU cache, 24 MB folder collage cache, 20 MB inline preview frame cache, and higher concurrency across thumbnail, metadata, collage & IPTV logo loaders (400 cached channel logos).
+- Zero-Stutter List Updates: Metadata resolution updates only visible cards cleanly instead of forcing full list relayouts, preserving smooth scrolling and active inline video previews (plus preview activation inside nested hierarchy folders).
+- Strict Edition Update Isolation: iPlay Pro updater strictly resolves skt019/iPlay releases and ignores any Lite assets, keeping iPlay Pro and iPlay Lite updates 100% independent across separate GitHub repos.
+- Dual-Edition Website Hub: Download both iPlay Pro (Phone & Android TV) and iPlay Lite (offline, under 10 MB) cleanly from one site.
