@@ -27,8 +27,8 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 
 ## Contents
 
-- [Latest Release — v10.10.0](#latest-release--v10100)
-- [iPlay Editions — Pro & Lite](#android-download)
+- [Latest Release — v10.10.1](#latest-release--v10101)
+- [Three Editions — iPlay Pro, iPlay TV & iPlay Lite](#android-download)
 - [Why Choose iPlay Pro?](#why-choose-iplay-pro)
 - [App Highlights](#app-highlights)
 - [Screenshot Gallery](#screenshot-gallery)
@@ -37,59 +37,61 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 
 ---
 
-## Latest Release — v10.10.0
+## Latest Release — v10.10.1
 
-**iPlay v10.10.0** gives iPlay Pro full-freedom performance alongside dedicated website hosting for **iPlay Lite** (`skt019/iPlay-Lite`):
+**iPlay v10.10.1** enforces strict built-in auto-update edition matching alongside three distinct downloads:
 
-- **Full-Freedom Smoothness (`v10.10.0`):** `android:largeHeap="true"`, up to 96 MB HD thumbnail LRU cache, 24 MB folder collage cache, 20 MB inline preview cache, 400 cached IPTV channel logos, higher concurrency across async loaders, and visible-card-only metadata refresh to eliminate list relayout stutter.
-- **Strict Edition Isolation:** `com.buddyapps.iplay` updates strictly from [`skt019/iPlay`](https://github.com/skt019/iPlay) and skips Lite assets, while **iPlay Lite** (`com.buddyapps.iplaylite`) updates independently from [`skt019/iPlay-Lite`](https://github.com/skt019/iPlay-Lite).
-- **Previous Highlights (`v10.09.9`):** real LibVLC 7.1 HRTF &amp; Sound Lab DSP engines, multi-ABI Smart TV compatibility, HLS radio recording, mini-player artwork, and issues #24–#34 resolved.
+- **iPlay Pro (`iPlay-v10.10.1.apk`):** Baked with `edition=pro` so auto-updates always check and download `iPlay-v*.apk` on [`skt019/iPlay`](https://github.com/skt019/iPlay).
+- **iPlay TV (`iPlay-TV-v10.10.1.apk`):** Baked with `edition=tv` (plus `TV` badge) so auto-updates always check and download `iPlay-TV-*.apk` on [`skt019/iPlay`](https://github.com/skt019/iPlay).
+- **iPlay Lite (`iPlay-Lite-v1.0.1.apk`):** Hosted on its separate repo [`skt019/iPlay-Lite`](https://github.com/skt019/iPlay-Lite) (`com.buddyapps.iplaylite`) so it updates strictly to Lite releases.
+- **Full-Freedom Performance (`v10.10.0`):** `android:largeHeap="true"`, up to 96 MB HD thumbnail LRU cache, 24 MB collage cache, 20 MB preview frame cache, 400 IPTV logos, and visible-card-only metadata refresh.
 
 ## Android Download
 
 <div align="center">
 
-<a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.10.0.apk"><img src="assets/badges/badge_apk.svg" alt="Direct APK" height="54" /></a>
+<a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.10.1.apk"><img src="assets/badges/badge_apk.svg" alt="Direct APK" height="54" /></a>
 <a href="https://github.com/skt019/iPlay/releases/latest"><img src="assets/badges/badge_github.svg" alt="GitHub Releases" height="54" /></a>
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.buddyapps.iplay%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fskt019%2FiPlay%22%2C%22author%22%3A%22skt019%22%2C%22name%22%3A%22iPlay%22%7D"><img src="assets/badges/badge_obtainium.png" alt="Obtainium" height="54" /></a>
 <a href="https://orionstore.pages.dev/"><img src="assets/badges/badge_orion.svg" alt="Orion Store" height="54" /></a>
 
 </div>
 
-## Choose Your Edition &amp; Platform
+## Choose Your Edition
 
-Tap a platform card below to download **iPlay Pro** or the ultra-lightweight **iPlay Lite** companion app.
+Tap an option below to download **iPlay Pro**, **iPlay TV**, or **iPlay Lite**:
 
 <details>
-<summary><img src="assets/platforms/android.svg" alt="" width="24" /> <strong> iPlay Pro — Android phone &amp; tablet (v10.10.0)</strong></summary>
+<summary><img src="assets/platforms/android.svg" alt="" width="24" /> <strong> iPlay Pro — Phone &amp; Tablet (v10.10.1)</strong></summary>
 
-Full-freedom universal multi-ABI APK for Android 7.0+ (`minSdkVersion 24`, `targetSdkVersion 36`), updates from `skt019/iPlay`.
+Full-freedom universal multi-ABI APK for Android 7.0+ (`minSdkVersion 24`, `targetSdkVersion 36`). Auto-updates strictly to `iPlay Pro`.
 
-[Download Pro APK](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.10.0.apk) · [All iPlay Pro releases](https://github.com/skt019/iPlay/releases)
+[Download iPlay Pro](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.10.1.apk) · [All releases](https://github.com/skt019/iPlay/releases)
 </details>
 
 <details>
-<summary><img src="assets/platforms/android-tv.svg" alt="" width="24" /> <strong> iPlay Pro — Android TV (v10.10.0)</strong></summary>
+<summary><img src="assets/platforms/android-tv.svg" alt="" width="24" /> <strong> iPlay TV — Android TV (v10.10.1)</strong></summary>
 
-Universal `armeabi-v7a` + `arm64-v8a` + `x86` + `x86_64` APK with Leanback TV banner, D-pad controls, and Android 7.0+ support.
+Dedicated Leanback & D-pad APK (`armeabi-v7a` + `arm64-v8a` + `x86` + `x86_64`) for Android TV 7.0+. Auto-updates strictly to `iPlay TV`.
 
-[Download Android TV APK](https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v10.10.0.apk) · [All releases](https://github.com/skt019/iPlay/releases)
+[Download iPlay TV](https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v10.10.1.apk) · [All releases](https://github.com/skt019/iPlay/releases)
 </details>
 
 <details>
 <summary><img src="assets/platforms/android.svg" alt="" width="24" /> <strong> iPlay Lite — 100% Offline &amp; Under 10 MB (v1.0.1 · 1.1 MB)</strong></summary>
 
-Ultra-light offline Video &amp; Music player (`com.buddyapps.iplaylite`) with Simple 5-Band EQ &amp; 3D Surround, hosted on its own repository [`skt019/iPlay-Lite`](https://github.com/skt019/iPlay-Lite).
+Ultra-light offline Video &amp; Music player (`com.buddyapps.iplaylite`) with Simple 5-Band EQ &amp; 3D Surround. Auto-updates strictly from [`skt019/iPlay-Lite`](https://github.com/skt019/iPlay-Lite).
 
-[Download iPlay Lite APK](https://github.com/skt019/iPlay-Lite/releases/latest/download/iPlay-Lite-v1.0.1.apk) · [iPlay Lite Repository](https://github.com/skt019/iPlay-Lite)
+[Download iPlay Lite](https://github.com/skt019/iPlay-Lite/releases/latest/download/iPlay-Lite-v1.0.1.apk) · [iPlay Lite Repository](https://github.com/skt019/iPlay-Lite)
 </details>
 
 
 | Platform | Status |
 | :--- | :--- |
-| Direct APK (iPlay Pro) | Live — v10.10.0 |
-| Direct APK (iPlay Lite) | Live — v1.0.1 ([skt019/iPlay-Lite](https://github.com/skt019/iPlay-Lite)) |
-| GitHub Releases | Live — v10.10.0 |
+| iPlay Pro (Phone APK) | Live — v10.10.1 |
+| iPlay TV (Android TV APK) | Live — v10.10.1 |
+| iPlay Lite (Offline APK) | Live — v1.0.1 ([skt019/iPlay-Lite](https://github.com/skt019/iPlay-Lite)) |
+| GitHub Releases | Live — v10.10.1 |
 | Official Website | [Live — skt019.github.io/iPlay](https://skt019.github.io/iPlay/) |
 | Obtainium | Live |
 | Aptoide Connect | Submitted — Pending review |

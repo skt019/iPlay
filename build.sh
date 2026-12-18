@@ -1,10 +1,28 @@
 #!/bin/bash
-# Build signed iPlay APK with LibVLC Universal Codec Engine (arm64-v8a)
+# Build signed iPlay APK with LibVLC Universal Codec Engine (multi-ABI)
 set -euo pipefail
 P=$(cd "$(dirname "$0")" && pwd)
+EDITION=${IPLAY_EDITION:-pro}
 SDK_JAR=${SDK_JAR:-$HOME/android-sdk/android-36/android.jar}
 KEYDIR=$HOME/.buddy/keys
 OUT=$P/build
+
+cleanup_edition() {
+  cat > "$P/res/values/edition.xml" <<'XMLEOF'
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iplay_edition">pro</string>
+</resources>
+XMLEOF
+}
+trap cleanup_edition EXIT
+
+cat > "$P/res/values/edition.xml" <<XMLEOF
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iplay_edition">${EDITION}</string>
+</resources>
+XMLEOF
 
 prop() { [ -f "$P/app.properties" ] && sed -n "s/^$1=//p" "$P/app.properties" | head -1 || true; }
 VCODE=$(prop versionCode); VCODE=${VCODE:-1}
@@ -16,7 +34,9 @@ TARGETSDK=$(prop targetSdk); TARGETSDK=${TARGETSDK:-36}
 LIB_JAR="$P/libs/libvlc-core.jar"
 [ -f "$LIB_JAR" ] || { echo "Missing $LIB_JAR" >&2; exit 1; }
 
-rm -rf "$OUT"; mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"
+mkdir -p "$OUT"
+rm -rf "$OUT/gen" "$OUT/classes" "$OUT/dex" "$OUT/res.zip" "$OUT/base.apk" "$OUT/aligned.apk" "$OUT/app.apk" "$OUT/app.apk.idsig"
+mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"
 
 if [ -f "$P/fastlane/metadata/android/en-US/changelogs/${VCODE}.txt" ]; then
   cp "$P/fastlane/metadata/android/en-US/changelogs/${VCODE}.txt" "$P/assets/whats_new.txt"
@@ -85,5 +105,12 @@ apksigner sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-
   --ks "$KEYDIR/apps.jks" --ks-key-alias apps --ks-pass "file:$KEYDIR/password" \
   --out "$OUT/app.apk" "$OUT/aligned.apk"
 apksigner verify "$OUT/app.apk"
+if [ "$EDITION" = "tv" ]; then
+  cp "$OUT/app.apk" "$OUT/iPlay-TV-v${VNAME}.apk"
+  echo "Built $OUT/iPlay-TV-v${VNAME}.apk (edition=tv)"
+else
+  cp "$OUT/app.apk" "$OUT/iPlay-v${VNAME}.apk"
+  echo "Built $OUT/iPlay-v${VNAME}.apk (edition=pro)"
+fi
 echo "Built $OUT/app.apk"
 ls -lh "$OUT/app.apk"

@@ -721,7 +721,7 @@ public class MainActivity extends Activity {
         titleBadgeRow.addView(appTitle);
 
         TextView proTag = new TextView(this);
-        proTag.setText("PRO");
+        proTag.setText(UpdateChecker.isTvDevice(this) ? "TV" : "PRO");
         proTag.setTextSize(9.5f);
         proTag.setTypeface(null, Typeface.BOLD);
         proTag.setTextColor(UiHelper.contrastTextOn(UiHelper.blendColor(UiHelper.ACCENT, UiHelper.PURPLE, 0.5f)));

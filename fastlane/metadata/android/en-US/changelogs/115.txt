@@ -1,0 +1,3 @@
+- Strict Edition-Matched Auto-Updates: Built distinct iPlay Pro (edition=pro) and iPlay TV (edition=tv) APKs so each installed app strictly checks and downloads only its matching edition APK (iPlay Pro -> iPlay-v*.apk, iPlay TV -> iPlay-TV-v*.apk, iPlay Lite -> skt019/iPlay-Lite).
+- Edition Badge & Update Clarity: Top bar badge displays PRO or TV cleanly based on the installed APK edition, and Settings -> App Updates shows the exact installed edition channel.
+- Three Clear Website Download Options: Website hosts dedicated cards and direct downloads for iPlay Pro, iPlay TV, and iPlay Lite.

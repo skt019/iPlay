@@ -62,7 +62,24 @@ public final class UpdateChecker {
         public long sizeBytes;
     }
 
-    public static boolean isTvDevice(Context ctx) {
+    public static String getInstalledEdition(Context ctx) {
+        if (ctx != null) {
+            try {
+                String ed = ctx.getString(R.string.iplay_edition);
+                if (ed != null) {
+                    ed = ed.trim().toLowerCase(java.util.Locale.US);
+                    if ("tv".equals(ed) || "pro".equals(ed)) return ed;
+                }
+            } catch (Throwable ignored) {}
+        }
+        return isTvHardware(ctx) ? "tv" : "pro";
+    }
+
+    public static String getEditionName(Context ctx) {
+        return isTvDevice(ctx) ? "iPlay TV" : "iPlay Pro";
+    }
+
+    private static boolean isTvHardware(Context ctx) {
         if (ctx == null) return false;
         try {
             UiModeManager umm = (UiModeManager) ctx.getSystemService(Context.UI_MODE_SERVICE);
@@ -78,6 +95,10 @@ public final class UpdateChecker {
             }
         } catch (Throwable ignored) {}
         return false;
+    }
+
+    public static boolean isTvDevice(Context ctx) {
+        return "tv".equals(getInstalledEdition(ctx));
     }
 
     public static void autoCheckOnLaunch(Activity activity) {
@@ -106,10 +127,12 @@ public final class UpdateChecker {
     public static void checkForUpdates(final Activity activity, final boolean manual) {
         if (activity == null) return;
         final Handler handler = new Handler(Looper.getMainLooper());
-        if (manual) {
-            Toast.makeText(activity, "Checking GitHub for iPlay updates…", Toast.LENGTH_SHORT).show();
-        }
         final boolean isTv = isTvDevice(activity);
+        if (manual) {
+            Toast.makeText(activity,
+                    "Checking GitHub for " + (isTv ? "iPlay TV" : "iPlay Pro") + " updates…",
+                    Toast.LENGTH_SHORT).show();
+        }
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -131,7 +154,8 @@ public final class UpdateChecker {
                             showUpdateDialog(activity, localVer, latest);
                         } else if (manual) {
                             Toast.makeText(activity,
-                                    "iPlay v" + localVer + " is already up to date!", Toast.LENGTH_SHORT).show();
+                                    getEditionName(activity) + " v" + localVer + " is already up to date!",
+                                    Toast.LENGTH_SHORT).show();
                         }
                     }
                 });
@@ -215,13 +239,13 @@ public final class UpdateChecker {
                 }
             }
             if (isTv) {
-                info.apkUrl = tvUrl != null ? tvUrl : mobileUrl;
-                info.apkName = tvName != null ? tvName : mobileName;
-                info.sizeBytes = tvUrl != null ? tvSize : mobileSize;
+                info.apkUrl = tvUrl;
+                info.apkName = tvName;
+                info.sizeBytes = tvSize;
             } else {
-                info.apkUrl = mobileUrl != null ? mobileUrl : tvUrl;
-                info.apkName = mobileName != null ? mobileName : tvName;
-                info.sizeBytes = mobileUrl != null ? mobileSize : tvSize;
+                info.apkUrl = mobileUrl;
+                info.apkName = mobileName;
+                info.sizeBytes = mobileSize;
             }
             return info;
         } catch (Throwable ignored) {
@@ -285,7 +309,7 @@ public final class UpdateChecker {
         hdrRow.addView(logoIv);
 
         TextView hdr = new TextView(activity);
-        hdr.setText((info.isTvBuild ? "iPlay TV v" : "iPlay v") + info.versionName + " Available");
+        hdr.setText((info.isTvBuild ? "iPlay TV v" : "iPlay Pro v") + info.versionName + " Available");
         hdr.setTextColor(UiHelper.TEXT_PRIMARY);
         hdr.setTextSize(17);
         hdr.setTypeface(null, Typeface.BOLD);
@@ -295,7 +319,7 @@ public final class UpdateChecker {
         String sizeStr = info.sizeBytes > 0
                 ? String.format("%.1f MB", info.sizeBytes / (1024f * 1024f))
                 : "GitHub APK";
-        String editionLabel = info.isTvBuild ? "Android TV APK" : "Mobile APK";
+        String editionLabel = info.isTvBuild ? "iPlay TV APK" : "iPlay Pro APK";
         TextView sub = new TextView(activity);
         sub.setText("Installed: v" + localVer + "  •  " + editionLabel + ": " + sizeStr);
         sub.setTextColor(UiHelper.TEXT_SECONDARY);
@@ -378,7 +402,7 @@ public final class UpdateChecker {
         // apps / Play Protect" prompts). The browser or Obtainium handles the download and
         // Android shows its normal one-time confirmation for a sideloaded APK.
         Toast.makeText(activity,
-                "Opening download page for iPlay v" + info.versionName + "…",
+                "Downloading " + (info.isTvBuild ? "iPlay TV v" : "iPlay Pro v") + info.versionName + "…",
                 Toast.LENGTH_SHORT).show();
         String target = (info.apkUrl != null && !info.apkUrl.isEmpty()) ? info.apkUrl : info.htmlUrl;
         openInBrowser(activity, target);

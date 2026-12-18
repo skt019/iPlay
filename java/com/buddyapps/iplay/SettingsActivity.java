@@ -748,9 +748,10 @@ public class SettingsActivity extends Activity {
                         @Override public void run() { confirmDeleteIptvSettings(); }
                     });
         } else if (currentCategory == CAT_UPDATES) {
-            addSectionHeader("App Updates (GitHub)");
-            addSwitchRow("Auto Update Check (GitHub)",
-                    "Quietly check skt019/iPlay daily after first 24h post-install and notify when a newer release is published",
+            final String editionName = UpdateChecker.getEditionName(this);
+            addSectionHeader(editionName + " Updates (GitHub)");
+            addSwitchRow("Auto Update Check (" + editionName + ")",
+                    "Quietly check skt019/iPlay daily after 24h post-install and auto-match " + editionName + " releases",
                     settings.isAutoUpdateEnabled(), new SwitchCb() {
                         @Override public void onToggle(boolean on) {
                             settings.setAutoUpdateEnabled(on);
@@ -760,7 +761,8 @@ public class SettingsActivity extends Activity {
                         }
                     });
             addActionRow("⬆ Check for Updates Now",
-                    "Installed: v" + UpdateChecker.getInstalledVersionName(this) + " • Checks GitHub latest release",
+                    "Installed: " + editionName + " v" + UpdateChecker.getInstalledVersionName(this)
+                            + " • Checks " + editionName + " APK",
                     new Runnable() {
                         @Override public void run() { UpdateChecker.checkForUpdates(SettingsActivity.this, true); }
                     });
@@ -803,7 +805,7 @@ public class SettingsActivity extends Activity {
         devTv.setTextColor(UiHelper.TEXT_SECONDARY);
         UiHelper.applyDarkRainbowDevText(
                 devTv,
-                "iPlay v" + UpdateChecker.getInstalledVersionName(this) + "  •  Developer: Santosh Thakur",
+                UpdateChecker.getEditionName(this) + " v" + UpdateChecker.getInstalledVersionName(this) + "  •  Developer: Santosh Thakur",
                 "Santosh Thakur");
         devRow.addView(devTv);
         footer.addView(devRow);
