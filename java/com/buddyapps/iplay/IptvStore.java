@@ -64,7 +64,7 @@ public class IptvStore {
     private static final Pattern MULTI_SPACE_PAT = Pattern.compile("\\s+");
 
     private static final List<String> CATEGORY_ORDER = Arrays.asList(
-            "Live Cricket", "Sports", "News", "Entertainment", "Movies", "Music",
+            "Sports", "News", "Entertainment", "Movies", "Music",
             "Kids", "Religious", "Comedy", "Business", "Documentary",
             "Education", "Lifestyle", "Culture", "Classic", "Legislative",
             "Cooking", "Travel", "General"
@@ -72,6 +72,11 @@ public class IptvStore {
 
     public static final String CAT_LIVE_CRICKET = "Live Cricket";
     public static final String LANG_ALL = "All Languages";
+    // Open-source auto-updated cricket/live-sports source (iqbal8846/sports-iptv, GitHub Actions every 6h)
+    public static final String DEFAULT_CRICKET_M3U_URL = "https://raw.githubusercontent.com/iqbal8846/sports-iptv/main/output/cricket.m3u";
+    // Pinned live-cricket stream (Star Sports 1 Hindi / JioHotstar feed) — top of Sports category
+    public static final String PINNED_LIVE_CRICKET_NAME = "🏏 Live Cricket (JioHotstar/Star)";
+    public static final String PINNED_LIVE_CRICKET_URL = "https://starsportshindiii.pages.dev/720p.m3u8";
 
     public static final class Channel {
         public String name;
@@ -124,6 +129,19 @@ public class IptvStore {
         }).start();
     }
 
+    /** Bundled pinned live-cricket channel(s). Uses an open-source, quality-variant stream. */
+    private static List<Channel> bundledLiveCricketChannels() {
+        List<Channel> out = new ArrayList<>();
+        Channel pinned = new Channel();
+        pinned.name = PINNED_LIVE_CRICKET_NAME;
+        pinned.url = PINNED_LIVE_CRICKET_URL;
+        pinned.group = "Sports";
+        pinned.userAgent = DEFAULT_STREAM_UA;
+        pinned.referrer = "https://starsportshindiii.pages.dev/";
+        out.add(pinned);
+        return out;
+    }
+
     private void ensureInitialSeed() {
         if (!prefs.getBoolean(KEY_SEEDED, false)) {
             restoreDefaultIndiaSource();
@@ -147,6 +165,28 @@ public class IptvStore {
                 }
             }
             if (changed) saveChannelCache(all);
+        }
+        if (!prefs.getBoolean("iptv_cricket_seed_v16", false)) {
+            prefs.edit().putBoolean("iptv_cricket_seed_v16", true).apply();
+            if (!isUserCleared()) {
+                List<String> urls = getSourceUrls();
+                if (!urls.contains(DEFAULT_CRICKET_M3U_URL)) {
+                    urls.add(DEFAULT_CRICKET_M3U_URL);
+                    saveSourceUrls(urls);
+                }
+                Set<String> deleted = getDeletedUrls();
+                List<Channel> existing = loadAllRawChannels();
+                LinkedHashSet<String> seen = new LinkedHashSet<>();
+                for (Channel c : existing) {
+                    if (c != null && c.url != null) seen.add(c.url);
+                }
+                boolean addedAny = false;
+                for (Channel ch : bundledLiveCricketChannels()) {
+                    if (deleted.contains(ch.url)) continue;
+                    if (seen.add(ch.url)) { existing.add(ch); addedAny = true; }
+                }
+                if (addedAny) saveChannelCache(existing);
+            }
         }
         if (!prefs.getBoolean("iptv_sports_seed_v15", false)) {
             prefs.edit().putBoolean("iptv_sports_seed_v15", true).apply();
@@ -254,11 +294,19 @@ public class IptvStore {
         List<String> defUrls = new ArrayList<>();
         defUrls.add(UPLOADED_PLAYLIST_MARKER);
         defUrls.add(DEFAULT_SPORTS_M3U_URL);
+        defUrls.add(DEFAULT_CRICKET_M3U_URL);
         defUrls.add(DEFAULT_HINDI_M3U_URL);
         defUrls.add(DEFAULT_BHOJPURI_M3U_URL);
         saveSourceUrls(defUrls);
         String text = loadUploadedAssetPlaylistText();
         List<Channel> parsed = parseM3uText(text, false);
+        for (Channel ch : bundledLiveCricketChannels()) {
+            boolean exists = false;
+            for (Channel p : parsed) {
+                if (p.url != null && p.url.equals(ch.url)) { exists = true; break; }
+            }
+            if (!exists) parsed.add(0, ch);
+        }
         saveChannelCache(parsed);
         prefs.edit().putLong(KEY_LAST_UPDATED_MS, System.currentTimeMillis()).apply();
     }
@@ -603,8 +651,7 @@ public class IptvStore {
     public List<CategorySummary> getCategorySummariesForLanguage(String langFilter) {
         boolean workingOnly = isWorkingOnlyFilter();
         LinkedHashMap<String, int[]> counts = new LinkedHashMap<>();
-        // Pinned order: Live Cricket first, Sports second, then the rest.
-        counts.put(CAT_LIVE_CRICKET, new int[]{0, 0});
+        // Sports is the pinned first category; live cricket is pinned INSIDE Sports, not as its own category.
         for (String ordered : CATEGORY_ORDER) {
             if (!counts.containsKey(ordered)) counts.put(ordered, new int[]{0, 0});
         }
@@ -618,14 +665,7 @@ public class IptvStore {
             }
             pair[0]++;
             if (c.verifiedLive == 1) pair[1]++;
-            if (isLiveCricketChannel(c)) {
-                int[] lc = counts.get(CAT_LIVE_CRICKET);
-                lc[0]++;
-                if (c.verifiedLive == 1) lc[1]++;
-            }
         }
-        // Do not hide Live Cricket if we are in All Languages and there are sports/cricket channels? 
-        // It will be hidden automatically only when count==0.
         List<CategorySummary> out = new ArrayList<>();
         for (Map.Entry<String, int[]> e : counts.entrySet()) {
             if (e.getValue()[0] > 0) {
@@ -641,6 +681,15 @@ public class IptvStore {
         return out;
     }
 
+    /** Rank used when ordering a category: the pinned live-cricket stream and cricket channels lead inside Sports. */
+    private static int pinRank(Channel c, boolean sportsView) {
+        String nm = cleanChannelDisplayName(c.name);
+        if (sportsView && PINNED_LIVE_CRICKET_NAME.equalsIgnoreCase(nm)) return 0;
+        if (sportsView && isLiveCricketChannel(c)) return c.isFavourite ? 1 : 2;
+        if (c.isFavourite) return 3;
+        return 4;
+    }
+
     /** Returns deduplicated channels matching filter/search with Favourite channels strictly pinned at TOP. */
     public List<Channel> getChannelsOrdered(String categoryFilter, String searchQuery, boolean favOnly) {
         boolean workingOnly = isWorkingOnlyFilter();
@@ -648,8 +697,8 @@ public class IptvStore {
         String cat = categoryFilter != null ? categoryFilter.trim() : "";
         String lang = getLanguageFilter();
 
-        List<Channel> favList = new ArrayList<>();
-        List<Channel> restList = new ArrayList<>();
+        final boolean sportsView = "Sports".equalsIgnoreCase(cat);
+        List<Channel> ordered = new ArrayList<>();
         for (Channel c : getDeduplicatedChannels(loadAllRawChannels(), workingOnly)) {
             if (favOnly && !c.isFavourite) continue;
             String normGroup = normalizeGroup(c.group);
@@ -669,26 +718,24 @@ public class IptvStore {
                 if (!n.contains(q) && !g.contains(q) && !langName.contains(q) && !("cricket".contains(q) && isLiveCricket)) continue;
             }
             c.group = normGroup;
-            if (c.isFavourite) favList.add(c);
-            else restList.add(c);
+            ordered.add(c);
         }
 
         Comparator<Channel> smartCmp = new Comparator<Channel>() {
             @Override public int compare(Channel a, Channel b) {
-                // Working/verified live channels appear before dead/unchecked channels
+                int pa = pinRank(a, sportsView);
+                int pb = pinRank(b, sportsView);
+                if (pa != pb) return Integer.compare(pa, pb);
+                // Within a rank: verified-live first, then favourites, then A-Z
                 int ra = (a.verifiedLive == 1) ? 0 : (a.verifiedLive == -1 ? 1 : 2);
                 int rb = (b.verifiedLive == 1) ? 0 : (b.verifiedLive == -1 ? 1 : 2);
                 if (ra != rb) return Integer.compare(ra, rb);
+                if (a.isFavourite != b.isFavourite) return a.isFavourite ? -1 : 1;
                 return (a.name != null ? a.name : "").compareToIgnoreCase(b.name != null ? b.name : "");
             }
         };
-        Collections.sort(favList, smartCmp);
-        Collections.sort(restList, smartCmp);
-
-        List<Channel> combined = new ArrayList<>(favList.size() + restList.size());
-        combined.addAll(favList);
-        combined.addAll(restList);
-        return combined;
+        Collections.sort(ordered, smartCmp);
+        return ordered;
     }
 
     /** Downloads & merges channels from all configured M3U URLs, preserving verified flags. */
@@ -774,6 +821,15 @@ public class IptvStore {
                 }
             } catch (Throwable t) {
                 lastErr = t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
+            }
+        }
+        // 4. Always keep the pinned live-cricket (JioHotstar/Star) channel present, even on a fresh sync.
+        for (Channel ch : bundledLiveCricketChannels()) {
+            if (ch.url != null && !seenUrls.contains(ch.url) && !deleted.contains(ch.url)) {
+                seenUrls.add(ch.url);
+                Integer prev = oldVerified.get(ch.url);
+                if (prev != null) ch.verifiedLive = prev;
+                merged.add(0, ch);
             }
         }
         if (okFeeds > 0 && !merged.isEmpty()) {
@@ -941,7 +997,11 @@ public class IptvStore {
         if (raw == null || raw.trim().isEmpty()) return "General";
         String first = raw.split(";")[0].trim();
         if (first.isEmpty() || "Undefined".equalsIgnoreCase(first)) return "General";
-        if ("Animation".equalsIgnoreCase(first) || first.toLowerCase(Locale.US).contains("kids")) {
+        String groupLower = first.toLowerCase(Locale.US);
+        // Live cricket / sports channels must always live inside the single Sports category,
+        // no matter which open-source playlist they came from (Cricket, Multi-Sport, 🏆 Sports...).
+        if (groupLower.contains("cricket") || groupLower.contains("sport")) return "Sports";
+        if ("Animation".equalsIgnoreCase(first) || groupLower.contains("kids")) {
             return "Kids";
         }
         return first;

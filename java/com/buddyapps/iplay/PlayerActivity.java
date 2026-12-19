@@ -2316,7 +2316,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         bottomBar.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable kmpBottomBg = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.argb(226, 12, 18, 34), Color.argb(248, 5, 8, 15)});
+                new int[]{Color.argb(150, 12, 18, 34), Color.argb(185, 5, 8, 15)});
         kmpBottomBg.setCornerRadii(new float[]{
                 UiHelper.dp(this, 22), UiHelper.dp(this, 22),
                 UiHelper.dp(this, 22), UiHelper.dp(this, 22),
@@ -2569,8 +2569,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         FrameLayout.LayoutParams csLp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.LEFT);
-        csLp.leftMargin = UiHelper.dp(this, 10);
-        csLp.topMargin = UiHelper.dp(this, 8);
+        // Start with a safe margin (status bar height); the insets listener refines it for
+        // notches / punch-hole cameras / rounded corners on every device.
+        csLp.leftMargin = UiHelper.dp(this, 12);
+        csLp.topMargin = statusBarHeightCompat() + UiHelper.dp(this, 12);
         rootLayout.addView(cornerStatusBar, csLp);
 
         // Blackout Audio Comfort Mode overlay (pure black screen while video audio continues)
@@ -2643,9 +2645,24 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                             UiHelper.dp(PlayerActivity.this, 10));
                 }
                 if (cornerStatusBar != null) {
+                    // The player is immersive & draws into display cutouts, so systemBars().top
+                    // becomes 0 while the bars are hidden and the overlay gets clipped by a notch.
+                    // Reserve the status-bar height even when hidden, plus the real cutout insets,
+                    // so the clock/battery text always stays inside the phone's visible frame.
+                    int cornerTop = top;
+                    int cornerLeft = left;
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        Insets barsIgnoring = insets.getInsetsIgnoringVisibility(
+                                WindowInsets.Type.statusBars() | WindowInsets.Type.displayCutout());
+                        Insets cutout = insets.getInsets(WindowInsets.Type.displayCutout());
+                        cornerTop = Math.max(top, Math.max(barsIgnoring.top, cutout.top));
+                        cornerLeft = Math.max(left, cutout.left);
+                    } else {
+                        cornerTop = Math.max(top, statusBarHeightCompat());
+                    }
                     FrameLayout.LayoutParams csLp = (FrameLayout.LayoutParams) cornerStatusBar.getLayoutParams();
-                    csLp.leftMargin = left + UiHelper.dp(PlayerActivity.this, 10);
-                    csLp.topMargin = top + UiHelper.dp(PlayerActivity.this, 8);
+                    csLp.leftMargin = cornerLeft + UiHelper.dp(PlayerActivity.this, 12);
+                    csLp.topMargin = cornerTop + UiHelper.dp(PlayerActivity.this, 12);
                     cornerStatusBar.setLayoutParams(csLp);
                 }
                 if (videoQuickBar != null) {
@@ -4328,8 +4345,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 UiHelper.dp(this, iconOnly ? 7 : 9), UiHelper.dp(this, 4));
         tv.setBackground(UiHelper.borderedRectPx(
                 this,
-                Color.argb(iconOnly ? 185 : 168, 12, 18, 32),
-                Color.argb(iconOnly ? 95 : 80, 148, 163, 184), 1, 15));
+                Color.argb(iconOnly ? 142 : 128, 12, 18, 32),
+                Color.argb(iconOnly ? 78 : 66, 148, 163, 184), 1, 15));
         tv.setFocusable(true);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -5146,6 +5163,15 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 probeMusicCodecBadgeAsync(queueUris.get(currentIndex));
             }
         }
+    }
+
+    /** Real status-bar height from platform resources, used as a safe-area floor on older Android. */
+    private int statusBarHeightCompat() {
+        try {
+            int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+            if (id > 0) return getResources().getDimensionPixelSize(id);
+        } catch (Throwable ignored) {}
+        return UiHelper.dp(this, 28);
     }
 
     private void updateClockBattery(boolean force) {

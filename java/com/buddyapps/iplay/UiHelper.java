@@ -677,7 +677,9 @@ public class UiHelper {
             int startCol = light
                     ? fillColor
                     : blendColor(fillColor, Color.WHITE, 0.03f);
-            return makeGradientCard(ctx, startCol, endCol, strokeColor, strokeDp, radiusDp);
+            // Slightly translucent so text-bearing surfaces feel lighter over video/wallpaper.
+            return makeGradientCard(ctx, withAlpha(startCol, 205), withAlpha(endCol, 198),
+                    withAlpha(strokeColor, 205), strokeDp, radiusDp);
         }
         GradientDrawable d = new GradientDrawable();
         d.setColor(fillColor);

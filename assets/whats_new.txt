@@ -1,5 +1,6 @@
-v10.10.3
-• IPTV: 🏏 Live Cricket pinned category (auto-detects live cricket/ODI channels across Sports + all sources).
-• IPTV: Language selector on top + language-wise category browsing.
-• IPTV: Delete channel option; deleted channels stay removed after sync/update.
-• IPTV Sports refreshed (India cricket/live sports focus) + stability fixes.
+v10.10.4
+• Sports category: 🏏 Live Cricket is now pinned INSIDE Sports (no separate top-level category).
+• New pinned "Live Cricket (JioHotstar/Star)" stream from an open-source GitHub source that auto-refreshes every 6 hours.
+• Auto-updating cricket/live-sports M3U source added; live cricket channels stay inside Sports.
+• Time & battery overlay now respects status bar, notch, punch-hole and rounded corners on every phone (safe-area aware).
+• Video control bar and quick icon chips made lightly transparent; all text-bearing backgrounds softened.

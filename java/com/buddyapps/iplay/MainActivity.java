@@ -2529,12 +2529,12 @@ public class MainActivity extends Activity {
                             : (iptvViewMode == 1 && cName.equalsIgnoreCase(iptvCategoryFilter));
                     String lbl = isCatsChip ? "Categories"
                             : ("All".equals(cName) ? "All Channels"
-                            : (IptvStore.CAT_LIVE_CRICKET.equals(cName) ? "🏏 Live Cricket" : cName));
+                            : ("Sports".equalsIgnoreCase(cName) ? "🏆 Sports • 🏏 Live Cricket" : cName));
                     TextView p = UiHelper.makePill(this, lbl, selected);
                     p.setTextSize(10.5f);
                     p.setMinHeight(UiHelper.dp(this, 40));
-                    // Pin Sports/Live Cricket visually
-                    if (IptvStore.CAT_LIVE_CRICKET.equals(cName) || "Sports".equalsIgnoreCase(cName)) {
+                    // Sports is the pinned first category; live cricket is pinned inside it.
+                    if ("Sports".equalsIgnoreCase(cName)) {
                         p.setTypeface(null, Typeface.BOLD);
                     }
                     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
