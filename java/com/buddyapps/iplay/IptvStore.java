@@ -53,6 +53,8 @@ public class IptvStore {
     private static final String KEY_WORKING_ONLY = "iptv_working_only";
     private static final String KEY_RECENT_URLS = "iptv_recent_urls";
     private static final String KEY_USER_CLEARED = "iptv_user_cleared";
+    private static final String KEY_DELETED_URLS = "iptv_deleted_urls_v1";
+    private static final String KEY_LANG_FILTER = "iptv_lang_filter_v1";
     private static final String CACHE_FILE = "iptv_channels_cache.json";
 
     private static final Pattern BRACKET_PAT = Pattern.compile("\\s*\\[[^\\]]*\\]\\s*");
@@ -62,11 +64,14 @@ public class IptvStore {
     private static final Pattern MULTI_SPACE_PAT = Pattern.compile("\\s+");
 
     private static final List<String> CATEGORY_ORDER = Arrays.asList(
-            "News", "Entertainment", "Movies", "Music", "Sports",
+            "Live Cricket", "Sports", "News", "Entertainment", "Movies", "Music",
             "Kids", "Religious", "Comedy", "Business", "Documentary",
             "Education", "Lifestyle", "Culture", "Classic", "Legislative",
             "Cooking", "Travel", "General"
     );
+
+    public static final String CAT_LIVE_CRICKET = "Live Cricket";
+    public static final String LANG_ALL = "All Languages";
 
     public static final class Channel {
         public String name;
@@ -127,7 +132,7 @@ public class IptvStore {
                     .putBoolean(KEY_SEEDED, true)
                     .putBoolean(KEY_USER_CLEARED, false)
                     .putBoolean("iptv_reset_failures_v12", true)
-                    .putBoolean("iptv_sports_seed_v14", true)
+                    .putBoolean("iptv_sports_seed_v15", true)
                     .apply();
             return;
         }
@@ -143,14 +148,15 @@ public class IptvStore {
             }
             if (changed) saveChannelCache(all);
         }
-        if (!prefs.getBoolean("iptv_sports_seed_v14", false)) {
-            prefs.edit().putBoolean("iptv_sports_seed_v14", true).apply();
+        if (!prefs.getBoolean("iptv_sports_seed_v15", false)) {
+            prefs.edit().putBoolean("iptv_sports_seed_v15", true).apply();
             if (!isUserCleared()) {
                 List<String> urls = getSourceUrls();
                 if (!urls.contains(DEFAULT_SPORTS_M3U_URL)) {
                     urls.add(DEFAULT_SPORTS_M3U_URL);
                     saveSourceUrls(urls);
                 }
+                Set<String> deleted = getDeletedUrls();
                 List<Channel> existing = loadAllRawChannels();
                 LinkedHashSet<String> seen = new LinkedHashSet<>();
                 for (Channel c : existing) {
@@ -159,7 +165,9 @@ public class IptvStore {
                 List<Channel> bundled = parseM3uText(loadUploadedAssetPlaylistText(), false);
                 boolean addedAny = false;
                 for (Channel ch : bundled) {
-                    if (ch != null && ch.url != null && seen.add(ch.url)) {
+                    if (ch == null || ch.url == null) continue;
+                    if (deleted.contains(ch.url)) continue; // respect user deletions across updates
+                    if (seen.add(ch.url)) {
                         existing.add(ch);
                         addedAny = true;
                     }
@@ -317,8 +325,19 @@ public class IptvStore {
         if (changed) saveChannelCache(all);
     }
 
+    public Set<String> getDeletedUrls() {
+        return new HashSet<>(prefs.getStringSet(KEY_DELETED_URLS, Collections.<String>emptySet()));
+    }
+
+    public boolean isDeleted(String url) {
+        return url != null && getDeletedUrls().contains(url);
+    }
+
     public void deleteChannel(String url) {
         if (url == null || url.isEmpty()) return;
+        Set<String> deleted = getDeletedUrls();
+        deleted.add(url);
+        prefs.edit().putStringSet(KEY_DELETED_URLS, deleted).apply();
         List<Channel> all = loadAllRawChannels();
         List<Channel> keep = new ArrayList<>();
         for (Channel c : all) {
@@ -329,6 +348,86 @@ public class IptvStore {
         if (favs.remove(url)) {
             prefs.edit().putStringSet(KEY_FAVS, favs).apply();
         }
+    }
+
+    public String getLanguageFilter() {
+        String v = prefs.getString(KEY_LANG_FILTER, LANG_ALL);
+        return (v == null || v.trim().isEmpty()) ? LANG_ALL : v;
+    }
+
+    public void setLanguageFilter(String lang) {
+        String v = (lang == null || lang.trim().isEmpty()) ? LANG_ALL : lang.trim();
+        prefs.edit().putString(KEY_LANG_FILTER, v).apply();
+    }
+
+    public static String detectChannelLanguage(Channel c) {
+        String name = c != null && c.name != null ? c.name.toLowerCase(Locale.US) : "";
+        String group = c != null && c.group != null ? c.group.toLowerCase(Locale.US) : "";
+        String url = c != null && c.url != null ? c.url.toLowerCase(Locale.US) : "";
+        String hay = name + " " + group + " " + url;
+        if (hay.contains("hindi") || hay.contains(" bhojpuri") || hay.matches(".*\bhbo\b.*")) return "Hindi";
+        if (hay.contains("tamil")) return "Tamil";
+        if (hay.contains("telugu")) return "Telugu";
+        if (hay.contains("malayalam")) return "Malayalam";
+        if (hay.contains("kannada")) return "Kannada";
+        if (hay.contains("marathi")) return "Marathi";
+        if (hay.contains("bengali") || hay.contains("bangla")) return "Bengali";
+        if (hay.contains("punjabi")) return "Punjabi";
+        if (hay.contains("gujarati")) return "Gujarati";
+        if (hay.contains("odia") || hay.contains("oriya")) return "Odia";
+        if (hay.contains("assamese")) return "Assamese";
+        if (hay.contains("urdu")) return "Urdu";
+        if (hay.contains("english") || hay.contains(" uk ") || hay.contains("_uk") || hay.contains("sky sports")) return "English";
+        // Heuristic for common Indian sports/news channel names in this app
+        if (name.contains("star sports") || name.contains("sony sports") || name.contains("dd sports")
+                || name.contains("cricket") || name.contains("aaj tak") || name.contains("ndtv")
+                || name.contains("zee ") || name.contains("colors") || name.contains("abp ")
+                || name.contains("india tv") || name.contains("republic") || name.contains("sansad")) return "Hindi";
+        return "Other";
+    }
+
+    public static boolean isLiveCricketChannel(Channel c) {
+        if (c == null) return false;
+        String name = c.name != null ? c.name.toLowerCase(Locale.US) : "";
+        String group = c.group != null ? c.group.toLowerCase(Locale.US) : "";
+        String hay = name + " " + group;
+        // Explicit cricket/live cricket indicators
+        if (hay.contains("cricket") && !hay.contains("non-cricket")) return true;
+        // Common channels that show live cricket/ODI in India
+        if (hay.contains("star sports 1") || hay.contains("star sports 2") || hay.contains("star sports hindi")) return true;
+        if (hay.contains("sony sports") || hay.contains("sports 18") || hay.contains("jiostar") || hay.contains("jiohotstar")) return true;
+        if (hay.contains("willow")) return true;
+        if (hay.contains("dd sports")) return true;
+        if (hay.contains("sky sports cricket")) return true;
+        return false;
+    }
+
+    private static boolean matchesLanguageFilter(Channel c, String langFilter) {
+        if (langFilter == null || langFilter.isEmpty() || LANG_ALL.equalsIgnoreCase(langFilter)) return true;
+        return detectChannelLanguage(c).equalsIgnoreCase(langFilter);
+    }
+
+    public List<String> getAvailableLanguages() {
+        LinkedHashSet<String> langs = new LinkedHashSet<>();
+        for (Channel c : getDeduplicatedChannels(loadAllRawChannels(), false)) {
+            langs.add(detectChannelLanguage(c));
+        }
+        List<String> out = new ArrayList<>(langs);
+        Collections.sort(out, new Comparator<String>() {
+            @Override public int compare(String a, String b) {
+                // Keep Hindi/English near top, rest alphabetical
+                int ra = rank(a); int rb = rank(b);
+                if (ra != rb) return Integer.compare(ra, rb);
+                return a.compareToIgnoreCase(b);
+            }
+            private int rank(String x) {
+                if ("Hindi".equalsIgnoreCase(x)) return 0;
+                if ("English".equalsIgnoreCase(x)) return 1;
+                if ("Other".equalsIgnoreCase(x)) return 99;
+                return 10;
+            }
+        });
+        return out;
     }
 
     public void recordRecentChannel(String url) {
@@ -433,7 +532,8 @@ public class IptvStore {
     /** Keeps strictly ONE clean, best-working channel entry per normalized channel name (cached). */
     private List<Channel> getDeduplicatedChannels(List<Channel> raw, boolean workingOnly) {
         Set<String> favs = getFavouriteUrls();
-        int favsHash = favs.hashCode();
+        Set<String> deleted = getDeletedUrls();
+        int favsHash = favs.hashCode() * 31 + deleted.hashCode();
         synchronized (CACHE_LOCK) {
             if (dedupCacheList != null
                     && dedupCacheVersion == rawCacheVersion
@@ -446,6 +546,7 @@ public class IptvStore {
         LinkedHashMap<String, Integer> bestScore = new LinkedHashMap<>();
         for (Channel src : raw) {
             if (src == null || src.url == null || src.url.isEmpty()) continue;
+            if (deleted.contains(src.url)) continue;
             if (isExcludedStreamName(src.name)) continue;
             if (workingOnly && src.verifiedLive != 1) continue;
             String key = channelBaseKey(src.name);
@@ -496,12 +597,19 @@ public class IptvStore {
     }
 
     public List<CategorySummary> getCategorySummaries() {
+        return getCategorySummariesForLanguage(getLanguageFilter());
+    }
+
+    public List<CategorySummary> getCategorySummariesForLanguage(String langFilter) {
         boolean workingOnly = isWorkingOnlyFilter();
         LinkedHashMap<String, int[]> counts = new LinkedHashMap<>();
+        // Pinned order: Live Cricket first, Sports second, then the rest.
+        counts.put(CAT_LIVE_CRICKET, new int[]{0, 0});
         for (String ordered : CATEGORY_ORDER) {
-            counts.put(ordered, new int[]{0, 0});
+            if (!counts.containsKey(ordered)) counts.put(ordered, new int[]{0, 0});
         }
         for (Channel c : getDeduplicatedChannels(loadAllRawChannels(), workingOnly)) {
+            if (!matchesLanguageFilter(c, langFilter)) continue;
             String g = normalizeGroup(c.group);
             int[] pair = counts.get(g);
             if (pair == null) {
@@ -510,7 +618,14 @@ public class IptvStore {
             }
             pair[0]++;
             if (c.verifiedLive == 1) pair[1]++;
+            if (isLiveCricketChannel(c)) {
+                int[] lc = counts.get(CAT_LIVE_CRICKET);
+                lc[0]++;
+                if (c.verifiedLive == 1) lc[1]++;
+            }
         }
+        // Do not hide Live Cricket if we are in All Languages and there are sports/cricket channels? 
+        // It will be hidden automatically only when count==0.
         List<CategorySummary> out = new ArrayList<>();
         for (Map.Entry<String, int[]> e : counts.entrySet()) {
             if (e.getValue()[0] > 0) {
@@ -531,19 +646,27 @@ public class IptvStore {
         boolean workingOnly = isWorkingOnlyFilter();
         String q = searchQuery != null ? searchQuery.trim().toLowerCase(Locale.US) : "";
         String cat = categoryFilter != null ? categoryFilter.trim() : "";
+        String lang = getLanguageFilter();
 
         List<Channel> favList = new ArrayList<>();
         List<Channel> restList = new ArrayList<>();
         for (Channel c : getDeduplicatedChannels(loadAllRawChannels(), workingOnly)) {
             if (favOnly && !c.isFavourite) continue;
             String normGroup = normalizeGroup(c.group);
+            boolean isLiveCricket = isLiveCricketChannel(c);
             if (!cat.isEmpty() && !"All".equalsIgnoreCase(cat) && !"ALL_CHANNELS".equalsIgnoreCase(cat)) {
-                if (!normGroup.equalsIgnoreCase(cat)) continue;
+                if (CAT_LIVE_CRICKET.equalsIgnoreCase(cat)) {
+                    if (!isLiveCricket) continue;
+                } else {
+                    if (!normGroup.equalsIgnoreCase(cat)) continue;
+                }
             }
+            if (!matchesLanguageFilter(c, lang)) continue;
             if (!q.isEmpty()) {
                 String n = c.name != null ? c.name.toLowerCase(Locale.US) : "";
                 String g = normGroup.toLowerCase(Locale.US);
-                if (!n.contains(q) && !g.contains(q)) continue;
+                String langName = detectChannelLanguage(c).toLowerCase(Locale.US);
+                if (!n.contains(q) && !g.contains(q) && !langName.contains(q) && !("cricket".contains(q) && isLiveCricket)) continue;
             }
             c.group = normGroup;
             if (c.isFavourite) favList.add(c);
@@ -574,6 +697,7 @@ public class IptvStore {
         if (urls.isEmpty()) {
             return new SyncResult(false, 0, "No IPTV URL configured. Add or restore a URL in Settings.");
         }
+        Set<String> deleted = getDeletedUrls();
         HashMap<String, Integer> oldVerified = new HashMap<>();
         for (Channel old : loadAllRawChannels()) {
             if (old.verifiedLive >= 0) oldVerified.put(old.url, old.verifiedLive);
@@ -589,6 +713,7 @@ public class IptvStore {
         if (urls.contains(UPLOADED_PLAYLIST_MARKER)) {
             List<Channel> localList = parseM3uText(loadUploadedAssetPlaylistText(), false);
             for (Channel ch : localList) {
+                if (ch.url != null && deleted.contains(ch.url)) continue;
                 if (ch.url != null && seenUrls.add(ch.url)) {
                     Integer prev = oldVerified.get(ch.url);
                     if (prev != null) ch.verifiedLive = prev;
@@ -605,6 +730,7 @@ public class IptvStore {
                 if (prismRes != null) {
                     prismLogos.putAll(prismRes.logoByNormalizedName);
                     for (Channel ch : prismRes.channels) {
+                        if (ch.url != null && deleted.contains(ch.url)) continue;
                         if (ch.url != null && seenUrls.add(ch.url)) {
                             Integer prev = oldVerified.get(ch.url);
                             if (prev != null) ch.verifiedLive = prev;
@@ -629,6 +755,7 @@ public class IptvStore {
                     List<Channel> parsed = parseM3uText(body, false);
                     for (Channel ch : parsed) {
                         if (ch.url != null && !seenUrls.contains(ch.url)) {
+                            if (deleted.contains(ch.url)) continue;
                             String lowName = ch.name != null ? ch.name.toLowerCase(Locale.US) : "";
                             if (lowName.contains("geo-blocked") || lowName.contains("not 24/7")) {
                                 continue;

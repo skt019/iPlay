@@ -1,6 +1,5 @@
-- IPTV Sports & Cricket Refresh: Added 69 verified live open-source Sports streams from GitHub iptv-org (total 98 Sports entries including Cricket Gold, Willow Sports, DD Sports, Star Sports Khel, Kabaddi 24x7, Tennis Channel 2, Eurosport, beIN Sports, FIFA+ & Red Bull TV) plus automatic live sync source iptv-org categories/sports.m3u.
-- Multi-Selection Actions (#35): Added Play, Add to Playlist (+ List), and Favourite (★ Fav) actions in the selection bar, and wired Play All / Shuffle to respect selected items.
-- Translucent Glass Queue (#36): Added toggleable dark translucent glass styling for Up Next / Playlist queue with solid fallback.
-- Blurred Cover Backdrop & Dynamic Accent (#37): Added toggleable blurred album-art backdrop (API 31+ RenderEffect) and dynamic control accent tinting with base-theme fallback.
-- Icon-Only Player Controls (#38): Added optional minimal icon-only quick toolbar mode with contrast scrim, accessibility descriptions & long-press tooltips.
-- Android TV D-Pad Focus Fixes (#39): Fixed remote focus traversal across Folders/lists, Settings rows (focus highlight ring), and Player OSD (arrow keys reveal & navigate controls cleanly without hijacking focus).
+v10.10.3
+• IPTV: 🏏 Live Cricket pinned category (auto-detects live cricket/ODI channels across Sports + all sources).
+• IPTV: Language selector on top + language-wise category browsing.
+• IPTV: Delete channel option; deleted channels stay removed after sync/update.
+• IPTV Sports refreshed (India cricket/live sports focus) + stability fixes.

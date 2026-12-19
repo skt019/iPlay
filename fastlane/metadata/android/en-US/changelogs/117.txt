@@ -1,0 +1,5 @@
+v10.10.3
+• IPTV: 🏏 Live Cricket pinned category (auto-detects live cricket/ODI channels across Sports + all sources).
+• IPTV: Language selector on top + language-wise category browsing.
+• IPTV: Delete channel option; deleted channels stay removed after sync/update.
+• IPTV Sports refreshed (India cricket/live sports focus) + stability fixes.

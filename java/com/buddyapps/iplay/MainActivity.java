@@ -2466,11 +2466,50 @@ public class MainActivity extends Activity {
             }
 
             if (!iptvFavOnly) {
+                // Language selector row (top) — language-wise category browsing
+                HorizontalScrollView langScroll = new HorizontalScrollView(this);
+                langScroll.setHorizontalScrollBarEnabled(false);
+                LinearLayout.LayoutParams lsLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                lsLp.topMargin = UiHelper.dp(this, 6);
+                langScroll.setLayoutParams(lsLp);
+                LinearLayout langChips = new LinearLayout(this);
+                langChips.setOrientation(LinearLayout.HORIZONTAL);
+                langChips.setPadding(0, UiHelper.dp(this, 2), 0, UiHelper.dp(this, 2));
+                final String curLang = iptvStore.getLanguageFilter();
+                java.util.List<String> langs = new java.util.ArrayList<>();
+                langs.add(IptvStore.LANG_ALL);
+                for (String l : iptvStore.getAvailableLanguages()) {
+                    if (!langs.contains(l)) langs.add(l);
+                }
+                for (int i = 0; i < langs.size(); i++) {
+                    final String langName = langs.get(i);
+                    boolean sel = curLang.equalsIgnoreCase(langName);
+                    String lbl = IptvStore.LANG_ALL.equals(langName) ? "🌐 All Lang" : ("🌐 " + langName);
+                    TextView p = UiHelper.makePill(this, lbl, sel);
+                    p.setTextSize(10f);
+                    p.setMinHeight(UiHelper.dp(this, 36));
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    if (i > 0) lp.leftMargin = UiHelper.dp(this, 6);
+                    p.setLayoutParams(lp);
+                    p.setOnClickListener(new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            iptvStore.setLanguageFilter(langName);
+                            rebuildSubHeader();
+                            rebuildVisibleRows();
+                        }
+                    });
+                    langChips.addView(p);
+                }
+                langScroll.addView(langChips);
+                subHeaderBox.addView(langScroll);
+
                 HorizontalScrollView catScroll = new HorizontalScrollView(this);
                 catScroll.setHorizontalScrollBarEnabled(false);
                 LinearLayout.LayoutParams csLp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                csLp.topMargin = UiHelper.dp(this, 6);
+                csLp.topMargin = UiHelper.dp(this, 4);
                 catScroll.setLayoutParams(csLp);
                 LinearLayout chips = new LinearLayout(this);
                 chips.setOrientation(LinearLayout.HORIZONTAL);
@@ -2479,7 +2518,7 @@ public class MainActivity extends Activity {
                 List<String> cats = new ArrayList<>();
                 cats.add("__CATEGORIES__");
                 cats.add("All");
-                for (IptvStore.CategorySummary cs : iptvStore.getCategorySummaries()) {
+                for (IptvStore.CategorySummary cs : iptvStore.getCategorySummariesForLanguage(curLang)) {
                     if (!cats.contains(cs.name)) cats.add(cs.name);
                 }
                 for (int i = 0; i < cats.size(); i++) {
@@ -2489,10 +2528,15 @@ public class MainActivity extends Activity {
                             ? (iptvViewMode == 0 && "All".equalsIgnoreCase(iptvCategoryFilter))
                             : (iptvViewMode == 1 && cName.equalsIgnoreCase(iptvCategoryFilter));
                     String lbl = isCatsChip ? "Categories"
-                            : ("All".equals(cName) ? "All Channels" : cName);
+                            : ("All".equals(cName) ? "All Channels"
+                            : (IptvStore.CAT_LIVE_CRICKET.equals(cName) ? "🏏 Live Cricket" : cName));
                     TextView p = UiHelper.makePill(this, lbl, selected);
                     p.setTextSize(10.5f);
                     p.setMinHeight(UiHelper.dp(this, 40));
+                    // Pin Sports/Live Cricket visually
+                    if (IptvStore.CAT_LIVE_CRICKET.equals(cName) || "Sports".equalsIgnoreCase(cName)) {
+                        p.setTypeface(null, Typeface.BOLD);
+                    }
                     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                     if (i > 0) lp.leftMargin = UiHelper.dp(this, 6);
@@ -3782,7 +3826,7 @@ public class MainActivity extends Activity {
                         && "All".equalsIgnoreCase(iptvCategoryFilter) && searchQuery.isEmpty();
                 if (liveCategoriesHome) {
                     // JioTV-style categories inside Live tab
-                    rawItems.addAll(iptvStore.getCategorySummaries());
+                    rawItems.addAll(iptvStore.getCategorySummariesForLanguage(iptvStore.getLanguageFilter()));
                     rowType = GRID_IPTV_CATEGORY;
                 } else {
                     // All channels / category drilldown / search / Favourite tab
@@ -7062,6 +7106,7 @@ public class MainActivity extends Activity {
     }
 
     private static String categoryEmoji(String cat) {
+        if (IptvStore.CAT_LIVE_CRICKET.equalsIgnoreCase(cat)) return "🏏";
         if ("News".equalsIgnoreCase(cat)) return "📰";
         if ("Music".equalsIgnoreCase(cat)) return "🎵";
         if ("Movies".equalsIgnoreCase(cat)) return "🎬";
@@ -7473,7 +7518,7 @@ public class MainActivity extends Activity {
     private void showEpgCategoryPicker() {
         final List<String> cats = new ArrayList<>();
         cats.add("All");
-        for (IptvStore.CategorySummary cs : iptvStore.getCategorySummaries()) {
+        for (IptvStore.CategorySummary cs : iptvStore.getCategorySummariesForLanguage(iptvStore.getLanguageFilter())) {
             if (!cats.contains(cs.name)) cats.add(cs.name);
         }
         final String[] arr = cats.toArray(new String[0]);
