@@ -670,6 +670,27 @@ public class SettingsStore {
         }
     }
 
+    public boolean isGlassQueueEnabled() {
+        return prefs.getBoolean("glass_queue_overlay", true);
+    }
+    public void setGlassQueueEnabled(boolean on) {
+        prefs.edit().putBoolean("glass_queue_overlay", on).apply();
+    }
+
+    public boolean isDynamicArtThemeEnabled() {
+        return prefs.getBoolean("dynamic_art_theme", true);
+    }
+    public void setDynamicArtThemeEnabled(boolean on) {
+        prefs.edit().putBoolean("dynamic_art_theme", on).apply();
+    }
+
+    public boolean isIconOnlyControls() {
+        return prefs.getBoolean("icon_only_player_controls", false);
+    }
+    public void setIconOnlyControls(boolean on) {
+        prefs.edit().putBoolean("icon_only_player_controls", on).apply();
+    }
+
     private void writeStringList(String key, java.util.List<String> list) {
         org.json.JSONArray arr = new org.json.JSONArray();
         for (String s : list) arr.put(s);

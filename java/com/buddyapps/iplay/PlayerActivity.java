@@ -3689,8 +3689,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
     private void applyAdaptiveMusicBackdrop(Bitmap bmp) {
         final boolean amoled = UiHelper.isPureBlackAmoled(this);
+        final boolean dynamicOn = settings != null && settings.isDynamicArtThemeEnabled();
         int darkTone = amoled ? Color.BLACK : Color.parseColor("#18100C");
-        if (bmp != null && !bmp.isRecycled()) {
+        int accentTone = UiHelper.ACCENT;
+        if (dynamicOn && bmp != null && !bmp.isRecycled()) {
             try {
                 Bitmap tiny = Bitmap.createScaledBitmap(bmp, 12, 12, true);
                 long rSum = 0, gSum = 0, bSum = 0, wSum = 0;
@@ -3714,6 +3716,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     int avgB = (int) (bSum / wSum);
                     float[] hsv = new float[3];
                     Color.RGBToHSV(avgR, avgG, avgB, hsv);
+                    float[] accentHsv = new float[]{hsv[0], Math.min(0.82f, Math.max(0.45f, hsv[1] * 1.25f)), 0.90f};
+                    accentTone = Color.HSVToColor(accentHsv);
                     hsv[1] = Math.min(0.68f, hsv[1] * 1.15f);
                     hsv[2] = amoled ? Math.min(0.08f, Math.max(0.03f, hsv[2] * 0.14f))
                             : Math.min(0.16f, Math.max(0.08f, hsv[2] * 0.24f));
@@ -3721,6 +3725,21 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     darkTone = amoled ? UiHelper.blendColor(Color.BLACK, extracted, 0.45f)
                             : UiHelper.blendColor(Color.parseColor("#0D0907"), extracted, 0.72f);
                 }
+            } catch (Throwable ignored) {}
+        }
+        if (musicArtIv != null && Build.VERSION.SDK_INT >= 31) {
+            try {
+                musicArtIv.setRenderEffect((dynamicOn && bmp != null && !bmp.isRecycled())
+                        ? android.graphics.RenderEffect.createBlurEffect(28f, 28f, Shader.TileMode.CLAMP)
+                        : null);
+            } catch (Throwable ignored) {}
+        }
+        if (musicPlayPauseBtn != null) {
+            try {
+                musicPlayPauseBtn.setBackground(UiHelper.borderedRectPx(
+                        this,
+                        dynamicOn ? UiHelper.blendColor(UiHelper.BG_ELEVATED, accentTone, 0.36f) : UiHelper.BG_ELEVATED,
+                        accentTone, 1, 28));
             } catch (Throwable ignored) {}
         }
         musicAdaptiveDarkColor = darkTone;
@@ -4289,25 +4308,43 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         return tv;
     }
 
-    private TextView makeKmpChip(String label, View.OnClickListener click) {
+    private TextView makeKmpChip(final String label, View.OnClickListener click) {
+        final boolean iconOnly = settings != null && settings.isIconOnlyControls();
+        String display = label;
+        if (iconOnly && label != null) {
+            int sp = label.indexOf(' ');
+            if (sp > 0) display = label.substring(0, sp).trim();
+        }
         TextView tv = new TextView(this);
-        tv.setText(label);
+        tv.setText(display);
         tv.setTextColor(Color.parseColor("#E2E8F0"));
-        tv.setTextSize(10f);
+        tv.setTextSize(iconOnly ? 12.5f : 10f);
         tv.setTypeface(null, Typeface.BOLD);
         tv.setSingleLine(true);
         tv.setGravity(Gravity.CENTER);
         tv.setMinHeight(UiHelper.dp(this, 30));
-        tv.setPadding(UiHelper.dp(this, 9), UiHelper.dp(this, 4),
-                UiHelper.dp(this, 9), UiHelper.dp(this, 4));
+        if (iconOnly) tv.setMinWidth(UiHelper.dp(this, 34));
+        tv.setPadding(UiHelper.dp(this, iconOnly ? 7 : 9), UiHelper.dp(this, 4),
+                UiHelper.dp(this, iconOnly ? 7 : 9), UiHelper.dp(this, 4));
         tv.setBackground(UiHelper.borderedRectPx(
-                this, Color.argb(168, 16, 22, 38), Color.argb(80, 148, 163, 184), 1, 15));
+                this,
+                Color.argb(iconOnly ? 185 : 168, 12, 18, 32),
+                Color.argb(iconOnly ? 95 : 80, 148, 163, 184), 1, 15));
+        tv.setFocusable(true);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.rightMargin = UiHelper.dp(this, 5);
         tv.setLayoutParams(lp);
         tv.setContentDescription(label);
         tv.setOnClickListener(click);
+        if (iconOnly) {
+            tv.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override public boolean onLongClick(View v) {
+                    Toast.makeText(PlayerActivity.this, label, Toast.LENGTH_SHORT).show();
+                    return true;
+                }
+            });
+        }
         return tv;
     }
 
@@ -7219,8 +7256,13 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         overlayContainer.removeAllViews();
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
+        boolean glass = settings != null && settings.isGlassQueueEnabled();
         box.setBackground(UiHelper.borderedRectPx(
-                this, UiHelper.BG_MODAL, UiHelper.BORDER_SUBTLE, 1, 16));
+                this,
+                glass ? UiHelper.withAlpha(UiHelper.BG_MODAL, 202) : UiHelper.BG_MODAL,
+                glass ? UiHelper.withAlpha(UiHelper.ACCENT, 90) : UiHelper.BORDER_SUBTLE,
+                1, 18));
+        if (glass) box.setElevation(UiHelper.dp(this, 10));
         int pad = UiHelper.dp(this, 14);
         box.setPadding(pad, pad, pad, pad);
         box.setOnClickListener(new View.OnClickListener() {
@@ -7974,10 +8016,21 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
             android.view.View focus = getCurrentFocus();
             boolean textEditing = focus instanceof android.widget.EditText;
+            boolean overlayOpen = overlayContainer != null && overlayContainer.getVisibility() == View.VISIBLE;
             switch (event.getKeyCode()) {
+                case KeyEvent.KEYCODE_DPAD_UP:
+                case KeyEvent.KEYCODE_DPAD_DOWN:
+                    if (!textEditing && !overlayOpen && !controlsVisible) {
+                        setControlsVisible(true);
+                        scheduleHideControls();
+                        if (playPauseCenterBtn != null) playPauseCenterBtn.requestFocus();
+                        else if (musicPlayPauseBtn != null) musicPlayPauseBtn.requestFocus();
+                        return true;
+                    }
+                    return super.dispatchKeyEvent(event);
                 case KeyEvent.KEYCODE_DPAD_CENTER:
                 case KeyEvent.KEYCODE_ENTER:
-                    if (textEditing || (overlayContainer != null && overlayContainer.getVisibility() == View.VISIBLE)) {
+                    if (textEditing || overlayOpen || controlsVisible) {
                         return super.dispatchKeyEvent(event);
                     }
                     togglePlayPause();
@@ -7987,12 +8040,16 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     return true;
                 case KeyEvent.KEYCODE_DPAD_LEFT:
                 case KeyEvent.KEYCODE_MEDIA_REWIND:
-                    if (textEditing) return super.dispatchKeyEvent(event);
+                    if (textEditing || overlayOpen || (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT && controlsVisible)) {
+                        return super.dispatchKeyEvent(event);
+                    }
                     seekBy(-10000);
                     return true;
                 case KeyEvent.KEYCODE_DPAD_RIGHT:
                 case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
-                    if (textEditing) return super.dispatchKeyEvent(event);
+                    if (textEditing || overlayOpen || (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT && controlsVisible)) {
+                        return super.dispatchKeyEvent(event);
+                    }
                     seekBy(10000);
                     return true;
                 case KeyEvent.KEYCODE_VOLUME_UP:

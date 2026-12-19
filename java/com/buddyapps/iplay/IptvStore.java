@@ -39,6 +39,7 @@ public class IptvStore {
     public static final String UPLOADED_PLAYLIST_MARKER = "asset://custom_iptv_playlist.m3u";
     public static final String DEFAULT_HINDI_M3U_URL = "https://iptv-org.github.io/iptv/languages/hin.m3u";
     public static final String DEFAULT_BHOJPURI_M3U_URL = "https://iptv-org.github.io/iptv/languages/bho.m3u";
+    public static final String DEFAULT_SPORTS_M3U_URL = "https://iptv-org.github.io/iptv/categories/sports.m3u";
     public static final String DEFAULT_INDIA_M3U_URL = UPLOADED_PLAYLIST_MARKER;
     public static final String DEFAULT_STREAM_UA =
             "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36";
@@ -126,6 +127,7 @@ public class IptvStore {
                     .putBoolean(KEY_SEEDED, true)
                     .putBoolean(KEY_USER_CLEARED, false)
                     .putBoolean("iptv_reset_failures_v12", true)
+                    .putBoolean("iptv_sports_seed_v14", true)
                     .apply();
             return;
         }
@@ -140,6 +142,30 @@ public class IptvStore {
                 }
             }
             if (changed) saveChannelCache(all);
+        }
+        if (!prefs.getBoolean("iptv_sports_seed_v14", false)) {
+            prefs.edit().putBoolean("iptv_sports_seed_v14", true).apply();
+            if (!isUserCleared()) {
+                List<String> urls = getSourceUrls();
+                if (!urls.contains(DEFAULT_SPORTS_M3U_URL)) {
+                    urls.add(DEFAULT_SPORTS_M3U_URL);
+                    saveSourceUrls(urls);
+                }
+                List<Channel> existing = loadAllRawChannels();
+                LinkedHashSet<String> seen = new LinkedHashSet<>();
+                for (Channel c : existing) {
+                    if (c != null && c.url != null) seen.add(c.url);
+                }
+                List<Channel> bundled = parseM3uText(loadUploadedAssetPlaylistText(), false);
+                boolean addedAny = false;
+                for (Channel ch : bundled) {
+                    if (ch != null && ch.url != null && seen.add(ch.url)) {
+                        existing.add(ch);
+                        addedAny = true;
+                    }
+                }
+                if (addedAny) saveChannelCache(existing);
+            }
         }
     }
 
@@ -219,6 +245,7 @@ public class IptvStore {
         prefs.edit().putBoolean(KEY_USER_CLEARED, false).apply();
         List<String> defUrls = new ArrayList<>();
         defUrls.add(UPLOADED_PLAYLIST_MARKER);
+        defUrls.add(DEFAULT_SPORTS_M3U_URL);
         defUrls.add(DEFAULT_HINDI_M3U_URL);
         defUrls.add(DEFAULT_BHOJPURI_M3U_URL);
         saveSourceUrls(defUrls);

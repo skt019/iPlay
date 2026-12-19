@@ -175,6 +175,9 @@ public class MainActivity extends Activity {
     private LinearLayout multiSelectBar;
     private TextView multiSelectCountTv;
     private TextView multiSelectAllBtn;
+    private TextView multiSelectPlayBtn;
+    private TextView multiSelectPlaylistBtn;
+    private TextView multiSelectFavBtn;
     private TextView multiSelectDeleteBtn;
     private final List<VideoItem> pendingPrivateSrcs = new ArrayList<>();
     private final List<VideoItem> pendingPrivateVaultCopies = new ArrayList<>();
@@ -329,10 +332,11 @@ public class MainActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getAction() == KeyEvent.ACTION_DOWN && visibleNavTabs != null && !visibleNavTabs.isEmpty()) {
-            // Do not hijack DPAD navigation when user is typing in a text field
-            // or when a modal overlay is on top (welcome/permission/search focus flows).
+            // Do not hijack DPAD navigation when user is typing in a text field,
+            // navigating items inside the grid/list, or when a modal overlay is on top.
             android.view.View focus = getCurrentFocus();
-            if (focus instanceof EditText || welcomeOverlay != null) {
+            if (focus instanceof EditText || welcomeOverlay != null
+                    || (listView != null && listView.hasFocus())) {
                 return super.dispatchKeyEvent(event);
             }
             int index = visibleNavTabs.indexOf(activeTab);
@@ -926,10 +930,9 @@ public class MainActivity extends Activity {
                 UiHelper.dp(this, 12), UiHelper.dp(this, 6));
         rootLayout.addView(subHeaderBox);
 
-        // Multi-Select & Multi-Delete Action Bar
+        // Multi-Select Action Bar (Play, Add to Playlist, Favourite, All, Delete)
         multiSelectBar = new LinearLayout(this);
-        multiSelectBar.setOrientation(LinearLayout.HORIZONTAL);
-        multiSelectBar.setGravity(Gravity.CENTER_VERTICAL);
+        multiSelectBar.setOrientation(LinearLayout.VERTICAL);
         multiSelectBar.setBackground(UiHelper.borderedRectPx(
                 this, UiHelper.BG_ELEVATED, UiHelper.ACCENT, 1, 13));
         multiSelectBar.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 6),
@@ -940,13 +943,17 @@ public class MainActivity extends Activity {
         multiSelectBar.setLayoutParams(msbLp);
         multiSelectBar.setVisibility(View.GONE);
 
+        LinearLayout msTopRow = new LinearLayout(this);
+        msTopRow.setOrientation(LinearLayout.HORIZONTAL);
+        msTopRow.setGravity(Gravity.CENTER_VERTICAL);
+
         multiSelectCountTv = new TextView(this);
         multiSelectCountTv.setText("0 selected");
         multiSelectCountTv.setTextColor(UiHelper.TEXT_PRIMARY);
         multiSelectCountTv.setTextSize(13f);
         multiSelectCountTv.setTypeface(null, Typeface.BOLD);
         multiSelectCountTv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        multiSelectBar.addView(multiSelectCountTv);
+        msTopRow.addView(multiSelectCountTv);
 
         multiSelectAllBtn = UiHelper.makePill(this, "All", false);
         multiSelectAllBtn.setTextSize(11f);
@@ -957,7 +964,59 @@ public class MainActivity extends Activity {
         multiSelectAllBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { toggleSelectAllMedia(); }
         });
-        multiSelectBar.addView(multiSelectAllBtn);
+        msTopRow.addView(multiSelectAllBtn);
+
+        TextView closeSelBtn = UiHelper.makePill(this, "✕", false);
+        closeSelBtn.setTextSize(12f);
+        closeSelBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { exitMultiSelectMode(); }
+        });
+        msTopRow.addView(closeSelBtn);
+        multiSelectBar.addView(msTopRow);
+
+        HorizontalScrollView msActionsScroll = new HorizontalScrollView(this);
+        msActionsScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout.LayoutParams msScrollLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        msScrollLp.topMargin = UiHelper.dp(this, 6);
+        msActionsScroll.setLayoutParams(msScrollLp);
+
+        LinearLayout msActionsRow = new LinearLayout(this);
+        msActionsRow.setOrientation(LinearLayout.HORIZONTAL);
+        msActionsRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        multiSelectPlayBtn = UiHelper.makePill(this, "▶ Play", true);
+        multiSelectPlayBtn.setTextSize(11f);
+        LinearLayout.LayoutParams mpLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mpLp.rightMargin = UiHelper.dp(this, 6);
+        multiSelectPlayBtn.setLayoutParams(mpLp);
+        multiSelectPlayBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { playSelectedMedia(); }
+        });
+        msActionsRow.addView(multiSelectPlayBtn);
+
+        multiSelectPlaylistBtn = UiHelper.makePill(this, "+ List", false);
+        multiSelectPlaylistBtn.setTextSize(11f);
+        LinearLayout.LayoutParams mplLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mplLp.rightMargin = UiHelper.dp(this, 6);
+        multiSelectPlaylistBtn.setLayoutParams(mplLp);
+        multiSelectPlaylistBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showAddSelectedToPlaylistDialog(); }
+        });
+        msActionsRow.addView(multiSelectPlaylistBtn);
+
+        multiSelectFavBtn = UiHelper.makePill(this, "★ Fav", false);
+        multiSelectFavBtn.setTextSize(11f);
+        LinearLayout.LayoutParams mfLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mfLp.rightMargin = UiHelper.dp(this, 6);
+        multiSelectFavBtn.setLayoutParams(mfLp);
+        multiSelectFavBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { favouriteSelectedMedia(); }
+        });
+        msActionsRow.addView(multiSelectFavBtn);
 
         multiSelectDeleteBtn = new TextView(this);
         multiSelectDeleteBtn.setText("🗑 Delete");
@@ -969,19 +1028,15 @@ public class MainActivity extends Activity {
         multiSelectDeleteBtn.setBackground(UiHelper.roundRectPx(this, Color.parseColor("#DC2626"), 14));
         LinearLayout.LayoutParams mdLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        mdLp.rightMargin = UiHelper.dp(this, 6);
+        mdLp.rightMargin = UiHelper.dp(this, 4);
         multiSelectDeleteBtn.setLayoutParams(mdLp);
         multiSelectDeleteBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { confirmAndDeleteSelectedMedia(); }
         });
-        multiSelectBar.addView(multiSelectDeleteBtn);
+        msActionsRow.addView(multiSelectDeleteBtn);
 
-        TextView closeSelBtn = UiHelper.makePill(this, "✕", false);
-        closeSelBtn.setTextSize(12f);
-        closeSelBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { exitMultiSelectMode(); }
-        });
-        multiSelectBar.addView(closeSelBtn);
+        msActionsScroll.addView(msActionsRow);
+        multiSelectBar.addView(msActionsScroll);
         rootLayout.addView(multiSelectBar);
 
         // Content Frame
@@ -2866,7 +2921,9 @@ public class MainActivity extends Activity {
             shufBtn.setLayoutParams(shLp);
             shufBtn.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
-                    List<VideoItem> copy = new ArrayList<>(list);
+                    List<VideoItem> target = (multiSelectMode && !selectedDeleteUris.isEmpty())
+                            ? getSelectedMediaItems() : list;
+                    List<VideoItem> copy = new ArrayList<>(target);
                     Collections.shuffle(copy);
                     openPlayer(copy, 0);
                 }
@@ -2877,7 +2934,11 @@ public class MainActivity extends Activity {
             playAll.setTextSize(11);
             playAll.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 4), UiHelper.dp(this, 10), UiHelper.dp(this, 4));
             playAll.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { openPlayer(list, 0); }
+                @Override public void onClick(View v) {
+                    List<VideoItem> target = (multiSelectMode && !selectedDeleteUris.isEmpty())
+                            ? getSelectedMediaItems() : list;
+                    openPlayer(target, 0);
+                }
             });
             strip.addView(playAll);
         }
@@ -4321,13 +4382,88 @@ public class MainActivity extends Activity {
         if (listAdapter != null) listAdapter.notifyDataSetChanged();
     }
 
+    private List<VideoItem> getSelectedMediaItems() {
+        List<VideoItem> out = new ArrayList<>();
+        if (selectedDeleteUris.isEmpty()) return out;
+        for (VideoItem v : cachedMediaList) {
+            if (v != null && v.uriString != null && selectedDeleteUris.contains(v.uriString)) {
+                out.add(v);
+            }
+        }
+        return out;
+    }
+
+    private void playSelectedMedia() {
+        List<VideoItem> sel = getSelectedMediaItems();
+        if (sel.isEmpty()) {
+            Toast.makeText(this, "Tap files to select them first", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        exitMultiSelectMode();
+        openPlayer(sel, 0);
+    }
+
+    private void favouriteSelectedMedia() {
+        List<VideoItem> sel = getSelectedMediaItems();
+        if (sel.isEmpty()) {
+            Toast.makeText(this, "Tap files to select them first", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        int added = 0;
+        for (VideoItem v : sel) {
+            if (v.uriString != null) {
+                playlistStore.addVideoToPlaylist(PlaylistStore.ID_FAVOURITE, v.uriString);
+                added++;
+            }
+        }
+        Toast.makeText(this, "Added " + added + " item(s) to Favourites", Toast.LENGTH_SHORT).show();
+        exitMultiSelectMode();
+    }
+
+    private void showAddSelectedToPlaylistDialog() {
+        final List<VideoItem> sel = getSelectedMediaItems();
+        if (sel.isEmpty()) {
+            Toast.makeText(this, "Tap files to select them first", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final List<PlaylistStore.Playlist> pls = playlistStore.getAll();
+        final String[] names = new String[pls.size()];
+        for (int i = 0; i < pls.size(); i++) names[i] = pls.get(i).name;
+        new AlertDialog.Builder(this)
+                .setTitle("Add " + sel.size() + " item(s) to Playlist")
+                .setItems(names, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        PlaylistStore.Playlist chosen = pls.get(which);
+                        int added = 0;
+                        for (VideoItem v : sel) {
+                            if (v.uriString != null && playlistStore.addVideoToPlaylist(chosen.id, v.uriString)) {
+                                added++;
+                            }
+                        }
+                        Toast.makeText(MainActivity.this,
+                                "Added " + added + " item(s) to " + chosen.name,
+                                Toast.LENGTH_SHORT).show();
+                        exitMultiSelectMode();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
     private void updateMultiSelectBar() {
         if (multiSelectBar == null) return;
         multiSelectBar.setVisibility(multiSelectMode ? View.VISIBLE : View.GONE);
         if (!multiSelectMode) return;
         int count = selectedDeleteUris.size();
         multiSelectCountTv.setText(count + " selected");
-        multiSelectDeleteBtn.setAlpha(count > 0 ? 1f : 0.45f);
+        float alpha = count > 0 ? 1f : 0.45f;
+        if (multiSelectPlayBtn != null) {
+            multiSelectPlayBtn.setAlpha(alpha);
+            multiSelectPlayBtn.setText(count > 0 ? ("▶ Play (" + count + ")") : "▶ Play");
+        }
+        if (multiSelectPlaylistBtn != null) multiSelectPlaylistBtn.setAlpha(alpha);
+        if (multiSelectFavBtn != null) multiSelectFavBtn.setAlpha(alpha);
+        multiSelectDeleteBtn.setAlpha(alpha);
         multiSelectDeleteBtn.setText(count > 0 ? ("🗑 Delete (" + count + ")") : "🗑 Delete");
     }
 

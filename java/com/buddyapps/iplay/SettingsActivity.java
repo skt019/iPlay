@@ -389,6 +389,21 @@ public class SettingsActivity extends Activity {
                     new Runnable() {
                         @Override public void run() { showThemeStudioDialog(); }
                     });
+            addSwitchRow("Translucent Glass Queue Overlay",
+                    "Subtle dark translucent glass styling for Up Next / Playlist queue (solid fallback when off)",
+                    settings.isGlassQueueEnabled(), new SwitchCb() {
+                        @Override public void onToggle(boolean on) { settings.setGlassQueueEnabled(on); }
+                    });
+            addSwitchRow("Dynamic Cover Art Theme & Blur",
+                    "Blur track artwork backdrop and tint player buttons from cover colors (theme fallback when missing)",
+                    settings.isDynamicArtThemeEnabled(), new SwitchCb() {
+                        @Override public void onToggle(boolean on) { settings.setDynamicArtThemeEnabled(on); }
+                    });
+            addSwitchRow("Icon-Only Player Controls",
+                    "Minimal symbol-only quick controls in video player with long-press tooltips",
+                    settings.isIconOnlyControls(), new SwitchCb() {
+                        @Override public void onToggle(boolean on) { settings.setIconOnlyControls(on); }
+                    });
             addSectionHeader("Bottom Navigation");
             addSwitchRow("Show IPTV Tab",
                     "Display IPTV in the bottom navigation bar",
@@ -1365,7 +1380,7 @@ public class SettingsActivity extends Activity {
     }
 
     private LinearLayout makeRowCard() {
-        LinearLayout card = new LinearLayout(this);
+        final LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setBackground(UiHelper.borderedRectPx(
@@ -1373,6 +1388,19 @@ public class SettingsActivity extends Activity {
         card.setElevation(UiHelper.dp(this, 2));
         int pad = UiHelper.dp(this, 14);
         card.setPadding(pad, pad, pad, pad);
+        card.setFocusable(true);
+        card.setClickable(true);
+        card.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean hasFocus) {
+                v.setBackground(UiHelper.borderedRectPx(
+                        SettingsActivity.this,
+                        hasFocus ? UiHelper.blendColor(UiHelper.BG_CARD, UiHelper.ACCENT, 0.14f) : UiHelper.BG_CARD,
+                        hasFocus ? UiHelper.ACCENT : UiHelper.BORDER_SUBTLE,
+                        hasFocus ? 2 : 1, 14));
+                v.setScaleX(hasFocus ? 1.015f : 1.0f);
+                v.setScaleY(hasFocus ? 1.015f : 1.0f);
+            }
+        });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = UiHelper.dp(this, 7);

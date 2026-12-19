@@ -1,3 +1,6 @@
-- Strict Edition-Matched Auto-Updates: Built distinct iPlay Pro (edition=pro) and iPlay TV (edition=tv) APKs so each installed app strictly checks and downloads only its matching edition APK (iPlay Pro -> iPlay-v*.apk, iPlay TV -> iPlay-TV-v*.apk, iPlay Lite -> skt019/iPlay-Lite).
-- Edition Badge & Update Clarity: Top bar badge displays PRO or TV cleanly based on the installed APK edition, and Settings -> App Updates shows the exact installed edition channel.
-- Three Clear Website Download Options: Website hosts dedicated cards and direct downloads for iPlay Pro, iPlay TV, and iPlay Lite.
+- IPTV Sports & Cricket Refresh: Added 69 verified live open-source Sports streams from GitHub iptv-org (total 98 Sports entries including Cricket Gold, Willow Sports, DD Sports, Star Sports Khel, Kabaddi 24x7, Tennis Channel 2, Eurosport, beIN Sports, FIFA+ & Red Bull TV) plus automatic live sync source iptv-org categories/sports.m3u.
+- Multi-Selection Actions (#35): Added Play, Add to Playlist (+ List), and Favourite (★ Fav) actions in the selection bar, and wired Play All / Shuffle to respect selected items.
+- Translucent Glass Queue (#36): Added toggleable dark translucent glass styling for Up Next / Playlist queue with solid fallback.
+- Blurred Cover Backdrop & Dynamic Accent (#37): Added toggleable blurred album-art backdrop (API 31+ RenderEffect) and dynamic control accent tinting with base-theme fallback.
+- Icon-Only Player Controls (#38): Added optional minimal icon-only quick toolbar mode with contrast scrim, accessibility descriptions & long-press tooltips.
+- Android TV D-Pad Focus Fixes (#39): Fixed remote focus traversal across Folders/lists, Settings rows (focus highlight ring), and Player OSD (arrow keys reveal & navigate controls cleanly without hijacking focus).
