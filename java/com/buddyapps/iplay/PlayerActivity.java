@@ -148,7 +148,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private static final int ASPECT_16_9 = 2;
     private static final int ASPECT_4_3 = 3;
     private static final int ASPECT_CROP_FILL = 4;
-    private static final String[] ASPECT_LABELS = {"Fit", "Full Stretch", "16:9", "4:3", "Crop Fill"};
+    private static final String[] ASPECT_LABELS = {"Fit", "Stretch", "16:9", "4:3", "Fill Screen"};
     private static final float[] SPEEDS = {0.25f, 0.5f, 0.75f, 0.85f, 1.0f, 1.25f, 1.5f, 2.0f, 3.0f};
 
     private FrameLayout rootLayout;
@@ -2416,6 +2416,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         aspectBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { cycleAspect(); }
         });
+        // Tap cycles quickly; long-press opens the full fit/crop chooser.
+        aspectBtn.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View v) { showAspectDialog(); return true; }
+        });
         seekRow.addView(aspectBtn);
         bottomBar.addView(seekRow);
 
@@ -2711,6 +2715,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             menu.getMenu().add(0, 2, 1, "🔒  Lock Screen");
             menu.getMenu().add(0, 3, 2, "✨  Video Enhance HD");
             menu.getMenu().add(0, 9, 3, "📸  Capture HD Frame");
+            menu.getMenu().add(0, 28, 3, "⛶  Screen Fit & Crop (" + ASPECT_LABELS[aspectMode] + ")");
             menu.getMenu().add(0, 10, 4, "🔍  Zoom & Mirror (" + String.format(Locale.US, "%.1fx", videoZoom) + (videoMirrored ? " Flip" : "") + ")");
             menu.getMenu().add(0, 11, 5, "⏱  Jump / Frame Step");
             menu.getMenu().add(0, 12, 6, "🔖  Video Bookmarks");
@@ -2756,6 +2761,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 else if (id == 8) handleAbLoopTap();
                 else if (id == 9) captureVideoFrame();
                 else if (id == 10) showZoomMirrorDialog();
+                else if (id == 28) showAspectDialog();
                 else if (id == 11) showJumpAndFrameDialog();
                 else if (id == 12) showBookmarksDialog();
                 else if (id == 13) showMoodSpeedPitchDialog();
@@ -6697,7 +6703,11 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             }
         }
         ViewGroup.LayoutParams curLp = videoTextureView.getLayoutParams();
-        if (curLp == null || curLp.width != outW || curLp.height != outH) {
+        // Adaptive live streams change resolution by a pixel or two; ignore those micro-changes
+        // so the TextureView surface buffer is not constantly reallocated (visible stutter).
+        if (curLp == null
+                || Math.abs(curLp.width - outW) > Math.max(4, outW * 0.02f)
+                || Math.abs(curLp.height - outH) > Math.max(4, outH * 0.02f)) {
             videoTextureView.setLayoutParams(new FrameLayout.LayoutParams(outW, outH, Gravity.CENTER));
         }
         if (mediaPlayer != null) {
@@ -6964,6 +6974,24 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         updateSurfaceSize();
         showHud("Display: " + ASPECT_LABELS[aspectMode]);
         scheduleHideControls();
+    }
+
+    /** Clear chooser so any video can be set to fill the screen (crop), fit, stretch or a fixed ratio. */
+    private void showAspectDialog() {
+        new AlertDialog.Builder(this)
+                .setTitle("⛶ Screen Fit & Crop")
+                .setSingleChoiceItems(ASPECT_LABELS, aspectMode, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        aspectMode = which;
+                        if (aspectBtn != null) aspectBtn.setText("⛶ " + ASPECT_LABELS[aspectMode]);
+                        updateSurfaceSize();
+                        showHud("Display: " + ASPECT_LABELS[aspectMode]);
+                        d.dismiss();
+                        scheduleHideControls();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     private void cycleRepeatMode() {

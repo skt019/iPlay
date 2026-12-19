@@ -1,6 +1,4 @@
-v10.10.4
-• Sports category: 🏏 Live Cricket is now pinned INSIDE Sports (no separate top-level category).
-• New pinned "Live Cricket (JioHotstar/Star)" stream from an open-source GitHub source that auto-refreshes every 6 hours.
-• Auto-updating cricket/live-sports M3U source added; live cricket channels stay inside Sports.
-• Time & battery overlay now respects status bar, notch, punch-hole and rounded corners on every phone (safe-area aware).
-• Video control bar and quick icon chips made lightly transparent; all text-bearing backgrounds softened.
+v10.10.5
+• Videos now open framed to fill the full screen automatically (no black bars); tap ⛶ to cycle or long-press for the Screen Fit & Crop chooser (Fit / Stretch / 16:9 / 4:3 / Fill Screen).
+• Smoother live playback: bigger network buffer and late-frame dropping instead of freezing, plus fewer surface reallocations when a stream changes resolution.
+• New "Smooth Live Playback" toggle in Settings → Video (on by default).

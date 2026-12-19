@@ -216,8 +216,26 @@ public class SettingsStore {
     public float getDefaultSpeed() { return prefs.getFloat("default_speed", 1.0f); }
     public void setDefaultSpeed(float s) { prefs.edit().putFloat("default_speed", s).apply(); }
 
-    public int getDefaultAspect() { return prefs.getInt("default_aspect", 0); }
-    public void setDefaultAspect(int a) { prefs.edit().putInt("default_aspect", a).apply(); }
+    /** Default to full-screen Fill (crop) framing; one-time migration from the old "Fit" default. */
+    public int getDefaultAspect() {
+        int a = prefs.getInt("default_aspect", 4);
+        if (!prefs.getBoolean("aspect_fill_migrated_v1", false)) {
+            prefs.edit().putBoolean("aspect_fill_migrated_v1", true).apply();
+            if (a == 0) {
+                a = 4;
+                prefs.edit().putInt("default_aspect", 4).apply();
+            }
+        }
+        return (a >= 0 && a <= 4) ? a : 4;
+    }
+    public void setDefaultAspect(int a) {
+        prefs.edit().putInt("default_aspect", Math.max(0, Math.min(4, a)))
+                .putBoolean("aspect_fill_migrated_v1", true).apply();
+    }
+
+    /** Smooth live playback: larger network buffer + dropping late frames instead of stalling. */
+    public boolean isSmoothPlayback() { return prefs.getBoolean("smooth_playback", true); }
+    public void setSmoothPlayback(boolean on) { prefs.edit().putBoolean("smooth_playback", on).apply(); }
 
     public String getPreferredAudioLang() { return prefs.getString("pref_audio_lang", AUDIO_LANG_AUTO); }
     public void setPreferredAudioLang(String l) { prefs.edit().putString("pref_audio_lang", l).apply(); }

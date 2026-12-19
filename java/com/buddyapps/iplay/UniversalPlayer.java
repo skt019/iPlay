@@ -128,9 +128,12 @@ public class UniversalPlayer {
             opts.add("--aout=android_audiotrack");
             opts.add("--audio-time-stretch");
             opts.add("--no-stats");
-            opts.add("--file-caching=1000");
-            opts.add("--network-caching=2200");
-            opts.add("--live-caching=1800");
+            opts.add("--file-caching=1400");
+            opts.add("--network-caching=2600");
+            opts.add("--live-caching=2200");
+            // Drop late frames instead of freezing when the decoder/network falls behind.
+            opts.add("--drop-late-frames");
+            opts.add("--skip-frames");
             opts.add("--http-user-agent=" + IptvStore.DEFAULT_STREAM_UA);
             sharedLibVlc = new LibVLC(ctx.getApplicationContext(), opts);
             sharedLibVlc.setUserAgent("Mozilla/5.0", IptvStore.DEFAULT_STREAM_UA);
@@ -398,9 +401,12 @@ public class UniversalPlayer {
     }
 
     public void setSurfaceContainerSize(int w, int h) {
-        this.surfaceW = Math.max(0, w);
-        this.surfaceH = Math.max(0, h);
-        if (usingVlc && vlcMp != null && surfaceW > 0 && surfaceH > 0) {
+        int nw = Math.max(0, w);
+        int nh = Math.max(0, h);
+        boolean unchanged = (surfaceW == nw && surfaceH == nh);
+        this.surfaceW = nw;
+        this.surfaceH = nh;
+        if (usingVlc && vlcMp != null && surfaceW > 0 && surfaceH > 0 && !unchanged) {
             try {
                 synchronized (vlcSurfaceLock) {
                     IVLCVout vout = vlcMp.getVLCVout();
@@ -959,10 +965,15 @@ public class UniversalPlayer {
                 if (callbacks != null) callbacks.onError(this, "Cannot open media source");
                 return;
             }
+            boolean smoothPlayback = new SettingsStore(appCtx).isSmoothPlayback();
             if (isHttpStream(uriStr)) {
                 media.addOption(":http-reconnect");
-                media.addOption(":network-caching=2800");
-                media.addOption(":live-caching=2400");
+                media.addOption(":network-caching=" + (smoothPlayback ? 3200 : 2200));
+                media.addOption(":live-caching=" + (smoothPlayback ? 2800 : 1800));
+                if (smoothPlayback) {
+                    media.addOption(":drop-late-frames");
+                    media.addOption(":skip-frames");
+                }
                 String ua = (streamUserAgent != null && !streamUserAgent.isEmpty())
                         ? streamUserAgent : IptvStore.DEFAULT_STREAM_UA;
                 media.addOption(":http-user-agent=" + ua);

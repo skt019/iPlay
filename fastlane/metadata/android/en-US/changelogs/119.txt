@@ -1,0 +1,4 @@
+v10.10.5
+• Videos now open framed to fill the full screen automatically (no black bars); tap ⛶ to cycle or long-press for the Screen Fit & Crop chooser (Fit / Stretch / 16:9 / 4:3 / Fill Screen).
+• Smoother live playback: bigger network buffer and late-frame dropping instead of freezing, plus fewer surface reallocations when a stream changes resolution.
+• New "Smooth Live Playback" toggle in Settings → Video (on by default).

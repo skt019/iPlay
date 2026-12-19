@@ -242,7 +242,7 @@ public class SettingsActivity extends Activity {
         if (titleTv != null) titleTv.setText(AppLang.tr(this, getCategoryTitle(currentCategory)));
 
         if (currentCategory == CAT_HOME) {
-            final String[] aspectLabels = {"Auto Fit", "Full Screen", "16:9", "4:3", "Crop Fill"};
+            final String[] aspectLabels = {"Fit (bars)", "Stretch", "16:9", "4:3", "Fill Screen (crop)"};
             int curAspect = Math.max(0, Math.min(aspectLabels.length - 1, settings.getDefaultAspect()));
             String soundSummary = (atmosEngine.isAtmosEnabled()
                     ? atmosEngine.getSoundEngine() + " ON (" + atmosEngine.getSelectedEngineMode(atmosEngine.getSoundEngine()) + ")"
@@ -491,7 +491,7 @@ public class SettingsActivity extends Activity {
                     settings.isAutoSubtitleEnabled(), new SwitchCb() {
                         @Override public void onToggle(boolean on) { settings.setAutoSubtitleEnabled(on); }
                     });
-            final String[] aspectLabels = {"Auto Fit", "Full Screen (Stretch)", "16:9", "4:3", "Crop Fill"};
+            final String[] aspectLabels = {"Fit (bars)", "Stretch", "16:9", "4:3", "Fill Screen (crop)"};
             int curAspect = Math.max(0, Math.min(aspectLabels.length - 1, settings.getDefaultAspect()));
             addChoiceRow("Default Aspect Ratio", aspectLabels[curAspect], aspectLabels, new ChoiceCb() {
                 @Override public void onPicked(int idx, String val) { settings.setDefaultAspect(idx); }
@@ -512,6 +512,10 @@ public class SettingsActivity extends Activity {
                     Toast.makeText(SettingsActivity.this, "Default Decoder: " + val, Toast.LENGTH_SHORT).show();
                 }
             });
+            addSwitchRow("Smooth Live Playback", "Bigger buffer, drops late frames instead of freezing",
+                    settings.isSmoothPlayback(), new SwitchCb() {
+                        @Override public void onToggle(boolean on) { settings.setSmoothPlayback(on); }
+                    });
 
             addSectionHeader("Playback Behavior & Resume");
             final String[] speedLabels = {"0.75x", "1.0x", "1.25x", "1.5x", "2.0x"};
