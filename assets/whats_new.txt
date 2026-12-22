@@ -1,3 +1,5 @@
-v10.10.7
-• Fixed distorted/cracking audio ("fatna") by reducing aggressive volume boost/compressor makeup gain and adding safer limiter behavior.
-• Volume boost capped to safer max for phone speakers.
+v10.10.3
+• Live Cricket is pinned inside the Sports category and detected automatically across sports sources.
+• Language selector added at the top with language-wise channel browsing.
+• Delete channel option added; deleted channels stay removed after sync/update.
+• Sports and IPTV sources refreshed with a focus on India cricket and live sports.

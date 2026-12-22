@@ -66,7 +66,7 @@ Tap an option below to download **iPlay Pro**, **iPlay TV**, or **iPlay Lite**:
 
 Full-freedom universal multi-ABI APK for Android 7.0+ (`minSdkVersion 24`, `targetSdkVersion 36`). Auto-updates strictly to `iPlay Pro`.
 
-[Download iPlay Pro](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.10.6.apk) · [All releases](https://github.com/skt019/iPlay/releases)
+[Download iPlay Pro](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.10.6.apk) · [All releases](https://github.com/skt019/iPlay/releases) · [APKPure](https://apkpure.net/iplay/com.buddyapps.iplay)
 </details>
 
 <details>
@@ -96,7 +96,7 @@ Ultra-light offline Video &amp; Music player (`com.buddyapps.iplaylite`) with Si
 | Obtainium | Live |
 | Aptoide Connect | Submitted — Pending review |
 | Uptodown | Submitted — Pending revision |
-| APKPure | Submitted — Review pending |
+| APKPure | [Available on APKPure](https://apkpure.net/iplay/com.buddyapps.iplay) |
 | Orion Store | Catalog listed |
 
 ## Why Choose iPlay Pro?
