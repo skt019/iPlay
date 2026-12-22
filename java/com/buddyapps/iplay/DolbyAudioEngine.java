@@ -791,9 +791,10 @@ public class DolbyAudioEngine {
             media.addOption(String.format(java.util.Locale.US, ":spatializer-damp=%.2f", damp));
         }
 
-        // 3) Digital Studio Mastering MBC / Night Mode / Anti-Clip Boost (`compressor`)
+        // 3) Digital Studio Mastering MBC / Night Mode / Safe Boost (`compressor`)
+        // Keep makeup gain conservative to prevent clipping/"fat" distorted sound on phone speakers.
         if (mbc || night || volBoost > 105) {
-            float extraGain = Math.min(7.5f, Math.max(0f, (volBoost - 100) * 0.08f));
+            float extraGain = Math.min(3.0f, Math.max(0f, (volBoost - 100) * 0.03f));
             chain.add("compressor");
             if (night) {
                 media.addOption(":compressor-rms-peak=0.25");
@@ -802,23 +803,23 @@ public class DolbyAudioEngine {
                 media.addOption(":compressor-threshold=-24.0");
                 media.addOption(":compressor-ratio=6.5");
                 media.addOption(":compressor-knee=4.0");
-                media.addOption(String.format(java.util.Locale.US, ":compressor-makeup-gain=%.1f", 4.5f + extraGain));
+                media.addOption(String.format(java.util.Locale.US, ":compressor-makeup-gain=%.1f", 2.0f + extraGain));
             } else if (mbc) {
                 media.addOption(":compressor-rms-peak=0.30");
                 media.addOption(":compressor-attack=14.0");
                 media.addOption(":compressor-release=160.0");
-                media.addOption(":compressor-threshold=-15.0");
-                media.addOption(":compressor-ratio=3.2");
+                media.addOption(":compressor-threshold=-16.0");
+                media.addOption(":compressor-ratio=3.0");
                 media.addOption(":compressor-knee=3.5");
-                media.addOption(String.format(java.util.Locale.US, ":compressor-makeup-gain=%.1f", 2.0f + extraGain));
+                media.addOption(String.format(java.util.Locale.US, ":compressor-makeup-gain=%.1f", 0.8f + extraGain));
             } else {
                 media.addOption(":compressor-rms-peak=0.20");
                 media.addOption(":compressor-attack=6.0");
                 media.addOption(":compressor-release=100.0");
-                media.addOption(":compressor-threshold=-8.0");
-                media.addOption(":compressor-ratio=4.0");
+                media.addOption(":compressor-threshold=-10.0");
+                media.addOption(":compressor-ratio=3.2");
                 media.addOption(":compressor-knee=2.5");
-                media.addOption(String.format(java.util.Locale.US, ":compressor-makeup-gain=%.1f", extraGain));
+                media.addOption(String.format(java.util.Locale.US, ":compressor-makeup-gain=%.1f", Math.min(2.5f, extraGain)));
             }
         }
 
@@ -876,7 +877,8 @@ public class DolbyAudioEngine {
 
     public int getVolumeBoostPct() { return prefs.getInt(KEY_VOL_BOOST, 100); }
     public void setVolumeBoostPct(int pct) {
-        prefs.edit().putInt(KEY_VOL_BOOST, Math.max(100, Math.min(200, pct))).apply();
+        // Capped to 150% to avoid clipping/distortion on phone speakers.
+        prefs.edit().putInt(KEY_VOL_BOOST, Math.max(100, Math.min(150, pct))).apply();
         applyCurrentSettings();
     }
 
@@ -1007,12 +1009,15 @@ public class DolbyAudioEngine {
         try {
             boolean needsPan = spatial8dMode || Math.abs(lVol - rVol) > 0.03f || lVol < 0.96f || rVol < 0.96f;
             OutputRouteInfo route = getActiveOutputRoute();
-            boolean useLimiter = isAtmosEnabled() && isStudioMbcEnabled() && !route.isBluetooth;
+            boolean boostActive = isAtmosEnabled() && (isStudioMbcEnabled() || isNightMode() || getVolumeBoostPct() > 105);
+            boolean useLimiter = boostActive && !route.isBluetooth;
             boolean enableDp = useLimiter || needsPan;
             dynamicsProcessing.setEnabled(enableDp);
             if (!enableDp) return;
+            // Slightly lower post-gain when limiting to keep peaks clean on phone speakers.
+            float postGain = boostActive ? -1.5f : -0.5f;
             DynamicsProcessing.Limiter lim = new DynamicsProcessing.Limiter(
-                    true, useLimiter, 0, 1.5f, 50f, 3.0f, -0.5f, 0f);
+                    true, useLimiter, 0, 1.0f, 60f, 4.0f, postGain, 0f);
             dynamicsProcessing.setLimiterAllChannelsTo(lim);
             float lDb = (lVol <= 0.015f) ? -32f : Math.max(-28f, Math.min(0f, (float) (20.0 * Math.log10(lVol))));
             float rDb = (rVol <= 0.015f) ? -32f : Math.max(-28f, Math.min(0f, (float) (20.0 * Math.log10(rVol))));
@@ -1400,9 +1405,10 @@ public class DolbyAudioEngine {
         float[] curLr = computeSpeakerLrVolume();
         applyDynamicsChannelGain(curLr[0], curLr[1]);
 
-        // 5) LoudnessEnhancer when user boosts volume > 100% or Night Mode is enabled
-        int extraBoostMb = Math.max(0, (volBoost - 100) * 18);
-        int nightMb = (enabled && night) ? 420 : 0;
+        // 5) LoudnessEnhancer when user boosts volume > 100% or Night Mode is enabled.
+        // Conservative gain to avoid speaker clipping/distortion ("phatna" sound).
+        int extraBoostMb = Math.max(0, (volBoost - 100) * 6);
+        int nightMb = (enabled && night) ? 180 : 0;
         int totalMb = extraBoostMb + nightMb;
         boolean boostOn = !shouldSkipHalVolumeControlEffects() && totalMb > 40;
         if (boostOn && loudnessEnhancer == null && currentSessionId > 0) {
@@ -1412,7 +1418,7 @@ public class DolbyAudioEngine {
             try {
                 loudnessEnhancer.setEnabled(boostOn);
                 if (boostOn) {
-                    loudnessEnhancer.setTargetGain(Math.min(1800, totalMb));
+                    loudnessEnhancer.setTargetGain(Math.min(700, totalMb));
                 }
             } catch (Throwable ignored) {}
         }
