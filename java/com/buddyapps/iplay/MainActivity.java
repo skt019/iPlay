@@ -56,9 +56,12 @@ import android.widget.Toast;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -3020,10 +3023,112 @@ public class MainActivity extends Activity {
         }
     }
 
+    private String folderOrderScope() {
+        if (activeTab == TAB_MUSIC) return "music";
+        return "video_" + folderMediaFilter + (settings != null && settings.isFolderHierarchyEnabled() ? "_tree" : "_flat");
+    }
+
     private List<FolderItem> getFlatFolderListForFilter() {
-        if (folderMediaFilter == 1) return library.folders;
-        if (folderMediaFilter == 2) return library.musicFolders;
-        return library.allMediaFolders;
+        if (library == null) return Collections.emptyList();
+        List<FolderItem> base;
+        if (folderMediaFilter == 1) base = library.folders;
+        else if (folderMediaFilter == 2) base = library.musicFolders;
+        else base = library.allMediaFolders;
+        return applyFolderManualOrder(base, folderOrderScope());
+    }
+
+    private List<FolderItem> applyFolderManualOrder(List<FolderItem> src, String scope) {
+        List<FolderItem> out = new ArrayList<>(src);
+        List<String> order = settings != null ? settings.getFolderManualOrder(scope) : null;
+        if (order == null || order.isEmpty()) return out;
+        final Map<String, Integer> rank = new HashMap<>();
+        for (int i = 0; i < order.size(); i++) rank.put(order.get(i), Integer.valueOf(i));
+        Collections.sort(out, new Comparator<FolderItem>() {
+            @Override public int compare(FolderItem a, FolderItem b) {
+                Integer ia = rank.get(a.key);
+                Integer ib = rank.get(b.key);
+                if (ia == null && ib == null) return 0;
+                if (ia == null) return 1;
+                if (ib == null) return -1;
+                return ia.compareTo(ib);
+            }
+        });
+        return out;
+    }
+
+    private void showFolderReorderMenu(final FolderItem folder) {
+        if (folder == null || settings == null) return;
+        final List<FolderItem> current = new ArrayList<>();
+        if (activeTab == TAB_MUSIC) {
+            current.addAll(applyFolderManualOrder(library.musicFolders, "music"));
+        } else if (settings.isFolderHierarchyEnabled() && currentTreeFolder != null && currentTreeFolder.subfolders != null) {
+            final String treeScope = "tree_" + (currentTreeFolder.key != null ? currentTreeFolder.key : "root");
+            current.addAll(applyFolderManualOrder(currentTreeFolder.subfolders, treeScope));
+            final int idxTree = indexOfFolderKey(current, folder.key);
+            final List<String> optsTree = Arrays.asList("Move Up", "Move Down", "Move to Top", "Move to Bottom", "Reset Folder Order");
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle(folder.name)
+                    .setItems(optsTree.toArray(new String[0]), new android.content.DialogInterface.OnClickListener() {
+                        @Override public void onClick(android.content.DialogInterface d, int which) {
+                            if (which == 4) { settings.setFolderManualOrder(treeScope, new ArrayList<String>()); rebuildVisibleRows(); android.widget.Toast.makeText(MainActivity.this, "Folder order reset", android.widget.Toast.LENGTH_SHORT).show(); return; }
+                            if (idxTree < 0) return;
+                            int to = idxTree;
+                            if (which == 0) to = Math.max(0, idxTree - 1);
+                            else if (which == 1) to = Math.min(current.size() - 1, idxTree + 1);
+                            else if (which == 2) to = 0;
+                            else if (which == 3) to = current.size() - 1;
+                            if (to == idxTree) return;
+                            FolderItem moved = current.remove(idxTree);
+                            current.add(to, moved);
+                            List<String> keys = new ArrayList<>();
+                            for (FolderItem f : current) keys.add(f.key);
+                            settings.setFolderManualOrder(treeScope, keys);
+                            rebuildVisibleRows();
+                            android.widget.Toast.makeText(MainActivity.this, "Folder moved", android.widget.Toast.LENGTH_SHORT).show();
+                        }
+                    }).show();
+            return;
+        } else {
+            current.addAll(getFlatFolderListForFilter());
+        }
+        final String scope = folderOrderScope();
+        final int idx = indexOfFolderKey(current, folder.key);
+        final List<String> opts = Arrays.asList("Move Up", "Move Down", "Move to Top", "Move to Bottom", "Reset Folder Order");
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(folder.name)
+                .setItems(opts.toArray(new String[0]), new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int which) {
+                        if (which == 4) {
+                            settings.setFolderManualOrder(scope, new ArrayList<String>());
+                            rebuildVisibleRows();
+                            android.widget.Toast.makeText(MainActivity.this, "Folder order reset", android.widget.Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        if (idx < 0) return;
+                        int to = idx;
+                        if (which == 0) to = Math.max(0, idx - 1);
+                        else if (which == 1) to = Math.min(current.size() - 1, idx + 1);
+                        else if (which == 2) to = 0;
+                        else if (which == 3) to = current.size() - 1;
+                        if (to == idx) return;
+                        FolderItem moved = current.remove(idx);
+                        current.add(to, moved);
+                        List<String> keys = new ArrayList<>();
+                        for (FolderItem f : current) keys.add(f.key);
+                        settings.setFolderManualOrder(scope, keys);
+                        rebuildVisibleRows();
+                        android.widget.Toast.makeText(MainActivity.this, "Folder moved", android.widget.Toast.LENGTH_SHORT).show();
+                    }
+                }).show();
+    }
+
+    private int indexOfFolderKey(List<FolderItem> list, String key) {
+        if (key == null) return -1;
+        for (int i = 0; i < list.size(); i++) {
+            FolderItem f = list.get(i);
+            if (f != null && key.equals(f.key)) return i;
+        }
+        return -1;
     }
 
     private String buildTreeBreadcrumb(FolderItem node) {
@@ -3752,7 +3857,7 @@ public class MainActivity extends Activity {
                         mediaList.addAll(getFilteredTreeDirectMedia(node));
                     }
                 }
-                sortFolderList(subList);
+                sortFolderList(subList, "tree_" + (node != null && node.key != null ? node.key : "root"));
                 cachedMediaList.addAll(mediaList);
                 appendChunkedRows(subList, GRID_FOLDER, cols);
                 appendChunkedRows(mediaList, GRID_MEDIA, cols);
@@ -3780,7 +3885,7 @@ public class MainActivity extends Activity {
                         folders.add(f);
                     }
                 }
-                sortFolderList(folders);
+                sortFolderList(folders, folderOrderScope());
                 rawItems.addAll(folders);
                 rowType = GRID_FOLDER;
                 emptyTv.setText("No folders found on phone");
@@ -3791,12 +3896,14 @@ public class MainActivity extends Activity {
                 rawItems.addAll(getFilteredMusicFolderItems());
                 emptyTv.setText("No songs in this folder");
             } else if (musicFilter == MUSIC_FOLDERS) {
-                for (FolderItem f : library.musicFolders) {
+                List<FolderItem> mFolders = new ArrayList<>();
+                for (FolderItem f : getFlatFolderListForFilter()) {
                     if (searchQuery.isEmpty() || f.name.toLowerCase().contains(searchQuery)
                             || (f.path != null && f.path.toLowerCase().contains(searchQuery))) {
-                        rawItems.add(f);
+                        mFolders.add(f);
                     }
                 }
+                rawItems.addAll(mFolders);
                 rowType = GRID_FOLDER;
                 emptyTv.setText("No music folders found");
             } else {
@@ -3917,6 +4024,10 @@ public class MainActivity extends Activity {
     }
 
     private void sortFolderList(List<FolderItem> folders) {
+        sortFolderList(folders, null);
+    }
+
+    private void sortFolderList(List<FolderItem> folders, String manualScope) {
         Collections.sort(folders, new Comparator<FolderItem>() {
             @Override public int compare(FolderItem a, FolderItem b) {
                 if (folderSort == FOLDER_SORT_NAME) return a.name.compareToIgnoreCase(b.name);
@@ -3928,6 +4039,23 @@ public class MainActivity extends Activity {
                 return Long.compare(b.latestDateSec, a.latestDateSec);
             }
         });
+        if (manualScope != null && settings != null) {
+            List<String> order = settings.getFolderManualOrder(manualScope);
+            if (order != null && !order.isEmpty()) {
+                final Map<String, Integer> rank = new HashMap<>();
+                for (int i = 0; i < order.size(); i++) rank.put(order.get(i), Integer.valueOf(i));
+                Collections.sort(folders, new Comparator<FolderItem>() {
+                    @Override public int compare(FolderItem a, FolderItem b) {
+                        Integer ia = rank.get(a.key);
+                        Integer ib = rank.get(b.key);
+                        if (ia == null && ib == null) return 0;
+                        if (ia == null) return 1;
+                        if (ib == null) return -1;
+                        return ia.compareTo(ib);
+                    }
+                });
+            }
+        }
     }
 
     private void appendChunkedRows(List<?> items, int rowType, int cols) {
@@ -5782,6 +5910,25 @@ public class MainActivity extends Activity {
             col.addView(h.statsTv);
             h.card.addView(col);
 
+            TextView moveBtn = new TextView(MainActivity.this);
+            moveBtn.setText("⇅");
+            moveBtn.setTextColor(UiHelper.TEXT_SECONDARY);
+            moveBtn.setTextSize(isGrid ? 14 : 18);
+            moveBtn.setPadding(UiHelper.dp(MainActivity.this, 8), UiHelper.dp(MainActivity.this, 6),
+                    UiHelper.dp(MainActivity.this, 4), UiHelper.dp(MainActivity.this, 6));
+            moveBtn.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    if (h.boundFolder != null) showFolderReorderMenu(h.boundFolder);
+                }
+            });
+            if (isGrid) {
+                FrameLayout.LayoutParams mb = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
+                moveBtn.setLayoutParams(mb);
+                h.previewBox.addView(moveBtn);
+            } else {
+                h.card.addView(moveBtn);
+            }
+
             if (!isGrid) {
                 TextView arrow = new TextView(MainActivity.this);
                 arrow.setText("›");
@@ -5804,6 +5951,13 @@ public class MainActivity extends Activity {
                     if (listView != null) listView.setSelection(0);
                     rebuildSubHeader();
                     rebuildVisibleRows();
+                }
+            });
+            h.card.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override public boolean onLongClick(View v) {
+                    if (h.boundFolder == null) return false;
+                    showFolderReorderMenu(h.boundFolder);
+                    return true;
                 }
             });
             return h;

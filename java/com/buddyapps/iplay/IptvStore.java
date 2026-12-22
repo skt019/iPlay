@@ -129,9 +129,10 @@ public class IptvStore {
         }).start();
     }
 
-    /** Bundled pinned live-cricket channel(s). Uses an open-source, quality-variant stream. */
+    /** Bundled pinned live-cricket channel(s). Uses open-source/public streams that serve live cricket feeds. */
     private static List<Channel> bundledLiveCricketChannels() {
         List<Channel> out = new ArrayList<>();
+        // Star Sports 1 Hindi (JioHotstar/Star feed) - public quality variants
         Channel pinned = new Channel();
         pinned.name = PINNED_LIVE_CRICKET_NAME;
         pinned.url = PINNED_LIVE_CRICKET_URL;
@@ -139,6 +140,23 @@ public class IptvStore {
         pinned.userAgent = DEFAULT_STREAM_UA;
         pinned.referrer = "https://starsportshindiii.pages.dev/";
         out.add(pinned);
+
+        Channel pinnedAuto = new Channel();
+        pinnedAuto.name = "🏏 Live Cricket (JioHotstar/Star Auto)";
+        pinnedAuto.url = "https://starsportshindiii.pages.dev/index.m3u8";
+        pinnedAuto.group = "Sports";
+        pinnedAuto.userAgent = DEFAULT_STREAM_UA;
+        pinnedAuto.referrer = "https://starsportshindiii.pages.dev/";
+        out.add(pinnedAuto);
+
+        // Star Sports Khel (public iptv-org source) - often carries live cricket in India
+        Channel khel = new Channel();
+        khel.name = "Star Sports Khel (Live Cricket)";
+        khel.url = "http://103.175.73.12:8080/live/151/151_0.m3u8";
+        khel.group = "Sports";
+        khel.userAgent = DEFAULT_STREAM_UA;
+        out.add(khel);
+
         return out;
     }
 

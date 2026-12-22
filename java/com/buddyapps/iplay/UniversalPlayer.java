@@ -968,8 +968,11 @@ public class UniversalPlayer {
             boolean smoothPlayback = new SettingsStore(appCtx).isSmoothPlayback();
             if (isHttpStream(uriStr)) {
                 media.addOption(":http-reconnect");
-                media.addOption(":network-caching=" + (smoothPlayback ? 3200 : 2200));
-                media.addOption(":live-caching=" + (smoothPlayback ? 2800 : 1800));
+                // Larger cache for live IPTV to reduce buffering/lag on unstable links.
+                media.addOption(":network-caching=" + (smoothPlayback ? 6000 : 3000));
+                media.addOption(":live-caching=" + (smoothPlayback ? 4500 : 2500));
+                media.addOption(":clock-jitter=0");
+                media.addOption(":clock-synchro=0");
                 if (smoothPlayback) {
                     media.addOption(":drop-late-frames");
                     media.addOption(":skip-frames");

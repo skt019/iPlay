@@ -1,0 +1,4 @@
+• Folder reorder: move folders up/down, to top/bottom, or reset order (long-press or ⇅).
+• More live-cricket channels pinned in Sports (JioHotstar/Star Sports feeds) for easier access.
+• Smoother IPTV playback with larger live buffers and improved stream handling.
+• Auto full-screen video fit and cleaner player layout improvements.

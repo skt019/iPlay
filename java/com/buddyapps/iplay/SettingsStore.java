@@ -709,6 +709,21 @@ public class SettingsStore {
         prefs.edit().putBoolean("icon_only_player_controls", on).apply();
     }
 
+    public java.util.List<String> getFolderManualOrder(String scope) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        try {
+            org.json.JSONArray arr = new org.json.JSONArray(prefs.getString("folder_order_" + scope, "[]"));
+            for (int i = 0; i < arr.length(); i++) {
+                String v = arr.optString(i, "");
+                if (v != null && !v.isEmpty()) out.add(v);
+            }
+        } catch (Throwable ignored) {}
+        return out;
+    }
+    public void setFolderManualOrder(String scope, java.util.List<String> keys) {
+        writeStringList("folder_order_" + scope, keys);
+    }
+
     private void writeStringList(String key, java.util.List<String> list) {
         org.json.JSONArray arr = new org.json.JSONArray();
         for (String s : list) arr.put(s);
