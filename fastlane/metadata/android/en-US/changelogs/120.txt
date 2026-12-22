@@ -1,0 +1,5 @@
+v10.10.6
+• Fixed #40: DTS:X Pro no longer locks Visualizer OFF or style switching (overlay respects visualizer toggle).
+• Fixed #35: selection actions wired (Play/+List/Fav/Delete) and Play All respects active selection.
+• Improved #41: responsive grid columns for phone/tablet/landscape (IPTV/cards no longer stretch awkwardly) with wider column choices.
+• Queue glass overlay, dynamic art/blur backdrop, and icon-only controls toggles available in Settings (issues #36-#38).

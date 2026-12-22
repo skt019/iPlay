@@ -27,7 +27,7 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 
 ## Contents
 
-- [Latest Release — v10.10.5](#latest-release--v10105)
+- [Latest Release — v10.10.6](#latest-release--v10106)
 - [Three Editions — iPlay Pro, iPlay TV & iPlay Lite](#android-download)
 - [Why Choose iPlay Pro?](#why-choose-iplay-pro)
 - [App Highlights](#app-highlights)
@@ -37,9 +37,9 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 
 ---
 
-## Latest Release — v10.10.5
+## Latest Release — v10.10.6
 
-**iPlay v10.10.5** auto-fills video to the full screen with an easy Fit/Crop chooser, and makes live playback smoother:
+**iPlay v10.10.6** fixes DTS:X Pro visualizer lock (#40), selection/Play All (#35), and improves responsive tablet/phone grids (#41), plus full-screen auto-fit playback and smoother streaming:
 
 - **IPTV Sports & Cricket Refresh:** Added 69 live HTTP-200 verified open-source streams from `iptv-org` (Cricket Gold, Willow Sports, DD Sports, Star Sports Khel, Kabaddi 24x7, Tennis Channel 2, Eurosport, beIN Sports, FIFA+ & Red Bull TV) plus automatic live source `iptv-org/iptv/categories/sports.m3u`.
 - **Multi-Select Actions (#35):** Added `Play`, `+ List`, and `★ Fav` to the selection bar; `Play All` & `Shuffle` respect selected items.
@@ -50,7 +50,7 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 
 <div align="center">
 
-<a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.10.5.apk"><img src="assets/badges/badge_apk.svg" alt="Direct APK" height="54" /></a>
+<a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.10.6.apk"><img src="assets/badges/badge_apk.svg" alt="Direct APK" height="54" /></a>
 <a href="https://github.com/skt019/iPlay/releases/latest"><img src="assets/badges/badge_github.svg" alt="GitHub Releases" height="54" /></a>
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.buddyapps.iplay%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fskt019%2FiPlay%22%2C%22author%22%3A%22skt019%22%2C%22name%22%3A%22iPlay%22%7D"><img src="assets/badges/badge_obtainium.png" alt="Obtainium" height="54" /></a>
 <a href="https://orionstore.pages.dev/"><img src="assets/badges/badge_orion.svg" alt="Orion Store" height="54" /></a>
@@ -62,19 +62,19 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 Tap an option below to download **iPlay Pro**, **iPlay TV**, or **iPlay Lite**:
 
 <details>
-<summary><img src="assets/platforms/android.svg" alt="" width="24" /> <strong> iPlay Pro — Phone &amp; Tablet (v10.10.5)</strong></summary>
+<summary><img src="assets/platforms/android.svg" alt="" width="24" /> <strong> iPlay Pro — Phone &amp; Tablet (v10.10.6)</strong></summary>
 
 Full-freedom universal multi-ABI APK for Android 7.0+ (`minSdkVersion 24`, `targetSdkVersion 36`). Auto-updates strictly to `iPlay Pro`.
 
-[Download iPlay Pro](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.10.5.apk) · [All releases](https://github.com/skt019/iPlay/releases)
+[Download iPlay Pro](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.10.6.apk) · [All releases](https://github.com/skt019/iPlay/releases)
 </details>
 
 <details>
-<summary><img src="assets/platforms/android-tv.svg" alt="" width="24" /> <strong> iPlay TV — Android TV (v10.10.5)</strong></summary>
+<summary><img src="assets/platforms/android-tv.svg" alt="" width="24" /> <strong> iPlay TV — Android TV (v10.10.6)</strong></summary>
 
 Dedicated Leanback & D-pad APK (`armeabi-v7a` + `arm64-v8a` + `x86` + `x86_64`) for Android TV 7.0+. Auto-updates strictly to `iPlay TV`.
 
-[Download iPlay TV](https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v10.10.5.apk) · [All releases](https://github.com/skt019/iPlay/releases)
+[Download iPlay TV](https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v10.10.6.apk) · [All releases](https://github.com/skt019/iPlay/releases)
 </details>
 
 <details>
@@ -88,10 +88,10 @@ Ultra-light offline Video &amp; Music player (`com.buddyapps.iplaylite`) with Si
 
 | Platform | Status |
 | :--- | :--- |
-| iPlay Pro (Phone APK) | Live — v10.10.5 |
-| iPlay TV (Android TV APK) | Live — v10.10.5 |
+| iPlay Pro (Phone APK) | Live — v10.10.6 |
+| iPlay TV (Android TV APK) | Live — v10.10.6 |
 | iPlay Lite (Offline APK) | Live — v1.0.1 ([skt019/iPlay-Lite](https://github.com/skt019/iPlay-Lite)) |
-| GitHub Releases | Live — v10.10.5 |
+| GitHub Releases | Live — v10.10.6 |
 | Official Website | [Live — skt019.github.io/iPlay](https://skt019.github.io/iPlay/) |
 | Obtainium | Live |
 | Aptoide Connect | Submitted — Pending review |

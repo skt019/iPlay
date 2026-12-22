@@ -4966,14 +4966,16 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         if (musicVirtualView != null) {
             boolean dtsxProActive = eng.isAtmosEnabled()
                     && DolbyAudioEngine.ENGINE_DTS_X.equals(eng.getSoundEngine());
-            boolean showVis = isCurrentAudio()
-                    && (settings.isMusicVisualizerOverlayEnabled() || dtsxProActive);
+            // Visualizer visibility is controlled by the user's Visualizer toggle.
+            // DTS:X Pro renders its own speaker-field overlay only when the visualizer is shown,
+            // so "Visualizer: OFF" / style switching are never locked by the sound engine.
+            boolean showVis = isCurrentAudio() && settings.isMusicVisualizerOverlayEnabled();
             musicVirtualView.setVisibility(showVis ? View.VISIBLE : View.GONE);
             musicVirtualView.setVisStyle(settings.getMusicVisStyle());
             musicVirtualView.setColorTheme(settings.getMusicVisColorTheme());
             musicVirtualView.setIntensityPct(settings.getMusicVisIntensity());
             musicVirtualView.setState(playing, eng.isAtmosEnabled(), eng.isAtmos71Enabled(),
-                    mode, eng.getSurroundStrength() / 1000f, dtsxProActive);
+                    mode, eng.getSurroundStrength() / 1000f, dtsxProActive && showVis);
         }
         if (musicCenterArtCard != null && !playing) {
             musicCenterArtCard.setScaleX(1.0f);

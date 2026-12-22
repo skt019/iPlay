@@ -2822,7 +2822,13 @@ public class MainActivity extends Activity {
 
         TextView playBtn = UiHelper.makePill(this, "▶ Play All", true);
         playBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { openPlayer(items, 0); }
+            @Override public void onClick(View v) {
+                if (multiSelectMode && !selectedDeleteUris.isEmpty()) {
+                    playSelectedMedia();
+                } else {
+                    openPlayer(items, 0);
+                }
+            }
         });
         if (items != null && !items.isEmpty() && canShowMultiSelectForCurrentTab()) {
             TextView selBtn = UiHelper.makePill(this, "☑ Select", false);
@@ -3520,24 +3526,39 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Auto grid columns by screen width + tab (tablet/landscape get denser grids). */
+    private int defaultGridColumnsForTab(int tab) {
+        android.content.res.Configuration cfg = getResources().getConfiguration();
+        int sw = cfg.smallestScreenWidthDp;
+        boolean landscape = cfg.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        boolean tablet = sw >= 600;
+        int cols;
+        if (tablet) {
+            if (tab == TAB_MUSIC || tab == TAB_PLAYLISTS) cols = landscape ? 4 : 3;
+            else if (tab == TAB_IPTV) cols = landscape ? 5 : 3;
+            else cols = landscape ? 5 : 3;
+        } else {
+            if (tab == TAB_MUSIC || tab == TAB_PLAYLISTS) cols = landscape ? 3 : 2;
+            else if (tab == TAB_IPTV) cols = landscape ? 4 : 2;
+            else cols = landscape ? 4 : 3;
+        }
+        if (tab == TAB_IPTV) cols = Math.max(2, Math.min(6, cols));
+        return Math.max(2, Math.min(6, cols));
+    }
+    private int maxGridColumnsForTab(int tab) {
+        boolean tablet = getResources().getConfiguration().smallestScreenWidthDp >= 600;
+        if (tab == TAB_IPTV) return tablet ? 6 : 4;
+        if (tab == TAB_MUSIC || tab == TAB_PLAYLISTS) return tablet ? 5 : 4;
+        return tablet ? 6 : 5;
+    }
+
     private int getDefaultColumnsForTab(int tab) {
-        int wDp = getScreenWidthDp();
-        if (wDp >= 840) {
-            if (tab == TAB_RADIO) return 2;
-            if (tab == TAB_MUSIC || tab == TAB_PLAYLISTS) return 3;
-            return 4;
-        }
-        if (wDp >= 600) {
-            if (tab == TAB_RADIO) return 2;
-            return 3;
-        }
-        if (tab == TAB_RADIO) return 1;
-        return 2;
+        return defaultGridColumnsForTab(tab);
     }
 
     private int getActiveTabColumns() {
-        if (settings == null) return getDefaultColumnsForTab(activeTab);
-        return settings.getTabViewColumns(activeTab, getDefaultColumnsForTab(activeTab), isWideScreen());
+        if (settings == null) return defaultGridColumnsForTab(activeTab);
+        return settings.getTabViewColumns(activeTab, defaultGridColumnsForTab(activeTab), isWideScreen());
     }
 
     private String getActiveTabLabel() {
@@ -3575,7 +3596,7 @@ public class MainActivity extends Activity {
 
     private void setActiveTabColumns(int newCols, boolean showHud) {
         int oldCols = getActiveTabColumns();
-        int clamped = Math.max(1, Math.min(4, newCols));
+        int clamped = Math.max(1, Math.min(maxGridColumnsForTab(activeTab), newCols));
         if (settings != null) settings.setTabViewColumns(activeTab, clamped, isWideScreen());
         refreshViewModeButton();
         if (oldCols != clamped) {
@@ -3631,15 +3652,20 @@ public class MainActivity extends Activity {
                 "☰   1 Column — Detailed List",
                 "⊞   2 Columns — Side-by-Side Grid",
                 "▦   3 Columns — Compact Grid",
-                "❖   4 Columns — Dense Mini Grid"
+                "❖   4 Columns — Dense Grid",
+                "▦▦  5 Columns — Tablet Dense",
+                "▦▦  6 Columns — Ultra Dense"
         };
         final String[] hints = {
                 "Full width cards with all details",
-                "Balanced 2-up cards (Video & Music default)",
-                "3 cards per row (IPTV default)",
-                "Maximum items visible at once"
+                "Balanced 2-up cards",
+                "3 cards per row (good for phone)",
+                "More items visible at once",
+                "Great for tablets / landscape",
+                "Maximum density on wide screens"
         };
-        for (int c = 1; c <= 4; c++) {
+        int maxCols = maxGridColumnsForTab(activeTab);
+        for (int c = 1; c <= maxCols; c++) {
             final int colChoice = c;
             boolean sel = (c == currentCols);
             LinearLayout opt = new LinearLayout(this);
