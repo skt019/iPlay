@@ -291,9 +291,9 @@ public class IptvStore {
                 if (added) saveSourceUrls(urls);
             }
         }
-        // Automatically load the newly updated bundled 1,951-channel default playlist on upgrade.
-        if (!prefs.getBoolean("iptv_user_playlist_v19", false)) {
-            prefs.edit().putBoolean("iptv_user_playlist_v19", true).apply();
+        // Automatically load the newly updated bundled 2,060-channel default playlist on upgrade.
+        if (!prefs.getBoolean("iptv_tellybari_v20", false)) {
+            prefs.edit().putBoolean("iptv_tellybari_v20", true).apply();
             if (!isUserCleared()) {
                 List<String> urls = getSourceUrls();
                 if (!urls.contains(UPLOADED_PLAYLIST_MARKER)) {

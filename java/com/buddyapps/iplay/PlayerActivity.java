@@ -8200,6 +8200,20 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     }
                     togglePlayPause();
                     return true;
+                case KeyEvent.KEYCODE_CHANNEL_UP:
+                    if (isCurrentIptvStream()) {
+                        playNext(true);
+                        showHud("▲ Channel Up");
+                        return true;
+                    }
+                    break;
+                case KeyEvent.KEYCODE_CHANNEL_DOWN:
+                    if (isCurrentIptvStream()) {
+                        playPrev();
+                        showHud("▼ Channel Down");
+                        return true;
+                    }
+                    break;
                 case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
                     togglePlayPause();
                     return true;

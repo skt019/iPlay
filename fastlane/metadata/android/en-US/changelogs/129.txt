@@ -1,0 +1,2 @@
+• TellyBari-Inspired TV & IPTV Redesign: Signature Teal (#19C3A6) TV focus ring with translucent tint wash, monospace channel numbers (001, 002…), Now EPG title + Teal live progress bar, and CHANNEL_UP / CHANNEL_DOWN remote zapping.
+• +109 New Official Free-to-Air Channels: Merged 21 new Hindi, 20 India, and 68 Urdu channels from iptv-org into the bundled default playlist (now 2,060 entries total).

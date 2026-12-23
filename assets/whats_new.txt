@@ -1,4 +1,2 @@
-• Updated Default Indian IPTV Playlist: Bundled your 1,951-channel (833 unique) Indian playlist with linked EPG guides (avkb.short.gy AIO, Tata Play, JioTV).
-• Flagship UI & Settings Redesign: Control Center hero banner with live stat pills (Channels, Buffer, DSP, Cache), grouped glass hub cards with gradient squircle icons & circular chevrons, refined IPTV cards, and dynamic PRO/TV BETA badge.
-• Playback & Cache Settings: Stream Buffer Size (0s/2s/5s/10s), Disk Cache Limit slider (100 MB–2 GB), Clear Cache/EPG, Auto-Clear on Exit, and Fast Zapping pre-fetch toggle.
-• Search Polish: Added Colours→Colors and singular/plural category aliases.
+• TellyBari-Inspired TV & IPTV Redesign: Signature Teal (#19C3A6) TV focus ring with translucent tint wash, monospace channel numbers (001, 002…), Now EPG title + Teal live progress bar, and CHANNEL_UP / CHANNEL_DOWN remote zapping.
+• +109 New Official Free-to-Air Channels: Merged 21 new Hindi, 20 India, and 68 Urdu channels from iptv-org into the bundled default playlist (now 2,060 entries total).

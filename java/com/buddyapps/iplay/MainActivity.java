@@ -6241,8 +6241,8 @@ public class MainActivity extends Activity {
             h.logoTile = new FrameLayout(MainActivity.this);
             boolean isAmoled = UiHelper.isPureBlackAmoled(MainActivity.this);
             h.logoTile.setBackground(isAmoled
-                    ? UiHelper.borderedRectPx(MainActivity.this, Color.parseColor("#11131A"), Color.parseColor("#2A2F3D"), 1, 12)
-                    : UiHelper.borderedRectPx(MainActivity.this, Color.parseColor("#F8FAFC"), Color.argb(40, 148, 163, 184), 1, 12));
+                    ? UiHelper.borderedRectPx(MainActivity.this, Color.parseColor("#0B1115"), Color.parseColor("#1D3338"), 1, 12)
+                    : UiHelper.borderedRectPx(MainActivity.this, Color.parseColor("#F8FAFC"), Color.argb(46, 25, 195, 166), 1, 12));
             h.logoTile.setClipToOutline(true);
             h.logoTile.setElevation(UiHelper.dp(MainActivity.this, 1));
 
@@ -6342,9 +6342,9 @@ public class MainActivity extends Activity {
                 h.nameTv.setLayoutParams(nLp);
                 h.card.addView(h.nameTv);
 
-                // JioTV-style Live EPG Now-Playing show title + crimson progress bar
+                // TellyBari-style Live EPG Now-Playing show title + signature Teal (#19C3A6) progress bar
                 h.epgNowTv = new TextView(MainActivity.this);
-                h.epgNowTv.setTextColor(Color.parseColor("#FDA4AF"));
+                h.epgNowTv.setTextColor(Color.parseColor("#5EEAD4"));
                 h.epgNowTv.setTextSize(cols == 2 ? 9.2f : 8.2f);
                 h.epgNowTv.setSingleLine(true);
                 h.epgNowTv.setEllipsize(TextUtils.TruncateAt.END);
@@ -6358,7 +6358,7 @@ public class MainActivity extends Activity {
 
                 h.epgProgBar = new android.widget.ProgressBar(MainActivity.this, null, android.R.attr.progressBarStyleHorizontal);
                 h.epgProgBar.setMax(100);
-                h.epgProgBar.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#E11D48")));
+                h.epgProgBar.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#19C3A6")));
                 h.epgProgBar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.argb(60, 255, 255, 255)));
                 h.epgProgBar.setVisibility(View.GONE);
                 LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(
@@ -6398,9 +6398,9 @@ public class MainActivity extends Activity {
                 h.nameTv.setEllipsize(TextUtils.TruncateAt.END);
                 col.addView(h.nameTv);
 
-                // JioTV-style Live EPG Now-Playing row + thin progress bar (list mode)
+                // TellyBari-style Live EPG Now-Playing row + Teal (#19C3A6) progress bar (list mode)
                 h.epgNowTv = new TextView(MainActivity.this);
-                h.epgNowTv.setTextColor(Color.parseColor("#FDA4AF"));
+                h.epgNowTv.setTextColor(Color.parseColor("#5EEAD4"));
                 h.epgNowTv.setTextSize(10.8f);
                 h.epgNowTv.setSingleLine(true);
                 h.epgNowTv.setEllipsize(TextUtils.TruncateAt.END);
@@ -6413,7 +6413,7 @@ public class MainActivity extends Activity {
 
                 h.epgProgBar = new android.widget.ProgressBar(MainActivity.this, null, android.R.attr.progressBarStyleHorizontal);
                 h.epgProgBar.setMax(100);
-                h.epgProgBar.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#E11D48")));
+                h.epgProgBar.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#19C3A6")));
                 h.epgProgBar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.argb(60, 255, 255, 255)));
                 h.epgProgBar.setVisibility(View.GONE);
                 LinearLayout.LayoutParams pbLpL = new LinearLayout.LayoutParams(
@@ -6495,13 +6495,16 @@ public class MainActivity extends Activity {
                 IptvStore.Channel ch = (IptvStore.Channel) row.items.get(c);
                 h.boundChannel = ch;
                 IptvLogoLoader.loadLogo(MainActivity.this, ch.name, ch.logo, h.logoIv, h.logoMono);
-                h.nameTv.setText(ch.name);
-                // Bind JioTV-style Live EPG show title + progress bar if cached
+                int chNum = (c < row.mediaIndices.size() ? row.mediaIndices.get(c) : c) + 1;
+                h.nameTv.setText(cols == 1
+                        ? String.format(java.util.Locale.US, "%03d  %s", chNum, ch.name)
+                        : ch.name);
+                // Bind TellyBari-style Live EPG show title + teal progress bar if cached
                 if (h.epgNowTv != null && h.epgProgBar != null) {
                     EpgStore.Program liveProg = epgStore.hasProgramsCached()
                             ? epgStore.getLiveProgramForChannel(ch) : null;
                     if (liveProg != null && liveProg.title != null && !liveProg.title.isEmpty()) {
-                        h.epgNowTv.setText("● " + liveProg.title);
+                        h.epgNowTv.setText("Now: " + liveProg.title);
                         h.epgNowTv.setVisibility(View.VISIBLE);
                         int pct = Math.round(EpgStore.getLiveProgress(liveProg, System.currentTimeMillis()) * 100f);
                         h.epgProgBar.setProgress(pct);
@@ -7282,7 +7285,7 @@ public class MainActivity extends Activity {
                 UiHelper.dp(this, 7), UiHelper.dp(this, 4));
         tv.setTextColor(active ? Color.WHITE : UiHelper.TEXT_PRIMARY);
         tv.setBackground(active
-                ? UiHelper.roundRectPx(this, Color.parseColor("#E11D48"), 11)
+                ? UiHelper.roundRectPx(this, Color.parseColor("#19C3A6"), 11)
                 : null);
         UiHelper.attachTvFocusHighlight(tv, 11);
         return tv;

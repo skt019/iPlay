@@ -1300,10 +1300,12 @@ public class UiHelper {
             public void onFocusChange(View v, boolean hasFocus) {
                 if (android.os.Build.VERSION.SDK_INT >= 23) {
                     if (hasFocus) {
+                        // Signature TellyBari-style TV remote focus ring (Teal #19C3A6 + soft tint wash)
+                        int tvTeal = Color.parseColor("#19C3A6");
                         GradientDrawable ring = new GradientDrawable();
-                        ring.setColor(Color.TRANSPARENT);
+                        ring.setColor(Color.argb(34, 25, 195, 166));
                         ring.setCornerRadius(dp(v.getContext(), radiusDp));
-                        ring.setStroke(dp(v.getContext(), 2), ACCENT);
+                        ring.setStroke(dp(v.getContext(), 2), tvTeal);
                         v.setForeground(ring);
                     } else {
                         v.setForeground(null);
