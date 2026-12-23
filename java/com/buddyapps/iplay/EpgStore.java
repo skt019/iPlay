@@ -37,13 +37,14 @@ import org.xmlpull.v1.XmlPullParser;
 public class EpgStore {
     public static final String DEFAULT_INDIA_EPG_URL = "https://avkb.short.gy/jioepg.xml.gz";
     public static final String DEFAULT_FULL_EPG_URL = "https://avkb.short.gy/epg.xml.gz";
+    public static final String DEFAULT_TATAPLAY_EPG_URL = "https://avkb.short.gy/tsepg.xml.gz";
     public static final String FALLBACK_JIOTV_EPG_URL = "https://mitthu786.github.io/tvepg/jiotv/epg.xml.gz";
     public static final String OTT_EPG_WEB_URL = "https://tsneh-tvepg.vercel.app/";
 
     private static final String PREFS = "iplay_epg_prefs";
     private static final String KEY_EPG_URLS = "epg_source_urls";
     private static final String KEY_LAST_SYNC = "epg_last_sync_ms";
-    private static final String KEY_SEEDED = "epg_seeded_v2";
+    private static final String KEY_SEEDED = "epg_seeded_v3";
     private static final String CACHE_FILE = "epg_guide_cache.json";
 
     public static final class Program {
@@ -88,8 +89,9 @@ public class EpgStore {
     private void ensureSeeded() {
         if (prefs.getBoolean(KEY_SEEDED, false)) return;
         List<String> defaults = new ArrayList<>();
-        defaults.add(DEFAULT_INDIA_EPG_URL);
         defaults.add(DEFAULT_FULL_EPG_URL);
+        defaults.add(DEFAULT_TATAPLAY_EPG_URL);
+        defaults.add(DEFAULT_INDIA_EPG_URL);
         defaults.add(FALLBACK_JIOTV_EPG_URL);
         saveEpgUrls(defaults);
         prefs.edit().putBoolean(KEY_SEEDED, true).apply();

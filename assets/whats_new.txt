@@ -1,3 +1,2 @@
-• JioTV-Style Compact IPTV: Ultra-compact 2-row header with India / Global switcher (India only by default; Global loads full iptv-org world catalog).
-• Live EPG Now-Playing & Progress Bars: Pre-configured JioTV & Indian XMLTV EPG feeds (avkb.short.gy/jioepg.xml.gz & epg.xml.gz) with exact tvg-id matching and automatic x-tvg-url header import.
-• Settings IPTV Manager: Import local .m3u/.json files, manage source URLs, edit EPG URLs, add custom channels, verify streams, and open OTT EPG web guide directly from Settings → Live IPTV.
+• Playback & Cache Settings: Glassy Cyan/Purple settings screen with Stream Buffer Size (0s / 2s / 5s / 10s wired directly to live IPTV buffering), Disk Cache Limit slider (100 MB–2 GB), live storage progress bar, Clear Cache / Clear EPG Data, Auto-Clear on Exit, and Fast Zapping pre-fetch toggle.
+• Tata Play, JioTV & AIO EPG Pre-Configured: Added avkb.short.gy/tsepg.xml.gz alongside epg.xml.gz and jioepg.xml.gz from mitthu786/tvepg (all HTTP 200 OK XMLTV feeds with tvg-id matching).

@@ -965,12 +965,16 @@ public class UniversalPlayer {
                 if (callbacks != null) callbacks.onError(this, "Cannot open media source");
                 return;
             }
-            boolean smoothPlayback = new SettingsStore(appCtx).isSmoothPlayback();
+            SettingsStore ss = new SettingsStore(appCtx);
+            boolean smoothPlayback = ss.isSmoothPlayback();
+            int userBufMs = ss.getStreamBufferMs();
             if (isHttpStream(uriStr)) {
                 media.addOption(":http-reconnect");
-                // Larger cache for live IPTV to reduce buffering/lag on unstable links.
-                media.addOption(":network-caching=" + (smoothPlayback ? 6000 : 3000));
-                media.addOption(":live-caching=" + (smoothPlayback ? 4500 : 2500));
+                // Driven directly by Playback & Cache Settings → Stream Buffer Size (0s / 2s / 5s / 10s).
+                int netCache = userBufMs <= 0 ? 350 : Math.max(userBufMs, smoothPlayback ? 2000 : userBufMs);
+                int liveCache = userBufMs <= 0 ? 300 : Math.max(300, Math.round(userBufMs * 0.85f));
+                media.addOption(":network-caching=" + netCache);
+                media.addOption(":live-caching=" + liveCache);
                 media.addOption(":clock-jitter=0");
                 media.addOption(":clock-synchro=0");
                 if (smoothPlayback) {

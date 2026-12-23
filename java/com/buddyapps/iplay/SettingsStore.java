@@ -724,6 +724,37 @@ public class SettingsStore {
         writeStringList("folder_order_" + scope, keys);
     }
 
+    // Playback & Cache Settings (buffer size, disk cache limit, auto-clear, fast zap pre-fetch)
+    public int getStreamBufferMs() {
+        return prefs.getInt("stream_buffer_ms", 5000);
+    }
+    public void setStreamBufferMs(int ms) {
+        int clamped = Math.max(0, Math.min(10000, ms));
+        prefs.edit().putInt("stream_buffer_ms", clamped).apply();
+    }
+
+    public int getDiskCacheLimitMb() {
+        return prefs.getInt("disk_cache_limit_mb", 500);
+    }
+    public void setDiskCacheLimitMb(int mb) {
+        int clamped = Math.max(100, Math.min(2048, mb));
+        prefs.edit().putInt("disk_cache_limit_mb", clamped).apply();
+    }
+
+    public boolean isAutoClearCacheOnExit() {
+        return prefs.getBoolean("auto_clear_cache_exit", true);
+    }
+    public void setAutoClearCacheOnExit(boolean on) {
+        prefs.edit().putBoolean("auto_clear_cache_exit", on).apply();
+    }
+
+    public boolean isPrefetchNextChannel() {
+        return prefs.getBoolean("prefetch_next_channel", true);
+    }
+    public void setPrefetchNextChannel(boolean on) {
+        prefs.edit().putBoolean("prefetch_next_channel", on).apply();
+    }
+
     private void writeStringList(String key, java.util.List<String> list) {
         org.json.JSONArray arr = new org.json.JSONArray();
         for (String s : list) arr.put(s);

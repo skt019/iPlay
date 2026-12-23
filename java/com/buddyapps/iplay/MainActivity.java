@@ -8473,6 +8473,21 @@ public class MainActivity extends Activity {
         stopVideoPreview("destroy");
         mainHandler.removeCallbacksAndMessages(null);
         bgExecutor.shutdownNow();
+        if (settings != null && settings.isAutoClearCacheOnExit()) {
+            try { deleteDirContents(getCacheDir()); } catch (Throwable ignored) {}
+        }
         super.onDestroy();
+    }
+
+    private static void deleteDirContents(java.io.File dir) {
+        if (dir == null || !dir.exists()) return;
+        java.io.File[] files = dir.listFiles();
+        if (files == null) return;
+        for (java.io.File f : files) {
+            if (f.isDirectory()) {
+                deleteDirContents(f);
+            }
+            try { f.delete(); } catch (Throwable ignored) {}
+        }
     }
 }

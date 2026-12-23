@@ -6,6 +6,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
@@ -44,6 +45,7 @@ public class SettingsActivity extends Activity {
     private static final int CAT_STORAGE_BATTERY = 6;
     public static final int CAT_IPTV = 7;
     private static final int CAT_UPDATES = 8;
+    public static final int CAT_PLAYBACK_CACHE = 9;
 
     private SettingsStore settings;
     private DolbyAudioEngine atmosEngine;
@@ -64,7 +66,7 @@ public class SettingsActivity extends Activity {
         atmosEngine = new DolbyAudioEngine(this);
         iptvStore = new IptvStore(this);
         int openCat = getIntent() != null ? getIntent().getIntExtra(EXTRA_OPEN_CATEGORY, CAT_HOME) : CAT_HOME;
-        if (openCat >= CAT_HOME && openCat <= CAT_UPDATES) currentCategory = openCat;
+        if (openCat >= CAT_HOME && openCat <= CAT_PLAYBACK_CACHE) currentCategory = openCat;
         buildUi();
     }
 
@@ -93,6 +95,7 @@ public class SettingsActivity extends Activity {
             case CAT_STORAGE_BATTERY: return "Storage & Battery";
             case CAT_IPTV: return "Live IPTV (M3U)";
             case CAT_UPDATES: return "App Updates (GitHub)";
+            case CAT_PLAYBACK_CACHE: return "Playback & Cache Settings";
             default: return "iPlay Settings";
         }
     }
@@ -275,6 +278,9 @@ public class SettingsActivity extends Activity {
             addCategoryHubCard(CAT_LIBRARY, "📚", "LIBRARY", libSummary, "#10B981", "#059669");
             addCategoryHubCard(CAT_STORAGE_BATTERY, "🔋", "STORAGE & BATTERY", storSummary, "#22C55E", "#0D9488");
             addCategoryHubCard(CAT_IPTV, "📺", "LIVE IPTV (INDIA & CUSTOM M3U)", iptvSummary, "#EF4444", "#F97316");
+            addCategoryHubCard(CAT_PLAYBACK_CACHE, "⚡", "PLAYBACK & CACHE SETTINGS",
+                    "Buffer: " + (settings.getStreamBufferMs() / 1000) + "s • Limit: " + settings.getDiskCacheLimitMb() + " MB • Fast Zap",
+                    "#00E5FF", "#8A2BE2");
             addActionRow("🌐 App Language",
                     "Current: " + settings.getAppLanguageLabel(),
                     new Runnable() {
@@ -792,6 +798,11 @@ public class SettingsActivity extends Activity {
                             }
                         }
                     });
+            addActionRow("⚡ Playback & Cache Settings",
+                    "Buffer size (0s / 2s / 5s / 10s), disk cache limit, Clear Cache & EPG",
+                    new Runnable() {
+                        @Override public void run() { openCategory(CAT_PLAYBACK_CACHE); }
+                    });
             addActionRow("↻ Sync / Update IPTV Channels Now",
                     "Fetch latest free-to-air Indian channels & configured custom M3U/JSON URLs",
                     new Runnable() {
@@ -812,7 +823,7 @@ public class SettingsActivity extends Activity {
             addSectionHeader("EPG TV Guide (XMLTV)");
             final EpgStore epgStoreSettings = new EpgStore(this);
             addActionRow("📅 Edit EPG XMLTV URL(s)",
-                    epgStoreSettings.getEpgUrls().size() + " source(s) • JioTV & India XMLTV (.xml / .xml.gz)",
+                    epgStoreSettings.getEpgUrls().size() + " source(s) • AIO, JioTV & Tata Play XMLTV (.xml.gz)",
                     new Runnable() {
                         @Override public void run() { showEditEpgUrlsDialog(epgStoreSettings); }
                     });
@@ -865,6 +876,8 @@ public class SettingsActivity extends Activity {
                     new Runnable() {
                         @Override public void run() { confirmDeleteIptvSettings(); }
                     });
+        } else if (currentCategory == CAT_PLAYBACK_CACHE) {
+            renderPlaybackCacheSettings();
         } else if (currentCategory == CAT_UPDATES) {
             final String editionName = UpdateChecker.getEditionName(this);
             addSectionHeader(editionName + " Updates (GitHub)");
@@ -1186,6 +1199,277 @@ public class SettingsActivity extends Activity {
                 })
                 .setNegativeButton("Cancel", null)
                 .show();
+    }
+
+    private void renderPlaybackCacheSettings() {
+        final int cyan = Color.parseColor("#00E5FF");
+        final int purple = Color.parseColor("#8A2BE2");
+        final int cardBg = Color.argb(220, 22, 27, 38); // #161B26 glass
+        final int borderDim = Color.argb(72, 0, 229, 255);
+        final int textSec = Color.parseColor("#9CA3AF");
+
+        // Header banner
+        LinearLayout hdr = new LinearLayout(this);
+        hdr.setOrientation(LinearLayout.VERTICAL);
+        hdr.setBackground(UiHelper.makeGradientCard(
+                this, Color.parseColor("#0B1626"), Color.parseColor("#16112A"),
+                Color.argb(110, 0, 229, 255), 1, 16));
+        hdr.setPadding(UiHelper.dp(this, 14), UiHelper.dp(this, 12),
+                UiHelper.dp(this, 14), UiHelper.dp(this, 12));
+        LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hLp.bottomMargin = UiHelper.dp(this, 12);
+        hdr.setLayoutParams(hLp);
+        TextView hTitle = new TextView(this);
+        hTitle.setText("⚡ PLAYBACK & CACHE SETTINGS");
+        hTitle.setTextColor(Color.WHITE);
+        hTitle.setTextSize(15f);
+        hTitle.setTypeface(null, Typeface.BOLD);
+        hdr.addView(hTitle);
+        TextView hSub = new TextView(this);
+        hSub.setText("Optimize live streaming buffer, disk cache, EPG, and fast channel zapping");
+        hSub.setTextColor(textSec);
+        hSub.setTextSize(11.5f);
+        hdr.addView(hSub);
+        contentList.addView(hdr);
+
+        // 1. Stream Buffer Size Card (None 0s / Small 2s / Medium 5s / Large 10s)
+        LinearLayout bufCard = makeGlassCacheCard(cardBg, borderDim);
+        bufCard.addView(makeCacheCardLabel("STREAM BUFFER SIZE", textSec));
+        final int[] bufVals = {0, 2000, 5000, 10000};
+        final String[] bufLabels = {"None", "Small", "Medium", "Large"};
+        final String[] bufSubs = {"0s", "2s • Sports", "5s • Best", "10s • Slow"};
+        final LinearLayout bufRow = new LinearLayout(this);
+        bufRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams brLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        brLp.topMargin = UiHelper.dp(this, 9);
+        bufRow.setLayoutParams(brLp);
+        final LinearLayout[] bufPills = new LinearLayout[4];
+        final TextView[] bufTitleTvs = new TextView[4];
+        final Runnable syncBufPills = new Runnable() {
+            @Override public void run() {
+                int cur = settings.getStreamBufferMs();
+                for (int i = 0; i < 4; i++) {
+                    boolean sel = (cur == bufVals[i]);
+                    bufPills[i].setBackground(UiHelper.borderedRectPx(
+                            SettingsActivity.this,
+                            sel ? Color.argb(42, 0, 229, 255) : Color.argb(14, 255, 255, 255),
+                            sel ? cyan : Color.argb(38, 255, 255, 255),
+                            sel ? 2 : 1, 10));
+                    bufTitleTvs[i].setTextColor(sel ? cyan : Color.WHITE);
+                }
+            }
+        };
+        for (int i = 0; i < 4; i++) {
+            final int idx = i;
+            LinearLayout pill = new LinearLayout(this);
+            pill.setOrientation(LinearLayout.VERTICAL);
+            pill.setGravity(Gravity.CENTER);
+            pill.setPadding(UiHelper.dp(this, 4), UiHelper.dp(this, 9),
+                    UiHelper.dp(this, 4), UiHelper.dp(this, 9));
+            LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            if (i > 0) pLp.leftMargin = UiHelper.dp(this, 6);
+            pill.setLayoutParams(pLp);
+            TextView t = new TextView(this);
+            t.setText(bufLabels[i]);
+            t.setTextSize(12.2f);
+            t.setTypeface(null, Typeface.BOLD);
+            t.setGravity(Gravity.CENTER);
+            pill.addView(t);
+            TextView s = new TextView(this);
+            s.setText(bufSubs[i]);
+            s.setTextColor(textSec);
+            s.setTextSize(8.8f);
+            s.setSingleLine(true);
+            s.setGravity(Gravity.CENTER);
+            pill.addView(s);
+            bufPills[i] = pill;
+            bufTitleTvs[i] = t;
+            UiHelper.attachTvFocusHighlight(pill, 10);
+            pill.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    settings.setStreamBufferMs(bufVals[idx]);
+                    syncBufPills.run();
+                    Toast.makeText(SettingsActivity.this,
+                            "Stream Buffer: " + bufLabels[idx] + " (" + bufSubs[idx] + ")",
+                            Toast.LENGTH_SHORT).show();
+                }
+            });
+            bufRow.addView(pill);
+        }
+        syncBufPills.run();
+        bufCard.addView(bufRow);
+        contentList.addView(bufCard);
+
+        // 2. Disk Cache Limit Slider (100 MB to 2048 MB)
+        LinearLayout limCard = makeGlassCacheCard(cardBg, borderDim);
+        LinearLayout limTop = new LinearLayout(this);
+        limTop.setOrientation(LinearLayout.HORIZONTAL);
+        TextView limLbl = makeCacheCardLabel("DISK CACHE LIMIT", textSec);
+        limLbl.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        limTop.addView(limLbl);
+        final TextView limValTv = new TextView(this);
+        limValTv.setText(settings.getDiskCacheLimitMb() + " MB");
+        limValTv.setTextColor(cyan);
+        limValTv.setTextSize(13f);
+        limValTv.setTypeface(null, Typeface.BOLD);
+        limTop.addView(limValTv);
+        limCard.addView(limTop);
+
+        final android.widget.SeekBar limSeek = new android.widget.SeekBar(this);
+        limSeek.setMax(1948); // 100..2048
+        limSeek.setProgress(Math.max(0, settings.getDiskCacheLimitMb() - 100));
+        limSeek.getProgressDrawable().setColorFilter(cyan, android.graphics.PorterDuff.Mode.SRC_IN);
+        limSeek.getThumb().setColorFilter(cyan, android.graphics.PorterDuff.Mode.SRC_IN);
+        LinearLayout.LayoutParams skLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        skLp.topMargin = UiHelper.dp(this, 8);
+        limSeek.setLayoutParams(skLp);
+        limCard.addView(limSeek);
+
+        LinearLayout tickRow = new LinearLayout(this);
+        tickRow.setOrientation(LinearLayout.HORIZONTAL);
+        String[] ticks = {"100 MB", "500 MB", "1 GB", "2 GB"};
+        for (int i = 0; i < ticks.length; i++) {
+            TextView tk = new TextView(this);
+            tk.setText(ticks[i]);
+            tk.setTextColor(textSec);
+            tk.setTextSize(9.5f);
+            tk.setGravity(i == 0 ? Gravity.START : (i == ticks.length - 1 ? Gravity.END : Gravity.CENTER));
+            tk.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            tickRow.addView(tk);
+        }
+        limCard.addView(tickRow);
+        contentList.addView(limCard);
+
+        // 3. Cache Storage Status Card + Progress Bar + Clear Cache / Clear EPG Data
+        final long usedBytes = dirSize(getCacheDir()) + dirSize(getExternalCacheDir());
+        final int usedMb = (int) Math.round(usedBytes / (1024.0 * 1024.0));
+        final int limitMb = Math.max(100, settings.getDiskCacheLimitMb());
+
+        LinearLayout stCard = makeGlassCacheCard(cardBg, Color.argb(65, 138, 43, 226));
+        stCard.addView(makeCacheCardLabel("CACHE STORAGE STATUS", textSec));
+        final TextView stUsageTv = new TextView(this);
+        stUsageTv.setText(usedMb + " MB / " + limitMb + " MB Used");
+        stUsageTv.setTextColor(Color.WHITE);
+        stUsageTv.setTextSize(14f);
+        stUsageTv.setTypeface(null, Typeface.BOLD);
+        LinearLayout.LayoutParams suLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        suLp.topMargin = UiHelper.dp(this, 6);
+        stUsageTv.setLayoutParams(suLp);
+        stCard.addView(stUsageTv);
+
+        final android.widget.ProgressBar stBar = new android.widget.ProgressBar(
+                this, null, android.R.attr.progressBarStyleHorizontal);
+        stBar.setMax(100);
+        stBar.setProgress(Math.min(100, Math.round(usedMb * 100f / Math.max(1, limitMb))));
+        stBar.setProgressTintList(android.content.res.ColorStateList.valueOf(cyan));
+        stBar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.argb(38, 255, 255, 255)));
+        LinearLayout.LayoutParams spbLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 6));
+        spbLp.topMargin = UiHelper.dp(this, 8);
+        spbLp.bottomMargin = UiHelper.dp(this, 12);
+        stBar.setLayoutParams(spbLp);
+        stCard.addView(stBar);
+
+        limSeek.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(android.widget.SeekBar sb, int progress, boolean fromUser) {
+                int val = 100 + Math.round(progress / 50f) * 50;
+                if (val > 2048) val = 2048;
+                limValTv.setText(val + " MB");
+                stUsageTv.setText(usedMb + " MB / " + val + " MB Used");
+                stBar.setProgress(Math.min(100, Math.round(usedMb * 100f / Math.max(1, val))));
+            }
+            @Override public void onStartTrackingTouch(android.widget.SeekBar sb) {}
+            @Override public void onStopTrackingTouch(android.widget.SeekBar sb) {
+                int val = 100 + Math.round(sb.getProgress() / 50f) * 50;
+                if (val > 2048) val = 2048;
+                settings.setDiskCacheLimitMb(val);
+            }
+        });
+
+        LinearLayout btnRow = new LinearLayout(this);
+        btnRow.setOrientation(LinearLayout.HORIZONTAL);
+        TextView clearCacheBtn = new TextView(this);
+        clearCacheBtn.setText("🗑 Clear Cache");
+        clearCacheBtn.setTextColor(cyan);
+        clearCacheBtn.setTextSize(12f);
+        clearCacheBtn.setTypeface(null, Typeface.BOLD);
+        clearCacheBtn.setGravity(Gravity.CENTER);
+        clearCacheBtn.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 10),
+                UiHelper.dp(this, 10), UiHelper.dp(this, 10));
+        clearCacheBtn.setBackground(UiHelper.borderedRectPx(this, Color.argb(24, 0, 229, 255), cyan, 1, 12));
+        LinearLayout.LayoutParams ccLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        ccLp.rightMargin = UiHelper.dp(this, 8);
+        clearCacheBtn.setLayoutParams(ccLp);
+        UiHelper.attachTvFocusHighlight(clearCacheBtn, 12);
+        clearCacheBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { clearAppCache(); }
+        });
+        btnRow.addView(clearCacheBtn);
+
+        TextView clearEpgBtn = new TextView(this);
+        clearEpgBtn.setText("Clear EPG Data");
+        clearEpgBtn.setTextColor(Color.WHITE);
+        clearEpgBtn.setTextSize(12f);
+        clearEpgBtn.setTypeface(null, Typeface.BOLD);
+        clearEpgBtn.setGravity(Gravity.CENTER);
+        clearEpgBtn.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 10),
+                UiHelper.dp(this, 10), UiHelper.dp(this, 10));
+        clearEpgBtn.setBackground(UiHelper.borderedRectPx(
+                this, Color.argb(20, 255, 255, 255), Color.argb(72, 255, 255, 255), 1, 12));
+        clearEpgBtn.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        UiHelper.attachTvFocusHighlight(clearEpgBtn, 12);
+        clearEpgBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                new EpgStore(SettingsActivity.this).clearEpg();
+                Toast.makeText(SettingsActivity.this, "EPG cache cleared", Toast.LENGTH_SHORT).show();
+                populateSettings();
+            }
+        });
+        btnRow.addView(clearEpgBtn);
+        stCard.addView(btnRow);
+        contentList.addView(stCard);
+
+        // 4. Toggles (Auto-Clear Cache on Exit & Pre-fetch Next Channel)
+        addSwitchRow("Auto-Clear Cache on Exit",
+                "Safely clears temporary media cache when exiting the app (keeps playlists & settings)",
+                settings.isAutoClearCacheOnExit(), new SwitchCb() {
+                    @Override public void onToggle(boolean on) {
+                        settings.setAutoClearCacheOnExit(on);
+                    }
+                });
+        addSwitchRow("Pre-fetch Next Channel (Fast Zapping)",
+                "Keep next channel metadata & stream readiness warm for quicker switching",
+                settings.isPrefetchNextChannel(), new SwitchCb() {
+                    @Override public void onToggle(boolean on) {
+                        settings.setPrefetchNextChannel(on);
+                    }
+                });
+    }
+
+    private LinearLayout makeGlassCacheCard(int bg, int border) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(UiHelper.borderedRectPx(this, bg, border, 1, 14));
+        int pad = UiHelper.dp(this, 14);
+        card.setPadding(pad, pad, pad, pad);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = UiHelper.dp(this, 10);
+        card.setLayoutParams(lp);
+        return card;
+    }
+
+    private TextView makeCacheCardLabel(String text, int color) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextColor(color);
+        tv.setTextSize(11f);
+        tv.setTypeface(null, Typeface.BOLD);
+        return tv;
     }
 
     private void showEditEpgUrlsDialog(final EpgStore epgStoreSettings) {
