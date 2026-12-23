@@ -291,6 +291,34 @@ public class IptvStore {
                 if (added) saveSourceUrls(urls);
             }
         }
+        // Automatically load the newly updated bundled 1,951-channel default playlist on upgrade.
+        if (!prefs.getBoolean("iptv_user_playlist_v19", false)) {
+            prefs.edit().putBoolean("iptv_user_playlist_v19", true).apply();
+            if (!isUserCleared()) {
+                List<String> urls = getSourceUrls();
+                if (!urls.contains(UPLOADED_PLAYLIST_MARKER)) {
+                    urls.add(0, UPLOADED_PLAYLIST_MARKER);
+                    saveSourceUrls(urls);
+                }
+                Set<String> deleted = getDeletedUrls();
+                List<Channel> existing = loadAllRawChannels();
+                Set<String> seen = new HashSet<>();
+                for (Channel e : existing) {
+                    if (e != null && e.url != null) seen.add(e.url);
+                }
+                List<Channel> bundled = parseM3uText(loadUploadedAssetPlaylistText(), false);
+                boolean addedAny = false;
+                for (Channel ch : bundled) {
+                    if (ch == null || ch.url == null || deleted.contains(ch.url)) continue;
+                    ch.region = REGION_INDIA;
+                    if (seen.add(ch.url)) {
+                        existing.add(ch);
+                        addedAny = true;
+                    }
+                }
+                if (addedAny) saveChannelCache(existing);
+            }
+        }
     }
 
     /**
@@ -1057,6 +1085,9 @@ public class IptvStore {
     public List<Channel> getChannelsOrdered(String categoryFilter, String searchQuery, boolean favOnly) {
         boolean workingOnly = isWorkingOnlyFilter();
         String q = searchQuery != null ? searchQuery.trim().toLowerCase(Locale.US) : "";
+        if (q.contains("colours")) q = q.replace("colours", "colors");
+        if (q.equals("movie")) q = "movies";
+        if (q.equals("sport")) q = "sports";
         String cat = categoryFilter != null ? categoryFilter.trim() : "";
         String lang = getLanguageFilter();
 

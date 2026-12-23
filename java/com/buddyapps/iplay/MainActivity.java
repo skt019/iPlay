@@ -740,13 +740,19 @@ public class MainActivity extends Activity {
         titleBadgeRow.addView(appTitle);
 
         TextView proTag = new TextView(this);
-        proTag.setText(UpdateChecker.isTvDevice(this) ? "TV" : "PRO");
-        proTag.setTextSize(9.5f);
+        proTag.setText(UpdateChecker.isTvDevice(this) ? "TV BETA" : "PRO");
+        proTag.setTextSize(9f);
         proTag.setTypeface(null, Typeface.BOLD);
-        proTag.setTextColor(UiHelper.contrastTextOn(UiHelper.blendColor(UiHelper.ACCENT, UiHelper.PURPLE, 0.5f)));
+        boolean isTvUi = UpdateChecker.isTvDevice(this);
+        proTag.setTextColor(UiHelper.contrastTextOn(UiHelper.blendColor(
+                isTvUi ? Color.parseColor("#F59E0B") : UiHelper.ACCENT,
+                isTvUi ? Color.parseColor("#EA580C") : UiHelper.PURPLE, 0.5f)));
         proTag.setBackground(UiHelper.makeGradientPill(
-                this, UiHelper.ACCENT, UiHelper.PURPLE, UiHelper.withAlpha(Color.WHITE, 90), 8));
-        proTag.setPadding(UiHelper.dp(this, 6), UiHelper.dp(this, 1), UiHelper.dp(this, 6), UiHelper.dp(this, 1));
+                this,
+                isTvUi ? Color.parseColor("#F59E0B") : UiHelper.ACCENT,
+                isTvUi ? Color.parseColor("#EA580C") : UiHelper.PURPLE,
+                UiHelper.withAlpha(Color.WHITE, 95), 9));
+        proTag.setPadding(UiHelper.dp(this, 6), UiHelper.dp(this, 2), UiHelper.dp(this, 6), UiHelper.dp(this, 2));
         LinearLayout.LayoutParams ptLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         ptLp.leftMargin = UiHelper.dp(this, 6);
@@ -6223,8 +6229,11 @@ public class MainActivity extends Activity {
             h.card = new LinearLayout(MainActivity.this);
             h.card.setOrientation(isGrid ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
             h.card.setGravity(isGrid ? Gravity.CENTER_HORIZONTAL : Gravity.CENTER_VERTICAL);
-            h.card.setBackground(UiHelper.borderedRectPx(
-                    MainActivity.this, UiHelper.BG_CARD, UiHelper.BORDER_SUBTLE, 1, cols >= 3 ? 11 : 14));
+            h.card.setBackground(UiHelper.makeGradientCard(
+                    MainActivity.this,
+                    UiHelper.blendColor(UiHelper.BG_CARD, Color.parseColor("#0EA5E9"), UiHelper.isLightTheme(MainActivity.this) ? 0.04f : 0.07f),
+                    UiHelper.BG_CARD,
+                    UiHelper.withAlpha(UiHelper.BORDER_SUBTLE, 190), 1, cols >= 3 ? 13 : 16));
             h.card.setElevation(UiHelper.dp(MainActivity.this, 2));
             int pad = UiHelper.dp(MainActivity.this, !isGrid ? 10 : (cols == 2 ? 8 : (cols == 3 ? 6 : 4)));
             h.card.setPadding(pad, pad, pad, pad);
@@ -6232,8 +6241,8 @@ public class MainActivity extends Activity {
             h.logoTile = new FrameLayout(MainActivity.this);
             boolean isAmoled = UiHelper.isPureBlackAmoled(MainActivity.this);
             h.logoTile.setBackground(isAmoled
-                    ? UiHelper.borderedRectPx(MainActivity.this, Color.parseColor("#121218"), Color.parseColor("#242430"), 1, 10)
-                    : UiHelper.roundRectPx(MainActivity.this, Color.parseColor("#F3F3F7"), 10));
+                    ? UiHelper.borderedRectPx(MainActivity.this, Color.parseColor("#11131A"), Color.parseColor("#2A2F3D"), 1, 12)
+                    : UiHelper.borderedRectPx(MainActivity.this, Color.parseColor("#F8FAFC"), Color.argb(40, 148, 163, 184), 1, 12));
             h.logoTile.setClipToOutline(true);
             h.logoTile.setElevation(UiHelper.dp(MainActivity.this, 1));
 

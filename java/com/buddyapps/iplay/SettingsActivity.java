@@ -155,13 +155,19 @@ public class SettingsActivity extends Activity {
         topBar.addView(titleTv);
 
         TextView proTag = new TextView(this);
-        proTag.setText("PRO");
-        proTag.setTextSize(9.5f);
+        boolean isTvEdition = UpdateChecker.isTvDevice(this);
+        proTag.setText(isTvEdition ? "TV BETA" : "PRO");
+        proTag.setTextSize(9.2f);
         proTag.setTypeface(null, Typeface.BOLD);
-        proTag.setTextColor(UiHelper.contrastTextOn(UiHelper.blendColor(UiHelper.ACCENT, UiHelper.PURPLE, 0.5f)));
+        proTag.setTextColor(UiHelper.contrastTextOn(UiHelper.blendColor(
+                isTvEdition ? Color.parseColor("#F59E0B") : UiHelper.ACCENT,
+                isTvEdition ? Color.parseColor("#EA580C") : UiHelper.PURPLE, 0.5f)));
         proTag.setBackground(UiHelper.makeGradientPill(
-                this, UiHelper.ACCENT, UiHelper.PURPLE, UiHelper.withAlpha(android.graphics.Color.WHITE, 90), 8));
-        proTag.setPadding(UiHelper.dp(this, 6), UiHelper.dp(this, 1), UiHelper.dp(this, 6), UiHelper.dp(this, 1));
+                this,
+                isTvEdition ? Color.parseColor("#F59E0B") : UiHelper.ACCENT,
+                isTvEdition ? Color.parseColor("#EA580C") : UiHelper.PURPLE,
+                UiHelper.withAlpha(android.graphics.Color.WHITE, 95), 9));
+        proTag.setPadding(UiHelper.dp(this, 7), UiHelper.dp(this, 2), UiHelper.dp(this, 7), UiHelper.dp(this, 2));
         LinearLayout.LayoutParams ptLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         ptLp.leftMargin = UiHelper.dp(this, 7);
@@ -191,21 +197,28 @@ public class SettingsActivity extends Activity {
 
     private void addCategoryHubCard(final int catId, String emoji, String title, String summary, String c1, String c2) {
         LinearLayout card = makeRowCard();
-        int padV = UiHelper.dp(this, 15);
-        int padH = UiHelper.dp(this, 14);
+        int padV = UiHelper.dp(this, 13);
+        int padH = UiHelper.dp(this, 13);
         card.setPadding(padH, padV, padH, padV);
+        card.setBackground(UiHelper.makeGradientCard(
+                this,
+                UiHelper.blendColor(UiHelper.BG_CARD, Color.parseColor(c1), UiHelper.isLightTheme(this) ? 0.06f : 0.10f),
+                UiHelper.BG_CARD,
+                UiHelper.withAlpha(Color.parseColor(c1), UiHelper.isLightTheme(this) ? 80 : 95),
+                1, 16));
+        card.setElevation(UiHelper.dp(this, 2));
 
         LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
-                UiHelper.dp(this, 42), UiHelper.dp(this, 42));
+                UiHelper.dp(this, 44), UiHelper.dp(this, 44));
         bLp.rightMargin = UiHelper.dp(this, 13);
         TextView badge = new TextView(this);
         badge.setText(emoji);
-        badge.setTextSize(18);
+        badge.setTextSize(19);
         badge.setTextColor(android.graphics.Color.WHITE);
         badge.setGravity(Gravity.CENTER);
         badge.setBackground(UiHelper.makeGradientPill(
                 this, android.graphics.Color.parseColor(c1), android.graphics.Color.parseColor(c2),
-                UiHelper.withAlpha(android.graphics.Color.WHITE, 95), 13));
+                UiHelper.withAlpha(android.graphics.Color.WHITE, 110), 14));
         badge.setLayoutParams(bLp);
         card.addView(badge);
 
@@ -216,14 +229,16 @@ public class SettingsActivity extends Activity {
         TextView tTv = new TextView(this);
         tTv.setText(AppLang.tr(this, title));
         tTv.setTextColor(UiHelper.TEXT_PRIMARY);
-        tTv.setTextSize(14.5f);
+        tTv.setTextSize(14f);
         tTv.setTypeface(null, Typeface.BOLD);
         col.addView(tTv);
 
         TextView sTv = new TextView(this);
         sTv.setText(AppLang.tr(this, summary));
         sTv.setTextColor(UiHelper.TEXT_SECONDARY);
-        sTv.setTextSize(11.5f);
+        sTv.setTextSize(11.2f);
+        sTv.setMaxLines(2);
+        sTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         sLp.topMargin = UiHelper.dp(this, 2);
@@ -233,15 +248,104 @@ public class SettingsActivity extends Activity {
 
         TextView arrow = new TextView(this);
         arrow.setText("›");
-        arrow.setTextColor(UiHelper.ACCENT);
-        arrow.setTextSize(22);
-        arrow.setPadding(UiHelper.dp(this, 8), 0, 0, 0);
+        arrow.setTextColor(Color.parseColor(c1));
+        arrow.setTextSize(18);
+        arrow.setTypeface(null, Typeface.BOLD);
+        arrow.setGravity(Gravity.CENTER);
+        arrow.setBackground(UiHelper.roundRectPx(
+                this, UiHelper.withAlpha(Color.parseColor(c1), 32), 14));
+        LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(
+                UiHelper.dp(this, 26), UiHelper.dp(this, 26));
+        aLp.leftMargin = UiHelper.dp(this, 8);
+        arrow.setLayoutParams(aLp);
         card.addView(arrow);
 
         card.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openCategory(catId); }
         });
         contentList.addView(card);
+    }
+
+    private void addSettingsHeroBanner(int iptvCount, String cacheStr) {
+        LinearLayout hero = new LinearLayout(this);
+        hero.setOrientation(LinearLayout.VERTICAL);
+        boolean isLight = UiHelper.isLightTheme(this);
+        hero.setBackground(UiHelper.makeGradientCard(
+                this,
+                isLight ? Color.parseColor("#E0F2FE") : Color.parseColor("#0B1626"),
+                isLight ? Color.parseColor("#F3E8FF") : Color.parseColor("#18102B"),
+                UiHelper.withAlpha(Color.parseColor("#00E5FF"), isLight ? 130 : 115),
+                1, 18));
+        hero.setPadding(UiHelper.dp(this, 14), UiHelper.dp(this, 13),
+                UiHelper.dp(this, 14), UiHelper.dp(this, 12));
+        LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hLp.bottomMargin = UiHelper.dp(this, 8);
+        hero.setLayoutParams(hLp);
+
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        android.widget.ImageView logo = UiHelper.makeAppLogoView(this, 38);
+        LinearLayout.LayoutParams lLp = (LinearLayout.LayoutParams) logo.getLayoutParams();
+        lLp.rightMargin = UiHelper.dp(this, 11);
+        logo.setLayoutParams(lLp);
+        top.addView(logo);
+
+        LinearLayout tc = new LinearLayout(this);
+        tc.setOrientation(LinearLayout.VERTICAL);
+        tc.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView nameTv = new TextView(this);
+        nameTv.setText(UpdateChecker.getEditionName(this) + " Control Center");
+        nameTv.setTextColor(UiHelper.TEXT_PRIMARY);
+        nameTv.setTextSize(15.5f);
+        nameTv.setTypeface(null, Typeface.BOLD);
+        tc.addView(nameTv);
+        TextView subTv = new TextView(this);
+        subTv.setText("v" + UpdateChecker.getInstalledVersionName(this)
+                + " • " + settings.getTheme() + " • " + settings.getAppLanguageLabel());
+        subTv.setTextColor(UiHelper.TEXT_SECONDARY);
+        subTv.setTextSize(11f);
+        tc.addView(subTv);
+        top.addView(tc);
+        hero.addView(top);
+
+        LinearLayout stats = new LinearLayout(this);
+        stats.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        stLp.topMargin = UiHelper.dp(this, 10);
+        stats.setLayoutParams(stLp);
+
+        addHeroStatPill(stats, "📺 " + iptvCount + " Ch", "#0EA5E9", CAT_IPTV, false);
+        addHeroStatPill(stats, "⚡ " + (settings.getStreamBufferMs() / 1000) + "s Buf", "#00E5FF", CAT_PLAYBACK_CACHE, true);
+        addHeroStatPill(stats, "🎛 " + (atmosEngine.isAtmosEnabled() ? "DSP ON" : "DSP OFF"), "#8B5CF6", CAT_SOUND_LAB, true);
+        addHeroStatPill(stats, "💾 " + cacheStr, "#10B981", CAT_STORAGE_BATTERY, true);
+        hero.addView(stats);
+        contentList.addView(hero);
+    }
+
+    private void addHeroStatPill(LinearLayout row, String label, String hex, final int targetCat, boolean gap) {
+        TextView p = new TextView(this);
+        p.setText(label);
+        p.setTextColor(Color.parseColor(hex));
+        p.setTextSize(9.5f);
+        p.setTypeface(null, Typeface.BOLD);
+        p.setSingleLine(true);
+        p.setGravity(Gravity.CENTER);
+        p.setBackground(UiHelper.borderedRectPx(
+                this, UiHelper.withAlpha(Color.parseColor(hex), 28),
+                UiHelper.withAlpha(Color.parseColor(hex), 100), 1, 10));
+        p.setPadding(UiHelper.dp(this, 4), UiHelper.dp(this, 6),
+                UiHelper.dp(this, 4), UiHelper.dp(this, 6));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        if (gap) lp.leftMargin = UiHelper.dp(this, 5);
+        p.setLayoutParams(lp);
+        UiHelper.attachTvFocusHighlight(p, 10);
+        p.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openCategory(targetCat); }
+        });
+        row.addView(p);
     }
 
     private void populateSettings() {
@@ -270,17 +374,26 @@ public class SettingsActivity extends Activity {
             String updSummary = "Installed v" + UpdateChecker.getInstalledVersionName(this)
                     + " • " + (settings.isAutoUpdateEnabled() ? "Auto Check ON" : "Manual Check") + " • What's New";
 
-            // Exact serial order specified:
+            // Flagship Control Center Hero Banner + logically grouped glass hub cards
+            addSettingsHeroBanner(iptvStore.getTotalChannelCount(), formatCacheSize());
+
+            addSectionHeader("Media & Audio");
             addCategoryHubCard(CAT_SOUND_LAB, "🎛", "SOUND LAB", soundSummary, "#06B6D4", "#6366F1");
             addCategoryHubCard(CAT_UI_THEMES, "🎨", "UI & THEMES", uiSummary, "#F59E0B", "#EC4899");
             addCategoryHubCard(CAT_VIDEO, "🎬", "VIDEO PLAYBACK", videoSummary, "#0EA5E9", "#3B82F6");
             addCategoryHubCard(CAT_GESTURES, "👆", "GESTURES & CONTROLS", gestSummary, "#8B5CF6", "#D946EF");
-            addCategoryHubCard(CAT_LIBRARY, "📚", "LIBRARY", libSummary, "#10B981", "#059669");
-            addCategoryHubCard(CAT_STORAGE_BATTERY, "🔋", "STORAGE & BATTERY", storSummary, "#22C55E", "#0D9488");
-            addCategoryHubCard(CAT_IPTV, "📺", "LIVE IPTV (INDIA & CUSTOM M3U)", iptvSummary, "#EF4444", "#F97316");
+
+            addSectionHeader("Live TV & Streaming");
+            addCategoryHubCard(CAT_IPTV, "📺", "LIVE IPTV (INDIA & CUSTOM M3U)", iptvSummary, "#E11D48", "#F97316");
             addCategoryHubCard(CAT_PLAYBACK_CACHE, "⚡", "PLAYBACK & CACHE SETTINGS",
                     "Buffer: " + (settings.getStreamBufferMs() / 1000) + "s • Limit: " + settings.getDiskCacheLimitMb() + " MB • Fast Zap",
                     "#00E5FF", "#8A2BE2");
+
+            addSectionHeader("Library & System");
+            addCategoryHubCard(CAT_LIBRARY, "📚", "LIBRARY", libSummary, "#10B981", "#059669");
+            addCategoryHubCard(CAT_STORAGE_BATTERY, "🔋", "STORAGE & BATTERY", storSummary, "#22C55E", "#0D9488");
+
+            addSectionHeader("Preferences & Updates");
             addActionRow("🌐 App Language",
                     "Current: " + settings.getAppLanguageLabel(),
                     new Runnable() {
