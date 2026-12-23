@@ -37,10 +37,23 @@ import org.json.JSONObject;
  */
 public class IptvStore {
     public static final String UPLOADED_PLAYLIST_MARKER = "asset://custom_iptv_playlist.m3u";
+    public static final String DEFAULT_INDIA_COUNTRY_M3U_URL = "https://iptv-org.github.io/iptv/countries/in.m3u";
     public static final String DEFAULT_HINDI_M3U_URL = "https://iptv-org.github.io/iptv/languages/hin.m3u";
     public static final String DEFAULT_BHOJPURI_M3U_URL = "https://iptv-org.github.io/iptv/languages/bho.m3u";
+    public static final String DEFAULT_TAMIL_M3U_URL = "https://iptv-org.github.io/iptv/languages/tam.m3u";
+    public static final String DEFAULT_TELUGU_M3U_URL = "https://iptv-org.github.io/iptv/languages/tel.m3u";
+    public static final String DEFAULT_BENGALI_M3U_URL = "https://iptv-org.github.io/iptv/languages/ben.m3u";
+    public static final String DEFAULT_MALAYALAM_M3U_URL = "https://iptv-org.github.io/iptv/languages/mal.m3u";
+    public static final String DEFAULT_PUNJABI_M3U_URL = "https://iptv-org.github.io/iptv/languages/pan.m3u";
+    public static final String DEFAULT_MARATHI_M3U_URL = "https://iptv-org.github.io/iptv/languages/mar.m3u";
+    public static final String DEFAULT_KANNADA_M3U_URL = "https://iptv-org.github.io/iptv/languages/kan.m3u";
+    public static final String DEFAULT_GUJARATI_M3U_URL = "https://iptv-org.github.io/iptv/languages/guj.m3u";
+    public static final String DEFAULT_ODIA_M3U_URL = "https://iptv-org.github.io/iptv/languages/ori.m3u";
     public static final String DEFAULT_SPORTS_M3U_URL = "https://iptv-org.github.io/iptv/categories/sports.m3u";
-    public static final String DEFAULT_INDIA_M3U_URL = UPLOADED_PLAYLIST_MARKER;
+    public static final String DEFAULT_GLOBAL_INDEX_M3U_URL = "https://iptv-org.github.io/iptv/index.m3u";
+    public static final String DEFAULT_INDIA_M3U_URL = DEFAULT_INDIA_COUNTRY_M3U_URL;
+    public static final String REGION_INDIA = "in";
+    public static final String REGION_GLOBAL = "global";
     // User-requested default JSON source (editable).
     public static final String DEFAULT_JSON_SOURCE_URL = "https://raw.githubusercontent.com/KSHITIJ8473/raghav/builds/repo.json";
     public static final String DEFAULT_STREAM_UA =
@@ -57,6 +70,7 @@ public class IptvStore {
     private static final String KEY_USER_CLEARED = "iptv_user_cleared";
     private static final String KEY_DELETED_URLS = "iptv_deleted_urls_v1";
     private static final String KEY_LANG_FILTER = "iptv_lang_filter_v1";
+    private static final String KEY_REGION_FILTER = "iptv_region_filter_v1";
     private static final String KEY_CUSTOM_CHANNELS = "iptv_custom_channels_v1";
     private static final String CACHE_FILE = "iptv_channels_cache.json";
 
@@ -86,6 +100,8 @@ public class IptvStore {
         public String url;
         public String group;
         public String logo;
+        public String tvgId = "";
+        public String region = REGION_INDIA; // "in" or "global"
         public String userAgent;
         public String referrer;
         public int verifiedLive = -1; // -1=unchecked, 1=working, 0=dead/blocked
@@ -246,6 +262,200 @@ public class IptvStore {
                 }
             }
         }
+        if (!prefs.getBoolean("iptv_fta_india_v18", false)) {
+            prefs.edit().putBoolean("iptv_fta_india_v18", true).apply();
+            if (!isUserCleared()) {
+                List<String> urls = getSourceUrls();
+                String[] ftaDefaults = {
+                        DEFAULT_INDIA_COUNTRY_M3U_URL,
+                        DEFAULT_HINDI_M3U_URL,
+                        DEFAULT_SPORTS_M3U_URL,
+                        DEFAULT_BHOJPURI_M3U_URL,
+                        DEFAULT_TAMIL_M3U_URL,
+                        DEFAULT_TELUGU_M3U_URL,
+                        DEFAULT_BENGALI_M3U_URL,
+                        DEFAULT_MALAYALAM_M3U_URL,
+                        DEFAULT_PUNJABI_M3U_URL,
+                        DEFAULT_MARATHI_M3U_URL,
+                        DEFAULT_KANNADA_M3U_URL,
+                        DEFAULT_GUJARATI_M3U_URL,
+                        DEFAULT_ODIA_M3U_URL
+                };
+                boolean added = false;
+                for (String u : ftaDefaults) {
+                    if (!urls.contains(u)) {
+                        urls.add(u);
+                        added = true;
+                    }
+                }
+                if (added) saveSourceUrls(urls);
+            }
+        }
+    }
+
+    /**
+     * Imports channels from a local .m3u / .m3u8 / .json file's text contents into the store.
+     * Returns the number of newly added channels.
+     */
+    public String getRegionFilter() {
+        String r = prefs.getString(KEY_REGION_FILTER, REGION_INDIA);
+        return REGION_GLOBAL.equalsIgnoreCase(r) ? REGION_GLOBAL : REGION_INDIA;
+    }
+
+    public void setRegionFilter(String region) {
+        String val = REGION_GLOBAL.equalsIgnoreCase(region) ? REGION_GLOBAL : REGION_INDIA;
+        prefs.edit().putString(KEY_REGION_FILTER, val).apply();
+    }
+
+    public boolean isIndiaMode() {
+        return REGION_INDIA.equals(getRegionFilter());
+    }
+
+    public boolean matchesRegion(Channel c, String region) {
+        if (REGION_GLOBAL.equalsIgnoreCase(region)) return true;
+        if (c == null) return false;
+        return !REGION_GLOBAL.equalsIgnoreCase(c.region);
+    }
+
+    public int importPlaylistText(String text, boolean replaceExisting) {
+        if (text == null || text.trim().isEmpty()) return 0;
+        // Automatically register any x-tvg-url / url-tvg EPG links found in M3U header
+        registerEmbeddedEpgUrls(text);
+        List<Channel> parsed = parseM3uText(text, false);
+        if (parsed.isEmpty()) return 0;
+        List<Channel> target = replaceExisting ? new ArrayList<Channel>() : loadAllRawChannels();
+        Set<String> seen = new HashSet<>();
+        for (Channel c : target) {
+            if (c != null && c.url != null) seen.add(c.url);
+        }
+        Set<String> deleted = getDeletedUrls();
+        int added = 0;
+        for (Channel ch : parsed) {
+            if (ch == null || ch.url == null || ch.url.trim().isEmpty()) continue;
+            deleted.remove(ch.url);
+            if (seen.add(ch.url)) {
+                target.add(0, ch);
+                added++;
+            }
+        }
+        prefs.edit()
+                .putBoolean(KEY_USER_CLEARED, false)
+                .putStringSet(KEY_DELETED_URLS, deleted)
+                .putLong(KEY_LAST_UPDATED_MS, System.currentTimeMillis())
+                .apply();
+        saveChannelCache(target);
+        return added;
+    }
+
+    private void registerEmbeddedEpgUrls(String m3uText) {
+        List<String> epgUrls = extractTvgUrlsFromM3u(m3uText);
+        if (!epgUrls.isEmpty()) {
+            try {
+                EpgStore epg = new EpgStore(appCtx);
+                for (String eu : epgUrls) epg.addEpgUrl(eu);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    public static List<String> extractTvgUrlsFromM3u(String text) {
+        List<String> out = new ArrayList<>();
+        if (text == null || text.isEmpty()) return out;
+        String head = text.length() > 2048 ? text.substring(0, 2048) : text;
+        Matcher m = Pattern.compile("(?:x-tvg-url|url-tvg)=\"([^\"]+)\"", Pattern.CASE_INSENSITIVE).matcher(head);
+        while (m.find()) {
+            String raw = m.group(1);
+            if (raw == null) continue;
+            for (String part : raw.split("[,\\s]+")) {
+                String u = part.trim();
+                if ((u.startsWith("http://") || u.startsWith("https://")) && !out.contains(u)) {
+                    out.add(u);
+                }
+            }
+        }
+        return out;
+    }
+
+    private static boolean isIndianSourceUrl(String srcUrl) {
+        if (srcUrl == null) return true;
+        String lo = srcUrl.toLowerCase(Locale.US);
+        if (lo.contains("index.m3u")) return false;
+        if (lo.contains("/categories/sports.m3u")) return false;
+        if (lo.contains("countries/in") || lo.contains("asset://") || lo.contains("india")
+                || lo.contains("/languages/hin") || lo.contains("/languages/bho")
+                || lo.contains("/languages/tam") || lo.contains("/languages/tel")
+                || lo.contains("/languages/ben") || lo.contains("/languages/mal")
+                || lo.contains("/languages/pan") || lo.contains("/languages/mar")
+                || lo.contains("/languages/kan") || lo.contains("/languages/guj")
+                || lo.contains("/languages/ori") || lo.contains("cricket")
+                || lo.contains("raghav")) {
+            return true;
+        }
+        return true;
+    }
+
+    /** Downloads Global iptv-org index.m3u and merges foreign channels (tagged region="global"). */
+    public SyncResult syncGlobalIndexSync() {
+        try {
+            String body = fetchUrlFollowingRedirects(DEFAULT_GLOBAL_INDEX_M3U_URL, 5);
+            if (body == null || body.isEmpty()) {
+                return new SyncResult(false, getTotalChannelCount(), "Global playlist was empty");
+            }
+            registerEmbeddedEpgUrls(body);
+            List<Channel> parsed = parseM3uText(body, false);
+            List<Channel> existing = loadAllRawChannels();
+            Set<String> seen = new HashSet<>();
+            for (Channel e : existing) {
+                if (e != null && e.url != null) seen.add(e.url);
+            }
+            Set<String> deleted = getDeletedUrls();
+            int added = 0;
+            for (Channel ch : parsed) {
+                if (ch == null || ch.url == null || deleted.contains(ch.url)) continue;
+                String lowName = ch.name != null ? ch.name.toLowerCase(Locale.US) : "";
+                if (lowName.contains("geo-blocked") || lowName.contains("not 24/7")) continue;
+                if (!seen.add(ch.url)) continue;
+                // Keep Indian-looking channels tagged as "in", others as "global"
+                ch.region = looksIndianChannel(ch) ? REGION_INDIA : REGION_GLOBAL;
+                existing.add(ch);
+                added++;
+            }
+            if (added > 0) {
+                saveChannelCache(existing);
+                prefs.edit().putLong(KEY_LAST_UPDATED_MS, System.currentTimeMillis()).apply();
+            }
+            return new SyncResult(true, existing.size(),
+                    added > 0 ? ("Global ready: +" + added + " worldwide channels") : "Global channels up to date");
+        } catch (Throwable t) {
+            String msg = t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
+            return new SyncResult(false, getTotalChannelCount(), "Global sync failed: " + msg);
+        }
+    }
+
+    private static boolean looksIndianChannel(Channel c) {
+        if (c == null) return false;
+        String id = c.tvgId != null ? c.tvgId.toLowerCase(Locale.US) : "";
+        if (id.endsWith(".in") || id.contains(".in@")) return true;
+        String nm = c.name != null ? c.name.toLowerCase(Locale.US) : "";
+        return nm.contains("india") || nm.contains("hindi") || nm.contains("star ")
+                || nm.contains("sony ") || nm.contains("zee ") || nm.contains("colors")
+                || nm.contains("aaj tak") || nm.contains("abp ") || nm.contains("ndtv")
+                || nm.contains("dd ") || nm.contains("bhojpuri") || nm.contains("tamil")
+                || nm.contains("telugu") || nm.contains("marathi") || nm.contains("punjabi")
+                || nm.contains("kannada") || nm.contains("malayalam") || nm.contains("bengali")
+                || nm.contains("gujarati") || nm.contains("odia") || nm.contains("sun tv")
+                || nm.contains("jio") || nm.contains("republic") || nm.contains("times now");
+    }
+
+    public int getTotalChannelCount() {
+        return getChannelCountForRegion(getRegionFilter());
+    }
+
+    public int getChannelCountForRegion(String region) {
+        int n = 0;
+        for (Channel c : getDeduplicatedChannels(loadAllRawChannels(), isWorkingOnlyFilter())) {
+            if (matchesRegion(c, region)) n++;
+        }
+        return n;
     }
 
     public boolean isWorkingOnlyFilter() {
@@ -352,12 +562,22 @@ public class IptvStore {
     public void restoreDefaultIndiaSource() {
         prefs.edit().putBoolean(KEY_USER_CLEARED, false).apply();
         List<String> defUrls = new ArrayList<>();
-        defUrls.add(DEFAULT_JSON_SOURCE_URL);
-        defUrls.add(UPLOADED_PLAYLIST_MARKER);
+        defUrls.add(DEFAULT_INDIA_COUNTRY_M3U_URL);
+        defUrls.add(DEFAULT_HINDI_M3U_URL);
         defUrls.add(DEFAULT_SPORTS_M3U_URL);
         defUrls.add(DEFAULT_CRICKET_M3U_URL);
-        defUrls.add(DEFAULT_HINDI_M3U_URL);
         defUrls.add(DEFAULT_BHOJPURI_M3U_URL);
+        defUrls.add(DEFAULT_TAMIL_M3U_URL);
+        defUrls.add(DEFAULT_TELUGU_M3U_URL);
+        defUrls.add(DEFAULT_BENGALI_M3U_URL);
+        defUrls.add(DEFAULT_MALAYALAM_M3U_URL);
+        defUrls.add(DEFAULT_PUNJABI_M3U_URL);
+        defUrls.add(DEFAULT_MARATHI_M3U_URL);
+        defUrls.add(DEFAULT_KANNADA_M3U_URL);
+        defUrls.add(DEFAULT_GUJARATI_M3U_URL);
+        defUrls.add(DEFAULT_ODIA_M3U_URL);
+        defUrls.add(UPLOADED_PLAYLIST_MARKER);
+        defUrls.add(DEFAULT_JSON_SOURCE_URL);
         saveSourceUrls(defUrls);
         String text = loadUploadedAssetPlaylistText();
         List<Channel> parsed = parseM3uText(text, false);
@@ -718,10 +938,6 @@ public class IptvStore {
         return score;
     }
 
-    public int getTotalChannelCount() {
-        return getDeduplicatedChannels(loadAllRawChannels(), isWorkingOnlyFilter()).size();
-    }
-
     /** Keeps strictly ONE clean, best-working channel entry per normalized channel name (cached). */
     private List<Channel> getDeduplicatedChannels(List<Channel> raw, boolean workingOnly) {
         Set<String> favs = getFavouriteUrls();
@@ -800,7 +1016,9 @@ public class IptvStore {
         for (String ordered : CATEGORY_ORDER) {
             if (!counts.containsKey(ordered)) counts.put(ordered, new int[]{0, 0});
         }
+        String region = getRegionFilter();
         for (Channel c : getDeduplicatedChannels(loadAllRawChannels(), workingOnly)) {
+            if (!matchesRegion(c, region)) continue;
             if (!matchesLanguageFilter(c, langFilter)) continue;
             String g = normalizeGroup(c.group);
             int[] pair = counts.get(g);
@@ -843,8 +1061,10 @@ public class IptvStore {
         String lang = getLanguageFilter();
 
         final boolean sportsView = "Sports".equalsIgnoreCase(cat);
+        String region = getRegionFilter();
         List<Channel> ordered = new ArrayList<>();
         for (Channel c : getDeduplicatedChannels(loadAllRawChannels(), workingOnly)) {
+            if (!matchesRegion(c, region)) continue;
             if (favOnly && !c.isFavourite) continue;
             String normGroup = normalizeGroup(c.group);
             boolean isLiveCricket = isLiveCricketChannel(c);
@@ -944,6 +1164,8 @@ public class IptvStore {
             try {
                 String body = fetchUrlFollowingRedirects(srcUrl, 5);
                 if (body != null && !body.isEmpty()) {
+                    registerEmbeddedEpgUrls(body);
+                    boolean srcIsIndia = isIndianSourceUrl(srcUrl);
                     List<Channel> parsed = parseM3uText(body, false);
                     for (Channel ch : parsed) {
                         if (ch == null || ch.url == null) continue;
@@ -951,6 +1173,7 @@ public class IptvStore {
                             if (deleted.contains(ch.url)) continue;
                             String lowName = ch.name != null ? ch.name.toLowerCase(Locale.US) : "";
                             if (lowName.contains("geo-blocked") || lowName.contains("not 24/7")) continue;
+                            ch.region = (srcIsIndia || looksIndianChannel(ch)) ? REGION_INDIA : REGION_GLOBAL;
                             seenUrls.add(ch.url);
                             Integer prev = oldVerified.get(ch.url);
                             if (prev != null) ch.verifiedLive = prev;
@@ -1126,6 +1349,7 @@ public class IptvStore {
 
     private static final Pattern GROUP_PAT = Pattern.compile("group-title=\"([^\"]*)\"");
     private static final Pattern LOGO_PAT = Pattern.compile("tvg-logo=\"([^\"]*)\"");
+    private static final Pattern TVGID_PAT = Pattern.compile("tvg-id=\"([^\"]*)\"");
     private static final Pattern UA_PAT = Pattern.compile("(?:http-)?user-agent=\"([^\"]*)\"");
     private static final Pattern REF_PAT = Pattern.compile("(?:http-)?referrer=\"([^\"]*)\"");
 
@@ -1164,6 +1388,7 @@ public class IptvStore {
         String curName = null;
         String curGroup = "General";
         String curLogo = "";
+        String curTvgId = "";
         String curUa = "";
         String curRef = "";
         for (String raw : lines) {
@@ -1172,12 +1397,15 @@ public class IptvStore {
             if (ln.startsWith("#EXTINF")) {
                 curGroup = "General";
                 curLogo = "";
+                curTvgId = "";
                 curUa = "";
                 curRef = "";
                 Matcher gm = GROUP_PAT.matcher(ln);
                 if (gm.find() && gm.group(1) != null) curGroup = normalizeGroup(gm.group(1));
                 Matcher lm = LOGO_PAT.matcher(ln);
                 if (lm.find() && lm.group(1) != null) curLogo = lm.group(1).trim();
+                Matcher tidm = TVGID_PAT.matcher(ln);
+                if (tidm.find() && tidm.group(1) != null) curTvgId = tidm.group(1).trim();
                 Matcher uam = UA_PAT.matcher(ln);
                 if (uam.find() && uam.group(1) != null) curUa = cleanHeaderVal(uam.group(1), "#EXTVLCOPT:http-user-agent=");
                 Matcher rfm = REF_PAT.matcher(ln);
@@ -1195,6 +1423,7 @@ public class IptvStore {
                     ch.name = (curName != null && !curName.isEmpty()) ? curName : "Live Channel";
                     ch.group = curGroup;
                     ch.logo = curLogo;
+                    ch.tvgId = curTvgId;
                     ch.userAgent = curUa;
                     ch.referrer = curRef;
                     ch.verifiedLive = markVerified ? 1 : -1;
@@ -1255,6 +1484,7 @@ public class IptvStore {
                 ch.url = url;
                 ch.group = normalizeGroup(firstNonEmpty(o, "group", "category", "genre", "type", "country"));
                 ch.logo = firstNonEmpty(o, "logo", "icon", "image", "img", "thumb", "thumbnail", "tvg-logo", "iconUrl");
+                ch.tvgId = firstNonEmpty(o, "tvg-id", "tvgId", "tvg_id", "epgId", "epg_id");
                 ch.userAgent = firstNonEmpty(o, "userAgent", "ua", "user_agent", "http-user-agent");
                 ch.referrer = firstNonEmpty(o, "referrer", "referer", "ref", "http-referrer");
                 ch.verifiedLive = markVerified ? 1 : -1;
@@ -1307,6 +1537,8 @@ public class IptvStore {
                         ch.url = url;
                         ch.group = normalizeGroup(o.optString("group", "General"));
                         ch.logo = o.optString("logo", "");
+                        ch.tvgId = o.optString("tid", "");
+                        ch.region = o.optString("reg", REGION_INDIA);
                         ch.userAgent = o.optString("ua", "");
                         ch.referrer = o.optString("ref", "");
                         ch.verifiedLive = o.optInt("ver", -1);
@@ -1342,6 +1574,8 @@ public class IptvStore {
                 c.url = src.url;
                 c.group = normalizeGroup(src.group);
                 c.logo = src.logo != null ? src.logo : "";
+                c.tvgId = src.tvgId != null ? src.tvgId : "";
+                c.region = (src.region != null && !src.region.isEmpty()) ? src.region : REGION_INDIA;
                 c.userAgent = src.userAgent != null ? src.userAgent : "";
                 c.referrer = src.referrer != null ? src.referrer : "";
                 c.verifiedLive = src.verifiedLive;
@@ -1365,6 +1599,8 @@ public class IptvStore {
                 o.put("url", ch.url);
                 o.put("group", ch.group);
                 o.put("logo", ch.logo);
+                if (ch.tvgId != null && !ch.tvgId.isEmpty()) o.put("tid", ch.tvgId);
+                if (REGION_GLOBAL.equals(ch.region)) o.put("reg", REGION_GLOBAL);
                 if (!ch.userAgent.isEmpty()) o.put("ua", ch.userAgent);
                 if (!ch.referrer.isEmpty()) o.put("ref", ch.referrer);
                 if (ch.verifiedLive >= 0) o.put("ver", ch.verifiedLive);

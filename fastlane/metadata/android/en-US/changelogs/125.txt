@@ -1,0 +1,3 @@
+• Ultra-Compact IPTV Layout: Removed the bulky hero card and multi-row toolbars; replaced with a sleek 2-row compact tab & category strip so more channels fit on screen.
+• IPTV Controls Moved to Settings: Added M3U/JSON file import, source URL editor, custom channel link adder, stream verification, and sync inside Settings → Live IPTV.
+• Default Free-to-Air Indian Sources: Added official iptv-org India and regional language playlists (Hindi, Tamil, Telugu, Bengali, Malayalam, Punjabi, Marathi, Kannada, Gujarati, Odia, Bhojpuri, Sports).

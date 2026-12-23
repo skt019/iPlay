@@ -35,13 +35,15 @@ import org.xmlpull.v1.XmlPullParser;
  * (pre-seeded with live GitHub Indian XMLTV sources + custom EPG URLs).
  */
 public class EpgStore {
-    public static final String DEFAULT_INDIA_EPG_URL = "https://GaneshT2305.github.io/india-epg/epg.xml.gz";
+    public static final String DEFAULT_INDIA_EPG_URL = "https://avkb.short.gy/jioepg.xml.gz";
+    public static final String DEFAULT_FULL_EPG_URL = "https://avkb.short.gy/epg.xml.gz";
     public static final String FALLBACK_JIOTV_EPG_URL = "https://mitthu786.github.io/tvepg/jiotv/epg.xml.gz";
+    public static final String OTT_EPG_WEB_URL = "https://tsneh-tvepg.vercel.app/";
 
     private static final String PREFS = "iplay_epg_prefs";
     private static final String KEY_EPG_URLS = "epg_source_urls";
     private static final String KEY_LAST_SYNC = "epg_last_sync_ms";
-    private static final String KEY_SEEDED = "epg_seeded_v1";
+    private static final String KEY_SEEDED = "epg_seeded_v2";
     private static final String CACHE_FILE = "epg_guide_cache.json";
 
     public static final class Program {
@@ -87,8 +89,26 @@ public class EpgStore {
         if (prefs.getBoolean(KEY_SEEDED, false)) return;
         List<String> defaults = new ArrayList<>();
         defaults.add(DEFAULT_INDIA_EPG_URL);
+        defaults.add(DEFAULT_FULL_EPG_URL);
+        defaults.add(FALLBACK_JIOTV_EPG_URL);
         saveEpgUrls(defaults);
         prefs.edit().putBoolean(KEY_SEEDED, true).apply();
+    }
+
+    public void addEpgUrl(String url) {
+        if (url == null) return;
+        String u = url.trim();
+        if (u.isEmpty()) return;
+        List<String> list = getEpgUrls();
+        if (!list.contains(u)) {
+            list.add(0, u);
+            saveEpgUrls(list);
+        }
+    }
+
+    public void restoreDefaultEpgUrls() {
+        prefs.edit().putBoolean(KEY_SEEDED, false).apply();
+        ensureSeeded();
     }
 
     public List<String> getEpgUrls() {
@@ -178,17 +198,7 @@ public class EpgStore {
 
         List<ChannelGuide> result = new ArrayList<>();
         for (IptvStore.Channel ch : channels) {
-            String key = normalizeChannelName(ch.name);
-            List<Program> all = guide.get(key);
-            if (all == null && key.length() > 3) {
-                // Prefix fallback match
-                for (Map.Entry<String, List<Program>> e : guide.entrySet()) {
-                    if (e.getKey().equals(key) || e.getKey().startsWith(key) || key.startsWith(e.getKey())) {
-                        all = e.getValue();
-                        break;
-                    }
-                }
-            }
+            List<Program> all = findProgramsForChannel(guide, ch);
             List<Program> dayProgs = new ArrayList<>();
             Program liveNow = null;
             Program upNext = null;
@@ -238,6 +248,55 @@ public class EpgStore {
         return result;
     }
 
+    private static String normalizeTvgId(String raw) {
+        if (raw == null) return "";
+        return raw.trim().toLowerCase(Locale.US);
+    }
+
+    private List<Program> findProgramsForChannel(Map<String, List<Program>> guide, IptvStore.Channel ch) {
+        if (ch == null || guide == null || guide.isEmpty()) return null;
+        // 1) Exact tvg-id match (e.g. "ts840", "144")
+        if (ch.tvgId != null && !ch.tvgId.trim().isEmpty()) {
+            String idKey = "id:" + normalizeTvgId(ch.tvgId);
+            List<Program> byId = guide.get(idKey);
+            if (byId != null && !byId.isEmpty()) return byId;
+            List<Program> byNormId = guide.get(normalizeChannelName(ch.tvgId));
+            if (byNormId != null && !byNormId.isEmpty()) return byNormId;
+        }
+        // 2) Normalized channel display name
+        String key = normalizeChannelName(ch.name);
+        if (key.isEmpty()) return null;
+        List<Program> all = guide.get(key);
+        if (all != null) return all;
+        if (key.length() > 3) {
+            for (Map.Entry<String, List<Program>> e : guide.entrySet()) {
+                String ek = e.getKey();
+                if (ek.startsWith("id:")) continue;
+                if (ek.equals(key) || ek.startsWith(key) || key.startsWith(ek)) {
+                    return e.getValue();
+                }
+            }
+        }
+        return null;
+    }
+
+    public Program getLiveProgramForChannel(IptvStore.Channel ch) {
+        if (ch == null) return null;
+        List<Program> all = findProgramsForChannel(getGuideMap(), ch);
+        if (all == null) return null;
+        long now = System.currentTimeMillis();
+        for (Program p : all) {
+            if (p.isLiveAt(now)) return p;
+        }
+        return null;
+    }
+
+    public static float getLiveProgress(Program p, long nowMs) {
+        if (p == null || p.stopMs <= p.startMs) return 0f;
+        float ratio = (nowMs - p.startMs) / (float) (p.stopMs - p.startMs);
+        return Math.max(0f, Math.min(1f, ratio));
+    }
+
     public Program getLiveProgramForChannel(String channelName) {
         if (channelName == null || channelName.isEmpty()) return null;
         String key = normalizeChannelName(channelName);
@@ -273,10 +332,14 @@ public class EpgStore {
             saveEpgUrls(urls);
         }
         Set<String> wantedNorms = new HashSet<>();
+        Set<String> wantedIds = new HashSet<>();
         if (knownChannels != null) {
             for (IptvStore.Channel ch : knownChannels) {
                 String n = normalizeChannelName(ch.name);
                 if (!n.isEmpty()) wantedNorms.add(n);
+                if (ch.tvgId != null && !ch.tvgId.trim().isEmpty()) {
+                    wantedIds.add(normalizeTvgId(ch.tvgId));
+                }
             }
         }
 
@@ -286,10 +349,10 @@ public class EpgStore {
 
         Map<String, List<Program>> merged = new LinkedHashMap<>();
         for (String url : urls) {
-            fetchAndParseXmltv(url, wantedNorms, minTime, maxTime, merged);
+            fetchAndParseXmltv(url, wantedNorms, wantedIds, minTime, maxTime, merged);
         }
         if (merged.isEmpty() && urls.contains(DEFAULT_INDIA_EPG_URL)) {
-            fetchAndParseXmltv(FALLBACK_JIOTV_EPG_URL, wantedNorms, minTime, maxTime, merged);
+            fetchAndParseXmltv(FALLBACK_JIOTV_EPG_URL, wantedNorms, wantedIds, minTime, maxTime, merged);
         }
         if (!merged.isEmpty()) {
             for (List<Program> list : merged.values()) {
@@ -311,7 +374,7 @@ public class EpgStore {
     }
 
     private void fetchAndParseXmltv(
-            String urlStr, Set<String> wantedNorms, long minTime, long maxTime,
+            String urlStr, Set<String> wantedNorms, Set<String> wantedIds, long minTime, long maxTime,
             Map<String, List<Program>> out) {
         HttpURLConnection conn = null;
         InputStream rawIn = null;
@@ -369,8 +432,13 @@ public class EpgStore {
                         String chId = parser.getAttributeValue(null, "channel");
                         String norm = chId != null ? idToNorm.get(chId) : null;
                         if (norm == null && chId != null) {
-                            String direct = normalizeChannelName(chId);
-                            if (wantedNorms.isEmpty() || wantedNorms.contains(direct)) norm = direct;
+                            String idLo = normalizeTvgId(chId);
+                            if (wantedIds.contains(idLo)) {
+                                norm = "id:" + idLo;
+                            } else {
+                                String direct = normalizeChannelName(chId);
+                                if (wantedNorms.isEmpty() || wantedNorms.contains(direct)) norm = direct;
+                            }
                         }
                         if (norm != null) {
                             long sMs = parseXmltvTime(parser.getAttributeValue(null, "start"));

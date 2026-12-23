@@ -1,4 +1,3 @@
-• IPTV Broadcast Studio: Redesigned live TV hero banner, scrollable toolbar, styled JSON/M3U Sources Manager, and add/edit/delete channel links.
-• Sound Lab Headphone Tuning: Live wired/Bluetooth output detection with one-tap Balanced IEM, Vocal Clear, Cinema 7.1, Deep Bass, and Late Night presets plus anti-clip limiter.
-• Minimal Icon-Only Mode & Music Contrast: True symbol-only monochrome player controls when enabled and stronger adaptive dark scrim over bright cover art.
-• Android TV D-pad Navigation (Beta): Improved focus rings, fixed DPAD_LEFT/RIGHT grid hijacking, and non-trapping Settings switches.
+• JioTV-Style Compact IPTV: Ultra-compact 2-row header with India / Global switcher (India only by default; Global loads full iptv-org world catalog).
+• Live EPG Now-Playing & Progress Bars: Pre-configured JioTV & Indian XMLTV EPG feeds (avkb.short.gy/jioepg.xml.gz & epg.xml.gz) with exact tvg-id matching and automatic x-tvg-url header import.
+• Settings IPTV Manager: Import local .m3u/.json files, manage source URLs, edit EPG URLs, add custom channels, verify streams, and open OTT EPG web guide directly from Settings → Live IPTV.

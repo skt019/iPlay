@@ -33,14 +33,16 @@ import java.util.Set;
  */
 public class SettingsActivity extends Activity {
     private static final int REQ_DELETE_MEDIA = 3101;
-    private static final int CAT_HOME = 0;
+    private static final int REQ_IMPORT_M3U = 3102;
+    public static final String EXTRA_OPEN_CATEGORY = "open_category";
+    public static final int CAT_HOME = 0;
     private static final int CAT_SOUND_LAB = 1;
     private static final int CAT_UI_THEMES = 2;
     private static final int CAT_VIDEO = 3;
     private static final int CAT_GESTURES = 4;
     private static final int CAT_LIBRARY = 5;
     private static final int CAT_STORAGE_BATTERY = 6;
-    private static final int CAT_IPTV = 7;
+    public static final int CAT_IPTV = 7;
     private static final int CAT_UPDATES = 8;
 
     private SettingsStore settings;
@@ -61,6 +63,8 @@ public class SettingsActivity extends Activity {
         AppLang.applyLocale(this);
         atmosEngine = new DolbyAudioEngine(this);
         iptvStore = new IptvStore(this);
+        int openCat = getIntent() != null ? getIntent().getIntExtra(EXTRA_OPEN_CATEGORY, CAT_HOME) : CAT_HOME;
+        if (openCat >= CAT_HOME && openCat <= CAT_UPDATES) currentCategory = openCat;
         buildUi();
     }
 
@@ -735,33 +739,128 @@ public class SettingsActivity extends Activity {
                         }
                     });
         } else if (currentCategory == CAT_IPTV) {
-            addSectionHeader("Live IPTV (India & Custom M3U)");
+            addSectionHeader("Live IPTV Studio (Sources & M3U)");
             String curIptvUrl = iptvStore.getPrimaryUrl();
             int iptvCount = iptvStore.getTotalChannelCount();
+            int srcCount = iptvStore.getSourceUrls().size();
+            addActionRow("📂 Import M3U / JSON File",
+                    "Load any local .m3u, .m3u8, or .json playlist file directly from your phone",
+                    new Runnable() {
+                        @Override public void run() { openLocalM3uPicker(); }
+                    });
+            addActionRow("⚙ Edit / Add IPTV Source URL(s)",
+                    srcCount + " source(s) • " + iptvCount + " channels"
+                            + (curIptvUrl.isEmpty() ? " • No URL set" : ""),
+                    new Runnable() {
+                        @Override public void run() { showEditIptvUrlDialog(); }
+                    });
+            addActionRow("＋ Add Custom Channel / Link",
+                    "Add a single stream URL (.m3u8 / .m3u / http) with name, group & logo",
+                    new Runnable() {
+                        @Override public void run() { showAddCustomChannelDialog(); }
+                    });
             addActionRow("🌐 Play Stream / IPTV URL Directly",
                     "Enter any HTTP/HTTPS/RTSP/M3U8 video or audio stream link to play",
                     new Runnable() {
                         @Override public void run() { showPlayStreamUrlDialog(); }
                     });
-            addActionRow("Edit IPTV Source URL(s)",
-                    (curIptvUrl.isEmpty() ? "No URL set (Deleted)" : curIptvUrl) + " • " + iptvCount + " channels",
-                    new Runnable() {
-                        @Override public void run() { showEditIptvUrlDialog(); }
+            addSectionHeader("Region & Sync");
+            final String[] regionLabels = {"🇮🇳 India Only", "🌍 Global (All Channels)"};
+            int curRegIdx = iptvStore.isIndiaMode() ? 0 : 1;
+            addChoiceRow("IPTV Region Filter",
+                    regionLabels[curRegIdx], regionLabels,
+                    new ChoiceCb() {
+                        @Override public void onPicked(int idx, String val) {
+                            iptvStore.setRegionFilter(idx == 1 ? IptvStore.REGION_GLOBAL : IptvStore.REGION_INDIA);
+                            if (idx == 1) {
+                                Toast.makeText(SettingsActivity.this,
+                                        "Fetching global channels from iptv-org…", Toast.LENGTH_SHORT).show();
+                                new Thread(new Runnable() {
+                                    @Override public void run() {
+                                        final IptvStore.SyncResult res = iptvStore.syncGlobalIndexSync();
+                                        runOnUiThread(new Runnable() {
+                                            @Override public void run() {
+                                                if (isFinishing() || isDestroyed()) return;
+                                                populateSettings();
+                                                Toast.makeText(SettingsActivity.this, res.message, Toast.LENGTH_LONG).show();
+                                            }
+                                        });
+                                    }
+                                }).start();
+                            } else {
+                                populateSettings();
+                            }
+                        }
                     });
-            addActionRow("Update Indian IPTV Channels",
-                    "Reload bundled Indian playlist & configured custom M3U URLs",
+            addActionRow("↻ Sync / Update IPTV Channels Now",
+                    "Fetch latest free-to-air Indian channels & configured custom M3U/JSON URLs",
                     new Runnable() {
                         @Override public void run() { runIptvSyncInSettings(); }
                     });
-            addActionRow("Restore Bundled IPTV Playlist (" + iptvCount + " Channels)",
-                    "Complete Indian IPTV playlist (Discovery, Cartoon, Sony SAB, Movies & more)",
+            addActionRow("✓ Verify Working Streams",
+                    "Test cached channels and mark live vs offline streams",
+                    new Runnable() {
+                        @Override public void run() { runIptvVerifyInSettings(); }
+                    });
+            addSwitchRow("Show Working Streams Only",
+                    "Hide channels marked offline when browsing IPTV",
+                    iptvStore.isWorkingOnlyFilter(), new SwitchCb() {
+                        @Override public void onToggle(boolean on) {
+                            iptvStore.setWorkingOnlyFilter(on);
+                        }
+                    });
+            addSectionHeader("EPG TV Guide (XMLTV)");
+            final EpgStore epgStoreSettings = new EpgStore(this);
+            addActionRow("📅 Edit EPG XMLTV URL(s)",
+                    epgStoreSettings.getEpgUrls().size() + " source(s) • JioTV & India XMLTV (.xml / .xml.gz)",
+                    new Runnable() {
+                        @Override public void run() { showEditEpgUrlsDialog(epgStoreSettings); }
+                    });
+            addActionRow("↻ Sync EPG TV Guide Now",
+                    epgStoreSettings.hasProgramsCached()
+                            ? "Update live show titles & progress bars from avkb.short.gy / mitthu786"
+                            : "Download live Indian TV guide (JioTV & full XMLTV)",
+                    new Runnable() {
+                        @Override public void run() {
+                            Toast.makeText(SettingsActivity.this, "Syncing EPG TV Guide…", Toast.LENGTH_SHORT).show();
+                            new Thread(new Runnable() {
+                                @Override public void run() {
+                                    final int cnt = epgStoreSettings.syncEpgFromSources(
+                                            iptvStore.getChannelsOrdered("All", "", false));
+                                    runOnUiThread(new Runnable() {
+                                        @Override public void run() {
+                                            if (isFinishing() || isDestroyed()) return;
+                                            populateSettings();
+                                            Toast.makeText(SettingsActivity.this,
+                                                    cnt > 0 ? ("EPG synced: " + cnt + " programmes")
+                                                            : "Could not load EPG right now",
+                                                    Toast.LENGTH_LONG).show();
+                                        }
+                                    });
+                                }
+                            }).start();
+                        }
+                    });
+            addActionRow("🌐 Open OTT EPG Guide Web",
+                    "Browse tsneh-tvepg.vercel.app (XMLTV EPG & resources)",
+                    new Runnable() {
+                        @Override public void run() {
+                            try {
+                                startActivity(new Intent(Intent.ACTION_VIEW,
+                                        Uri.parse(EpgStore.OTT_EPG_WEB_URL)));
+                            } catch (Throwable ignored) {}
+                        }
+                    });
+            addSectionHeader("Defaults & Reset");
+            addActionRow("↩ Restore Default Indian Free-to-Air Sources",
+                    "Official iptv-org India + Hindi, Tamil, Telugu, Bengali, Marathi, Punjabi, Sports & more",
                     new Runnable() {
                         @Override public void run() {
                             iptvStore.restoreDefaultIndiaSource();
                             runIptvSyncInSettings();
                         }
                     });
-            addActionRow("Delete IPTV URL & Channels",
+            addActionRow("🗑 Delete IPTV URL & Channels",
                     "Remove saved IPTV M3U URL and clear channel list cleanly",
                     new Runnable() {
                         @Override public void run() { confirmDeleteIptvSettings(); }
@@ -1019,6 +1118,137 @@ public class SettingsActivity extends Activity {
                 })
                 .setNegativeButton("Cancel", null)
                 .show();
+    }
+
+    private void openLocalM3uPicker() {
+        try {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("*/*");
+            startActivityForResult(intent, REQ_IMPORT_M3U);
+        } catch (Throwable t) {
+            Toast.makeText(this, "No file picker available", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void showAddCustomChannelDialog() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = UiHelper.dp(this, 16);
+        box.setPadding(pad, UiHelper.dp(this, 8), pad, 0);
+
+        final EditText nameEt = new EditText(this);
+        nameEt.setHint("Channel name");
+        nameEt.setTextColor(UiHelper.TEXT_PRIMARY);
+        nameEt.setHintTextColor(UiHelper.TEXT_SECONDARY);
+        box.addView(nameEt);
+
+        final EditText urlEt = new EditText(this);
+        urlEt.setHint("Stream URL (.m3u8 / .m3u / http)");
+        urlEt.setTextColor(UiHelper.TEXT_PRIMARY);
+        urlEt.setHintTextColor(UiHelper.TEXT_SECONDARY);
+        box.addView(urlEt);
+
+        final EditText groupEt = new EditText(this);
+        groupEt.setHint("Category (e.g. Sports, News, Movies)");
+        groupEt.setText("General");
+        groupEt.setTextColor(UiHelper.TEXT_PRIMARY);
+        groupEt.setHintTextColor(UiHelper.TEXT_SECONDARY);
+        box.addView(groupEt);
+
+        final EditText logoEt = new EditText(this);
+        logoEt.setHint("Logo URL (optional)");
+        logoEt.setTextColor(UiHelper.TEXT_PRIMARY);
+        logoEt.setHintTextColor(UiHelper.TEXT_SECONDARY);
+        box.addView(logoEt);
+
+        new AlertDialog.Builder(this)
+                .setTitle("＋ Add Custom Channel / Link")
+                .setView(box)
+                .setPositiveButton("Add Channel", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        String url = urlEt.getText() != null ? urlEt.getText().toString().trim() : "";
+                        if (url.isEmpty() || !url.contains("://")) {
+                            Toast.makeText(SettingsActivity.this, "Enter a valid stream URL", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        IptvStore.Channel ch = new IptvStore.Channel();
+                        String nm = nameEt.getText() != null ? nameEt.getText().toString().trim() : "";
+                        String grp = groupEt.getText() != null ? groupEt.getText().toString().trim() : "General";
+                        ch.name = nm.isEmpty() ? "Live Channel" : nm;
+                        ch.url = url;
+                        ch.group = grp.isEmpty() ? "General" : grp;
+                        ch.logo = logoEt.getText() != null ? logoEt.getText().toString().trim() : "";
+                        iptvStore.upsertCustomChannel(ch, null);
+                        populateSettings();
+                        Toast.makeText(SettingsActivity.this, "Added: " + ch.name, Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void showEditEpgUrlsDialog(final EpgStore epgStoreSettings) {
+        final EditText et = new EditText(this);
+        List<String> urls = epgStoreSettings.getEpgUrls();
+        StringBuilder cur = new StringBuilder();
+        for (int i = 0; i < urls.size(); i++) {
+            if (i > 0) cur.append("\n");
+            cur.append(urls.get(i));
+        }
+        et.setText(cur.toString());
+        et.setHint(EpgStore.DEFAULT_INDIA_EPG_URL);
+        et.setMinLines(3);
+        et.setMaxLines(6);
+        et.setTextColor(UiHelper.TEXT_PRIMARY);
+        et.setHintTextColor(UiHelper.TEXT_SECONDARY);
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setPadding(UiHelper.dp(this, 16), UiHelper.dp(this, 10), UiHelper.dp(this, 16), 0);
+        wrap.addView(et, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        new AlertDialog.Builder(this)
+                .setTitle("📅 Edit EPG XMLTV URL(s)")
+                .setMessage("One .xml or .xml.gz EPG URL per line.")
+                .setView(wrap)
+                .setPositiveButton("Save", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        String raw = et.getText() != null ? et.getText().toString().trim() : "";
+                        List<String> next = new ArrayList<>();
+                        for (String ln : raw.split("[\\r\\n]+")) {
+                            String t = ln.trim();
+                            if (!t.isEmpty()) next.add(t);
+                        }
+                        epgStoreSettings.saveEpgUrls(next);
+                        populateSettings();
+                        Toast.makeText(SettingsActivity.this,
+                                "Saved " + next.size() + " EPG source(s)", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNeutralButton("Defaults", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        epgStoreSettings.restoreDefaultEpgUrls();
+                        populateSettings();
+                        Toast.makeText(SettingsActivity.this, "Default JioTV EPG URLs restored", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void runIptvVerifyInSettings() {
+        Toast.makeText(this, "Verifying IPTV streams…", Toast.LENGTH_SHORT).show();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final IptvStore.SyncResult res = iptvStore.verifyLiveChannelsSync(null);
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing() || isDestroyed()) return;
+                        populateSettings();
+                        Toast.makeText(SettingsActivity.this, res.message, Toast.LENGTH_LONG).show();
+                    }
+                });
+            }
+        }).start();
     }
 
     private void runIptvSyncInSettings() {
@@ -1338,6 +1568,33 @@ public class SettingsActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_IMPORT_M3U && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            final Uri fileUri = data.getData();
+            Toast.makeText(this, "Importing playlist file…", Toast.LENGTH_SHORT).show();
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    StringBuilder sb = new StringBuilder();
+                    try (java.io.InputStream is = getContentResolver().openInputStream(fileUri);
+                         java.io.BufferedReader br = new java.io.BufferedReader(
+                                 new java.io.InputStreamReader(is, "UTF-8"))) {
+                        String ln;
+                        while ((ln = br.readLine()) != null) sb.append(ln).append("\n");
+                    } catch (Throwable ignored) {}
+                    final int added = iptvStore.importPlaylistText(sb.toString(), false);
+                    runOnUiThread(new Runnable() {
+                        @Override public void run() {
+                            if (isFinishing() || isDestroyed()) return;
+                            populateSettings();
+                            Toast.makeText(SettingsActivity.this,
+                                    added > 0 ? ("Imported " + added + " channels!")
+                                            : "No valid M3U/JSON channels found in file",
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    });
+                }
+            }).start();
+            return;
+        }
         if (requestCode == REQ_DELETE_MEDIA) {
             if (resultCode == RESULT_OK) {
                 MediaRepository.purgeItemsFromPlaylists(this, pendingDeleteItems);

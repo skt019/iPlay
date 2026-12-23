@@ -2334,152 +2334,69 @@ public class MainActivity extends Activity {
         } else if (activeTab == TAB_IPTV) {
             int favCount = iptvStore.getFavouriteUrls().size();
             int totalCh = iptvStore.getTotalChannelCount();
-            int srcCount = iptvStore.getSourceUrls().size();
-            // Professional Broadcast-Studio IPTV Hero Card
-            LinearLayout hero = new LinearLayout(this);
-            hero.setOrientation(LinearLayout.VERTICAL);
             boolean isLight = UiHelper.isLightTheme(this);
-            hero.setBackground(UiHelper.makeGradientCard(
-                    this,
-                    isLight ? Color.parseColor("#E0F2FE") : Color.parseColor("#0B162C"),
-                    isLight ? Color.parseColor("#EDE9FE") : Color.parseColor("#161130"),
-                    UiHelper.withAlpha(Color.parseColor("#38BDF8"), isLight ? 140 : 120),
-                    1, 18));
-            hero.setElevation(UiHelper.dp(this, 4));
-            hero.setPadding(UiHelper.dp(this, 13), UiHelper.dp(this, 12),
-                    UiHelper.dp(this, 13), UiHelper.dp(this, 11));
 
-            LinearLayout heroTop = new LinearLayout(this);
-            heroTop.setOrientation(LinearLayout.HORIZONTAL);
-            heroTop.setGravity(Gravity.CENTER_VERTICAL);
-
-            TextView badgeLive = UiHelper.makeBadge(this, "● LIVE TV STUDIO",
-                    Color.parseColor("#7F1D1D"), Color.parseColor("#FCA5A5"));
-            badgeLive.setTextSize(9.5f);
-            badgeLive.setPadding(UiHelper.dp(this, 8), UiHelper.dp(this, 3),
-                    UiHelper.dp(this, 8), UiHelper.dp(this, 3));
-            heroTop.addView(badgeLive);
-
-            View hSpacer = new View(this);
-            hSpacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
-            heroTop.addView(hSpacer);
-
-            TextView srcPill = UiHelper.makeBadge(this,
-                    srcCount + (srcCount == 1 ? " Source" : " Sources") + " • JSON/M3U",
-                    UiHelper.withAlpha(Color.parseColor("#0284C7"), isLight ? 36 : 75),
-                    isLight ? Color.parseColor("#0369A1") : Color.parseColor("#7DD3FC"));
-            srcPill.setTextSize(9.2f);
-            srcPill.setPadding(UiHelper.dp(this, 7), UiHelper.dp(this, 3),
-                    UiHelper.dp(this, 7), UiHelper.dp(this, 3));
-            heroTop.addView(srcPill);
-            hero.addView(heroTop);
-
-            LinearLayout heroMid = new LinearLayout(this);
-            heroMid.setOrientation(LinearLayout.HORIZONTAL);
-            heroMid.setGravity(Gravity.CENTER_VERTICAL);
-            LinearLayout.LayoutParams hmLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            hmLp.topMargin = UiHelper.dp(this, 8);
-            heroMid.setLayoutParams(hmLp);
-
-            TextView heroIcon = new TextView(this);
-            heroIcon.setText("📺");
-            heroIcon.setTextSize(20);
-            heroIcon.setGravity(Gravity.CENTER);
-            heroIcon.setBackground(UiHelper.makeGradientPill(
-                    this,
-                    UiHelper.withAlpha(Color.parseColor("#0EA5E9"), 85),
-                    UiHelper.withAlpha(Color.parseColor("#7C3AED"), 85),
-                    UiHelper.withAlpha(Color.parseColor("#38BDF8"), 180), 13));
-            heroIcon.setLayoutParams(new LinearLayout.LayoutParams(
-                    UiHelper.dp(this, 44), UiHelper.dp(this, 44)));
-            heroMid.addView(heroIcon);
-
-            LinearLayout heroText = new LinearLayout(this);
-            heroText.setOrientation(LinearLayout.VERTICAL);
-            LinearLayout.LayoutParams htLp = new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            htLp.leftMargin = UiHelper.dp(this, 11);
-            heroText.setLayoutParams(htLp);
-
-            TextView heroTitle = new TextView(this);
-            heroTitle.setText("iPlay Live Broadcast");
-            heroTitle.setTextColor(UiHelper.TEXT_PRIMARY);
-            heroTitle.setTextSize(16.5f);
-            heroTitle.setTypeface(null, Typeface.BOLD);
-            heroText.addView(heroTitle);
-
-            TextView heroSub = new TextView(this);
-            heroSub.setText(totalCh + " channels • Sports & Live Cricket • EPG • HD Stream");
-            heroSub.setTextColor(isLight ? Color.parseColor("#334155") : Color.parseColor("#94A3B8"));
-            heroSub.setTextSize(11.2f);
-            heroSub.setSingleLine(true);
-            heroSub.setEllipsize(TextUtils.TruncateAt.END);
-            heroText.addView(heroSub);
-            heroMid.addView(heroText);
-            hero.addView(heroMid);
-
-            LinearLayout heroCtas = new LinearLayout(this);
-            heroCtas.setOrientation(LinearLayout.HORIZONTAL);
-            LinearLayout.LayoutParams hcLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            hcLp.topMargin = UiHelper.dp(this, 10);
-            heroCtas.setLayoutParams(hcLp);
-
-            TextView addLinkCta = UiHelper.makePill(this, "＋ Add Link", true);
-            addLinkCta.setGravity(Gravity.CENTER);
-            addLinkCta.setTextSize(11f);
-            addLinkCta.setMinHeight(UiHelper.dp(this, 36));
-            LinearLayout.LayoutParams c1Lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            c1Lp.rightMargin = UiHelper.dp(this, 6);
-            addLinkCta.setLayoutParams(c1Lp);
-            UiHelper.attachTvFocusHighlight(addLinkCta, 18);
-            addLinkCta.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { showAddOrEditIptvChannelDialog(null); }
-            });
-            heroCtas.addView(addLinkCta);
-
-            TextView sourcesCta = UiHelper.makePill(this, "⚙ Sources", false);
-            sourcesCta.setGravity(Gravity.CENTER);
-            sourcesCta.setTextSize(11f);
-            sourcesCta.setMinHeight(UiHelper.dp(this, 36));
-            LinearLayout.LayoutParams c2Lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            c2Lp.rightMargin = UiHelper.dp(this, 6);
-            sourcesCta.setLayoutParams(c2Lp);
-            UiHelper.attachTvFocusHighlight(sourcesCta, 18);
-            sourcesCta.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { showIptvSourcesManagerDialog(); }
-            });
-            heroCtas.addView(sourcesCta);
-
-            TextView syncCta = UiHelper.makePill(this, "🔄 Sync", false);
-            syncCta.setGravity(Gravity.CENTER);
-            syncCta.setTextSize(11f);
-            syncCta.setMinHeight(UiHelper.dp(this, 36));
-            syncCta.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.85f));
-            UiHelper.attachTvFocusHighlight(syncCta, 18);
-            syncCta.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { syncIptvChannelsAsync(false); }
-            });
-            heroCtas.addView(syncCta);
-
-            hero.addView(heroCtas);
-            subHeaderBox.addView(hero);
-
-            // Live / Favourite / TV Guide tabs
+            // Row 1 (JioTV-style ultra-compact): [🇮🇳 India | 🌍 Global] + [Live | ★ | Guide] + ⚙
             LinearLayout modeRow = new LinearLayout(this);
             modeRow.setOrientation(LinearLayout.HORIZONTAL);
+            modeRow.setGravity(Gravity.CENTER_VERTICAL);
             LinearLayout.LayoutParams mrLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            mrLp.topMargin = UiHelper.dp(this, 8);
+            mrLp.topMargin = UiHelper.dp(this, 2);
             modeRow.setLayoutParams(mrLp);
-            TextView liveTab = UiHelper.makePill(this, "Live", !iptvFavOnly && iptvViewMode != 2);
-            liveTab.setMinHeight(UiHelper.dp(this, 40));
-            LinearLayout.LayoutParams lmLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            lmLp.rightMargin = UiHelper.dp(this, 5);
-            liveTab.setLayoutParams(lmLp);
-            liveTab.setGravity(Gravity.CENTER);
-            liveTab.setPadding(0, UiHelper.dp(this, 9), 0, UiHelper.dp(this, 9));
+
+            final boolean isIndia = iptvStore.isIndiaMode();
+            LinearLayout regionWrap = new LinearLayout(this);
+            regionWrap.setOrientation(LinearLayout.HORIZONTAL);
+            regionWrap.setGravity(Gravity.CENTER_VERTICAL);
+            regionWrap.setBackground(UiHelper.borderedRectPx(
+                    this, UiHelper.BG_ELEVATED, Color.argb(120, 225, 29, 72), 1, 13));
+            regionWrap.setPadding(UiHelper.dp(this, 2), UiHelper.dp(this, 2),
+                    UiHelper.dp(this, 2), UiHelper.dp(this, 2));
+            LinearLayout.LayoutParams rwLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rwLp.rightMargin = UiHelper.dp(this, 5);
+            regionWrap.setLayoutParams(rwLp);
+
+            TextView inPill = makeCompactRegionTab("🇮🇳 IN", isIndia);
+            inPill.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    if (iptvStore.isIndiaMode()) return;
+                    iptvStore.setRegionFilter(IptvStore.REGION_INDIA);
+                    iptvCategoryFilter = "All";
+                    rebuildSubHeader();
+                    rebuildVisibleRows();
+                }
+            });
+            regionWrap.addView(inPill);
+
+            TextView glPill = makeCompactRegionTab("🌍 All", !isIndia);
+            glPill.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    if (!iptvStore.isIndiaMode()) return;
+                    iptvStore.setRegionFilter(IptvStore.REGION_GLOBAL);
+                    iptvCategoryFilter = "All";
+                    rebuildSubHeader();
+                    rebuildVisibleRows();
+                    if (iptvStore.getChannelCountForRegion(IptvStore.REGION_GLOBAL)
+                            <= iptvStore.getChannelCountForRegion(IptvStore.REGION_INDIA) + 20) {
+                        syncGlobalIptvAsync();
+                    }
+                }
+            });
+            regionWrap.addView(glPill);
+            modeRow.addView(regionWrap);
+
+            LinearLayout segWrap = new LinearLayout(this);
+            segWrap.setOrientation(LinearLayout.HORIZONTAL);
+            segWrap.setGravity(Gravity.CENTER_VERTICAL);
+            segWrap.setBackground(UiHelper.borderedRectPx(
+                    this, UiHelper.BG_ELEVATED, UiHelper.withAlpha(UiHelper.BORDER_SUBTLE, 160), 1, 13));
+            segWrap.setPadding(UiHelper.dp(this, 2), UiHelper.dp(this, 2),
+                    UiHelper.dp(this, 2), UiHelper.dp(this, 2));
+            segWrap.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView liveTab = makeCompactSegTab("Live", !iptvFavOnly && iptvViewMode != 2);
             liveTab.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     iptvFavOnly = false;
@@ -2489,16 +2406,10 @@ public class MainActivity extends Activity {
                     rebuildVisibleRows();
                 }
             });
-            modeRow.addView(liveTab);
+            segWrap.addView(liveTab);
 
-            String favTabLabel = favCount > 0 ? ("Favourite (" + favCount + ")") : "Favourite";
-            TextView favTab = UiHelper.makePill(this, favTabLabel, iptvFavOnly && iptvViewMode != 2);
-            favTab.setMinHeight(UiHelper.dp(this, 40));
-            LinearLayout.LayoutParams fmLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            fmLp.rightMargin = UiHelper.dp(this, 5);
-            favTab.setLayoutParams(fmLp);
-            favTab.setGravity(Gravity.CENTER);
-            favTab.setPadding(0, UiHelper.dp(this, 9), 0, UiHelper.dp(this, 9));
+            String favTabLabel = favCount > 0 ? ("★ " + favCount) : "★ Fav";
+            TextView favTab = makeCompactSegTab(favTabLabel, iptvFavOnly && iptvViewMode != 2);
             favTab.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     iptvFavOnly = true;
@@ -2508,23 +2419,40 @@ public class MainActivity extends Activity {
                     rebuildVisibleRows();
                 }
             });
-            modeRow.addView(favTab);
+            segWrap.addView(favTab);
 
-            TextView guideTab = UiHelper.makePill(this, "TV Guide", iptvViewMode == 2);
-            guideTab.setMinHeight(UiHelper.dp(this, 40));
-            LinearLayout.LayoutParams gmLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            guideTab.setLayoutParams(gmLp);
-            guideTab.setGravity(Gravity.CENTER);
-            guideTab.setPadding(0, UiHelper.dp(this, 9), 0, UiHelper.dp(this, 9));
+            TextView guideTab = makeCompactSegTab("EPG", iptvViewMode == 2);
             guideTab.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     iptvFavOnly = false;
                     iptvViewMode = 2;
                     rebuildSubHeader();
                     rebuildVisibleRows();
+                    if (!epgStore.hasProgramsCached()) {
+                        syncEpgAsync();
+                    }
                 }
             });
-            modeRow.addView(guideTab);
+            segWrap.addView(guideTab);
+            modeRow.addView(segWrap);
+
+            TextView gearBtn = new TextView(this);
+            gearBtn.setText("⚙");
+            gearBtn.setTextColor(UiHelper.TEXT_PRIMARY);
+            gearBtn.setTextSize(13f);
+            gearBtn.setGravity(Gravity.CENTER);
+            gearBtn.setBackground(UiHelper.borderedRectPx(
+                    this, UiHelper.BG_ELEVATED, UiHelper.withAlpha(Color.parseColor("#E11D48"), 130), 1, 14));
+            LinearLayout.LayoutParams gbLp = new LinearLayout.LayoutParams(
+                    UiHelper.dp(this, 29), UiHelper.dp(this, 27));
+            gbLp.leftMargin = UiHelper.dp(this, 5);
+            gearBtn.setLayoutParams(gbLp);
+            gearBtn.setContentDescription("Open IPTV Settings, M3U file, EPG & source URLs");
+            UiHelper.attachTvFocusHighlight(gearBtn, 14);
+            gearBtn.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { openIptvSettingsScreen(); }
+            });
+            modeRow.addView(gearBtn);
             subHeaderBox.addView(modeRow);
 
             if (iptvViewMode == 2) {
@@ -2533,11 +2461,10 @@ public class MainActivity extends Activity {
                 epgBar.setGravity(Gravity.CENTER_VERTICAL);
                 LinearLayout.LayoutParams ebLp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                ebLp.topMargin = UiHelper.dp(this, 8);
+                ebLp.topMargin = UiHelper.dp(this, 4);
                 epgBar.setLayoutParams(ebLp);
 
-                TextView dayChip = UiHelper.makePill(this, epgDayOffset == 0 ? "📅 Today ▾" : "📅 Tomorrow ▾", false);
-                dayChip.setTextSize(11f);
+                TextView dayChip = makeMiniChip(epgDayOffset == 0 ? "Today ▾" : "Tomorrow ▾", false);
                 dayChip.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         epgDayOffset = (epgDayOffset == 0) ? 1 : 0;
@@ -2547,11 +2474,10 @@ public class MainActivity extends Activity {
                 });
                 epgBar.addView(dayChip);
 
-                TextView nowChip = UiHelper.makePill(this, "🕒 Now", epgLiveOnly);
-                nowChip.setTextSize(11f);
+                TextView nowChip = makeMiniChip("Now", epgLiveOnly);
                 LinearLayout.LayoutParams ncLp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                ncLp.leftMargin = UiHelper.dp(this, 6);
+                ncLp.leftMargin = UiHelper.dp(this, 5);
                 nowChip.setLayoutParams(ncLp);
                 nowChip.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) {
@@ -2562,12 +2488,11 @@ public class MainActivity extends Activity {
                 });
                 epgBar.addView(nowChip);
 
-                TextView catBtn = UiHelper.makePill(this,
-                        "All".equalsIgnoreCase(iptvCategoryFilter) ? "All channels ▾" : iptvCategoryFilter + " ▾", false);
-                catBtn.setTextSize(11f);
+                TextView catBtn = makeMiniChip(
+                        "All".equalsIgnoreCase(iptvCategoryFilter) ? "All ▾" : iptvCategoryFilter + " ▾", false);
                 LinearLayout.LayoutParams cbLp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                cbLp.leftMargin = UiHelper.dp(this, 6);
+                cbLp.leftMargin = UiHelper.dp(this, 5);
                 catBtn.setLayoutParams(cbLp);
                 catBtn.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) { showEpgCategoryPicker(); }
@@ -2579,13 +2504,13 @@ public class MainActivity extends Activity {
                 epgBar.addView(sp);
 
                 TextView addEpgBtn = new TextView(this);
-                addEpgBtn.setText(epgSyncing ? "Syncing…" : (epgStore.hasProgramsCached() ? "🔄 EPG" : "Add EPG"));
+                addEpgBtn.setText(epgSyncing ? "Syncing…" : (epgStore.hasProgramsCached() ? "↻ EPG" : "+ EPG"));
                 addEpgBtn.setTextColor(Color.parseColor("#042F2E"));
-                addEpgBtn.setTextSize(11f);
+                addEpgBtn.setTextSize(9.8f);
                 addEpgBtn.setTypeface(null, Typeface.BOLD);
-                addEpgBtn.setPadding(UiHelper.dp(this, 12), UiHelper.dp(this, 7),
-                        UiHelper.dp(this, 12), UiHelper.dp(this, 7));
-                addEpgBtn.setBackground(UiHelper.roundRectPx(this, Color.parseColor("#6EE7B7"), 18));
+                addEpgBtn.setPadding(UiHelper.dp(this, 9), UiHelper.dp(this, 4),
+                        UiHelper.dp(this, 9), UiHelper.dp(this, 4));
+                addEpgBtn.setBackground(UiHelper.roundRectPx(this, Color.parseColor("#6EE7B7"), 12));
                 addEpgBtn.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) { showAddEpgDialog(); }
                 });
@@ -2595,45 +2520,7 @@ public class MainActivity extends Activity {
             }
 
             if (!iptvFavOnly) {
-                // Language selector row (top) — language-wise category browsing
-                HorizontalScrollView langScroll = new HorizontalScrollView(this);
-                langScroll.setHorizontalScrollBarEnabled(false);
-                LinearLayout.LayoutParams lsLp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                lsLp.topMargin = UiHelper.dp(this, 6);
-                langScroll.setLayoutParams(lsLp);
-                LinearLayout langChips = new LinearLayout(this);
-                langChips.setOrientation(LinearLayout.HORIZONTAL);
-                langChips.setPadding(0, UiHelper.dp(this, 2), 0, UiHelper.dp(this, 2));
-                final String curLang = iptvStore.getLanguageFilter();
-                java.util.List<String> langs = new java.util.ArrayList<>();
-                langs.add(IptvStore.LANG_ALL);
-                for (String l : iptvStore.getAvailableLanguages()) {
-                    if (!langs.contains(l)) langs.add(l);
-                }
-                for (int i = 0; i < langs.size(); i++) {
-                    final String langName = langs.get(i);
-                    boolean sel = curLang.equalsIgnoreCase(langName);
-                    String lbl = IptvStore.LANG_ALL.equals(langName) ? "🌐 All Lang" : ("🌐 " + langName);
-                    TextView p = UiHelper.makePill(this, lbl, sel);
-                    p.setTextSize(10f);
-                    p.setMinHeight(UiHelper.dp(this, 36));
-                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    if (i > 0) lp.leftMargin = UiHelper.dp(this, 6);
-                    p.setLayoutParams(lp);
-                    p.setOnClickListener(new View.OnClickListener() {
-                        @Override public void onClick(View v) {
-                            iptvStore.setLanguageFilter(langName);
-                            rebuildSubHeader();
-                            rebuildVisibleRows();
-                        }
-                    });
-                    langChips.addView(p);
-                }
-                langScroll.addView(langChips);
-                subHeaderBox.addView(langScroll);
-
+                // Row 2: Single ultra-compact strip: [🌐 Lang ▾] [Categories] [All] [🏆 Sports] [News] ...
                 HorizontalScrollView catScroll = new HorizontalScrollView(this);
                 catScroll.setHorizontalScrollBarEnabled(false);
                 LinearLayout.LayoutParams csLp = new LinearLayout.LayoutParams(
@@ -2642,7 +2529,16 @@ public class MainActivity extends Activity {
                 catScroll.setLayoutParams(csLp);
                 LinearLayout chips = new LinearLayout(this);
                 chips.setOrientation(LinearLayout.HORIZONTAL);
-                chips.setPadding(0, UiHelper.dp(this, 4), 0, UiHelper.dp(this, 4));
+                chips.setGravity(Gravity.CENTER_VERTICAL);
+                chips.setPadding(0, UiHelper.dp(this, 1), 0, UiHelper.dp(this, 1));
+
+                final String curLang = iptvStore.getLanguageFilter();
+                String langLbl = IptvStore.LANG_ALL.equals(curLang) ? "🌐 All ▾" : ("🌐 " + curLang + " ▾");
+                TextView langChip = makeMiniChip(langLbl, !IptvStore.LANG_ALL.equals(curLang));
+                langChip.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { showIptvLanguagePickerDialog(); }
+                });
+                chips.addView(langChip);
 
                 List<String> cats = new ArrayList<>();
                 cats.add("__CATEGORIES__");
@@ -2657,18 +2553,12 @@ public class MainActivity extends Activity {
                             ? (iptvViewMode == 0 && "All".equalsIgnoreCase(iptvCategoryFilter))
                             : (iptvViewMode == 1 && cName.equalsIgnoreCase(iptvCategoryFilter));
                     String lbl = isCatsChip ? "Categories"
-                            : ("All".equals(cName) ? "All Channels"
-                            : ("Sports".equalsIgnoreCase(cName) ? "🏆 Sports • 🏏 Live Cricket" : cName));
-                    TextView p = UiHelper.makePill(this, lbl, selected);
-                    p.setTextSize(10.5f);
-                    p.setMinHeight(UiHelper.dp(this, 40));
-                    // Sports is the pinned first category; live cricket is pinned inside it.
-                    if ("Sports".equalsIgnoreCase(cName)) {
-                        p.setTypeface(null, Typeface.BOLD);
-                    }
+                            : ("All".equals(cName) ? "All"
+                            : ("Sports".equalsIgnoreCase(cName) ? "🏆 Sports" : cName));
+                    TextView p = makeMiniChip(lbl, selected);
                     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    if (i > 0) lp.leftMargin = UiHelper.dp(this, 6);
+                    lp.leftMargin = UiHelper.dp(this, 4);
                     p.setLayoutParams(lp);
                     p.setOnClickListener(new View.OnClickListener() {
                         @Override public void onClick(View v) {
@@ -2690,113 +2580,23 @@ public class MainActivity extends Activity {
                 subHeaderBox.addView(catScroll);
             } else {
                 TextView hint = new TextView(this);
-                hint.setText("  Tap ☆ on any Live TV channel to add or remove it here");
+                hint.setText("  Tap ☆ on any channel to pin it here");
                 hint.setTextColor(UiHelper.TEXT_SECONDARY);
-                hint.setTextSize(11);
+                hint.setTextSize(10f);
                 LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                hLp.topMargin = UiHelper.dp(this, 6);
+                hLp.topMargin = UiHelper.dp(this, 3);
                 hint.setLayoutParams(hLp);
                 subHeaderBox.addView(hint);
             }
 
-            HorizontalScrollView barScroll = new HorizontalScrollView(this);
-            barScroll.setHorizontalScrollBarEnabled(false);
-            LinearLayout.LayoutParams bsLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            bsLp.topMargin = UiHelper.dp(this, 8);
-            barScroll.setLayoutParams(bsLp);
-
-            LinearLayout bar = new LinearLayout(this);
-            bar.setOrientation(LinearLayout.HORIZONTAL);
-            bar.setGravity(Gravity.CENTER_VERTICAL);
-            bar.setBackground(UiHelper.borderedRectPx(
-                    this, UiHelper.BG_ELEVATED, UiHelper.withAlpha(UiHelper.BORDER_SUBTLE, 180), 1, 14));
-            bar.setElevation(0);
-            bar.setPadding(UiHelper.dp(this, 8), UiHelper.dp(this, 6),
-                    UiHelper.dp(this, 8), UiHelper.dp(this, 6));
-
-            boolean workOnly = iptvStore.isWorkingOnlyFilter();
-            TextView workChip = UiHelper.makePill(this, workOnly ? "✓ Working" : "All Streams", workOnly);
-            workChip.setTextSize(10.5f);
-            workChip.setMinHeight(UiHelper.dp(this, 36));
-            UiHelper.attachTvFocusHighlight(workChip, 16);
-            workChip.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    iptvStore.setWorkingOnlyFilter(!iptvStore.isWorkingOnlyFilter());
-                    rebuildSubHeader();
-                    rebuildVisibleRows();
-                }
-            });
-            bar.addView(workChip);
-
-            TextView infoTv = new TextView(this);
-            int total = iptvStore.getTotalChannelCount();
-            boolean hasSrc = !iptvStore.getSourceUrls().isEmpty();
-            infoTv.setText(hasSrc ? ("   ● " + total + " Live   ") : "   No URL   ");
-            infoTv.setTextColor(hasSrc ? Color.parseColor("#34D399") : UiHelper.TEXT_SECONDARY);
-            infoTv.setTextSize(10.8f);
-            infoTv.setTypeface(null, Typeface.BOLD);
-            infoTv.setSingleLine(true);
-            bar.addView(infoTv);
-
-            TextView verifyBtn = UiHelper.makePill(this, "✓ Verify", false);
-            verifyBtn.setTextSize(10.5f);
-            verifyBtn.setMinHeight(UiHelper.dp(this, 36));
-            UiHelper.attachTvFocusHighlight(verifyBtn, 16);
-            verifyBtn.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { verifyIptvChannelsAsync(); }
-            });
-            bar.addView(verifyBtn);
-
-            TextView syncBtn = UiHelper.makePill(this, "↻ Sync", true);
-            syncBtn.setTextSize(10.5f);
-            syncBtn.setMinHeight(UiHelper.dp(this, 36));
-            LinearLayout.LayoutParams syLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            syLp.leftMargin = UiHelper.dp(this, 6);
-            syncBtn.setLayoutParams(syLp);
-            UiHelper.attachTvFocusHighlight(syncBtn, 16);
-            syncBtn.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { syncIptvChannelsAsync(false); }
-            });
-            bar.addView(syncBtn);
-
-            TextView srcBtn = UiHelper.makePill(this, "⚙ Sources", false);
-            srcBtn.setTextSize(10.5f);
-            srcBtn.setMinHeight(UiHelper.dp(this, 36));
-            LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            sLp.leftMargin = UiHelper.dp(this, 6);
-            srcBtn.setLayoutParams(sLp);
-            UiHelper.attachTvFocusHighlight(srcBtn, 16);
-            srcBtn.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { showQuickIptvUrlDialog(); }
-            });
-            bar.addView(srcBtn);
-
-            TextView addBtn = UiHelper.makePill(this, "＋ Link", false);
-            addBtn.setTextSize(10.5f);
-            addBtn.setMinHeight(UiHelper.dp(this, 36));
-            LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            aLp.leftMargin = UiHelper.dp(this, 6);
-            addBtn.setLayoutParams(aLp);
-            UiHelper.attachTvFocusHighlight(addBtn, 16);
-            addBtn.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { showAddOrEditIptvChannelDialog(null); }
-            });
-            bar.addView(addBtn);
-            barScroll.addView(bar);
-            subHeaderBox.addView(barScroll);
-
-            List<IptvStore.Channel> recentChs = iptvStore.getRecentChannels(10);
+            List<IptvStore.Channel> recentChs = iptvStore.getRecentChannels(8);
             if (!iptvFavOnly && !recentChs.isEmpty()) {
                 HorizontalScrollView recScroll = new HorizontalScrollView(this);
                 recScroll.setHorizontalScrollBarEnabled(false);
                 LinearLayout.LayoutParams rsLp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                rsLp.topMargin = UiHelper.dp(this, 7);
+                rsLp.topMargin = UiHelper.dp(this, 4);
                 recScroll.setLayoutParams(rsLp);
 
                 LinearLayout recRow = new LinearLayout(this);
@@ -2804,23 +2604,22 @@ public class MainActivity extends Activity {
                 recRow.setGravity(Gravity.CENTER_VERTICAL);
 
                 TextView recLbl = new TextView(this);
-                recLbl.setText("🕒 Recent TV:");
+                recLbl.setText("🕒");
                 recLbl.setTextColor(UiHelper.TEXT_SECONDARY);
-                recLbl.setTextSize(11);
-                recLbl.setTypeface(null, Typeface.BOLD);
+                recLbl.setTextSize(10f);
                 LinearLayout.LayoutParams rlLp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                rlLp.rightMargin = UiHelper.dp(this, 6);
+                rlLp.rightMargin = UiHelper.dp(this, 4);
                 recLbl.setLayoutParams(rlLp);
                 recRow.addView(recLbl);
 
                 for (int i = 0; i < recentChs.size(); i++) {
                     final IptvStore.Channel rc = recentChs.get(i);
-                    TextView pill = UiHelper.makePill(this, "📡 " + rc.name, false);
-                    pill.setTextSize(11);
+                    TextView pill = makeMiniChip(rc.name, false);
+                    pill.setTextSize(9.2f);
                     LinearLayout.LayoutParams rpLp = new LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    if (i > 0) rpLp.leftMargin = UiHelper.dp(this, 5);
+                    if (i > 0) rpLp.leftMargin = UiHelper.dp(this, 4);
                     pill.setLayoutParams(rpLp);
                     pill.setOnClickListener(new View.OnClickListener() {
                         @Override public void onClick(View v) { playIptvChannel(rc); }
@@ -6407,6 +6206,8 @@ public class MainActivity extends Activity {
             TextView logoMono;
             ImageView logoIv;
             TextView nameTv;
+            TextView epgNowTv;
+            android.widget.ProgressBar epgProgBar;
             TextView favBadge;
             TextView liveBadge;
             TextView groupBadge;
@@ -6532,6 +6333,31 @@ public class MainActivity extends Activity {
                 h.nameTv.setLayoutParams(nLp);
                 h.card.addView(h.nameTv);
 
+                // JioTV-style Live EPG Now-Playing show title + crimson progress bar
+                h.epgNowTv = new TextView(MainActivity.this);
+                h.epgNowTv.setTextColor(Color.parseColor("#FDA4AF"));
+                h.epgNowTv.setTextSize(cols == 2 ? 9.2f : 8.2f);
+                h.epgNowTv.setSingleLine(true);
+                h.epgNowTv.setEllipsize(TextUtils.TruncateAt.END);
+                h.epgNowTv.setGravity(Gravity.CENTER_HORIZONTAL);
+                h.epgNowTv.setVisibility(View.GONE);
+                LinearLayout.LayoutParams epLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                epLp.topMargin = UiHelper.dp(MainActivity.this, 2);
+                h.epgNowTv.setLayoutParams(epLp);
+                h.card.addView(h.epgNowTv);
+
+                h.epgProgBar = new android.widget.ProgressBar(MainActivity.this, null, android.R.attr.progressBarStyleHorizontal);
+                h.epgProgBar.setMax(100);
+                h.epgProgBar.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#E11D48")));
+                h.epgProgBar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.argb(60, 255, 255, 255)));
+                h.epgProgBar.setVisibility(View.GONE);
+                LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(MainActivity.this, 3));
+                pbLp.topMargin = UiHelper.dp(MainActivity.this, 2);
+                h.epgProgBar.setLayoutParams(pbLp);
+                h.card.addView(h.epgProgBar);
+
                 h.groupBadge = UiHelper.makeBadge(MainActivity.this, "General",
                         UiHelper.ACCENT_DIM, UiHelper.ACCENT);
                 h.groupBadge.setTextSize(8.5f);
@@ -6562,6 +6388,30 @@ public class MainActivity extends Activity {
                 h.nameTv.setSingleLine(true);
                 h.nameTv.setEllipsize(TextUtils.TruncateAt.END);
                 col.addView(h.nameTv);
+
+                // JioTV-style Live EPG Now-Playing row + thin progress bar (list mode)
+                h.epgNowTv = new TextView(MainActivity.this);
+                h.epgNowTv.setTextColor(Color.parseColor("#FDA4AF"));
+                h.epgNowTv.setTextSize(10.8f);
+                h.epgNowTv.setSingleLine(true);
+                h.epgNowTv.setEllipsize(TextUtils.TruncateAt.END);
+                h.epgNowTv.setVisibility(View.GONE);
+                LinearLayout.LayoutParams epLpL = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                epLpL.topMargin = UiHelper.dp(MainActivity.this, 2);
+                h.epgNowTv.setLayoutParams(epLpL);
+                col.addView(h.epgNowTv);
+
+                h.epgProgBar = new android.widget.ProgressBar(MainActivity.this, null, android.R.attr.progressBarStyleHorizontal);
+                h.epgProgBar.setMax(100);
+                h.epgProgBar.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#E11D48")));
+                h.epgProgBar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.argb(60, 255, 255, 255)));
+                h.epgProgBar.setVisibility(View.GONE);
+                LinearLayout.LayoutParams pbLpL = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(MainActivity.this, 3));
+                pbLpL.topMargin = UiHelper.dp(MainActivity.this, 2);
+                h.epgProgBar.setLayoutParams(pbLpL);
+                col.addView(h.epgProgBar);
 
                 LinearLayout badgeRow = new LinearLayout(MainActivity.this);
                 badgeRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -6637,6 +6487,21 @@ public class MainActivity extends Activity {
                 h.boundChannel = ch;
                 IptvLogoLoader.loadLogo(MainActivity.this, ch.name, ch.logo, h.logoIv, h.logoMono);
                 h.nameTv.setText(ch.name);
+                // Bind JioTV-style Live EPG show title + progress bar if cached
+                if (h.epgNowTv != null && h.epgProgBar != null) {
+                    EpgStore.Program liveProg = epgStore.hasProgramsCached()
+                            ? epgStore.getLiveProgramForChannel(ch) : null;
+                    if (liveProg != null && liveProg.title != null && !liveProg.title.isEmpty()) {
+                        h.epgNowTv.setText("● " + liveProg.title);
+                        h.epgNowTv.setVisibility(View.VISIBLE);
+                        int pct = Math.round(EpgStore.getLiveProgress(liveProg, System.currentTimeMillis()) * 100f);
+                        h.epgProgBar.setProgress(pct);
+                        h.epgProgBar.setVisibility(View.VISIBLE);
+                    } else {
+                        h.epgNowTv.setVisibility(View.GONE);
+                        h.epgProgBar.setVisibility(View.GONE);
+                    }
+                }
                 String channelGroup = ch.group != null && !ch.group.isEmpty() ? ch.group : "Live TV";
                 h.card.setContentDescription("Play " + ch.name + ", " + channelGroup + " channel");
                 h.starBtn.setContentDescription(ch.isFavourite
@@ -7395,6 +7260,140 @@ public class MainActivity extends Activity {
                 });
             }
         });
+    }
+
+    private TextView makeCompactRegionTab(String label, boolean active) {
+        TextView tv = new TextView(this);
+        tv.setText(label);
+        tv.setTextSize(9.5f);
+        tv.setTypeface(null, Typeface.BOLD);
+        tv.setSingleLine(true);
+        tv.setGravity(Gravity.CENTER);
+        tv.setPadding(UiHelper.dp(this, 7), UiHelper.dp(this, 4),
+                UiHelper.dp(this, 7), UiHelper.dp(this, 4));
+        tv.setTextColor(active ? Color.WHITE : UiHelper.TEXT_PRIMARY);
+        tv.setBackground(active
+                ? UiHelper.roundRectPx(this, Color.parseColor("#E11D48"), 11)
+                : null);
+        UiHelper.attachTvFocusHighlight(tv, 11);
+        return tv;
+    }
+
+    private void syncEpgAsync() {
+        if (epgSyncing) return;
+        epgSyncing = true;
+        rebuildSubHeader();
+        Toast.makeText(this, "Syncing JioTV / India XMLTV EPG…", Toast.LENGTH_SHORT).show();
+        bgExecutor.execute(new Runnable() {
+            @Override public void run() {
+                final int count = epgStore.syncEpgFromSources(
+                        iptvStore.getChannelsOrdered("All", "", false));
+                mainHandler.post(new Runnable() {
+                    @Override public void run() {
+                        epgSyncing = false;
+                        if (isFinishing() || isDestroyed()) return;
+                        rebuildSubHeader();
+                        rebuildVisibleRows();
+                        Toast.makeText(MainActivity.this,
+                                count > 0 ? ("Loaded " + count + " EPG programmes")
+                                        : "Could not load EPG right now",
+                                Toast.LENGTH_LONG).show();
+                    }
+                });
+            }
+        });
+    }
+
+    private void syncGlobalIptvAsync() {
+        Toast.makeText(this, "Loading Global channels from iptv-org…", Toast.LENGTH_SHORT).show();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final IptvStore.SyncResult res = iptvStore.syncGlobalIndexSync();
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing() || isDestroyed()) return;
+                        rebuildSubHeader();
+                        rebuildVisibleRows();
+                        Toast.makeText(MainActivity.this, res.message, Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private TextView makeCompactSegTab(String label, boolean active) {
+        TextView tv = new TextView(this);
+        tv.setText(label);
+        tv.setTextSize(10.5f);
+        tv.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
+        tv.setSingleLine(true);
+        tv.setGravity(Gravity.CENTER);
+        tv.setPadding(UiHelper.dp(this, 6), UiHelper.dp(this, 5),
+                UiHelper.dp(this, 6), UiHelper.dp(this, 5));
+        tv.setTextColor(active
+                ? (UiHelper.isLightTheme(this) ? Color.WHITE : UiHelper.BG_DARK)
+                : UiHelper.TEXT_PRIMARY);
+        if (active) {
+            tv.setBackground(UiHelper.roundRectPx(this, UiHelper.ACCENT, 12));
+        } else {
+            tv.setBackground(null);
+        }
+        tv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        UiHelper.attachTvFocusHighlight(tv, 12);
+        return tv;
+    }
+
+    private TextView makeMiniChip(String label, boolean active) {
+        TextView tv = new TextView(this);
+        tv.setText(label);
+        tv.setTextSize(9.8f);
+        tv.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
+        tv.setSingleLine(true);
+        tv.setGravity(Gravity.CENTER);
+        tv.setPadding(UiHelper.dp(this, 9), UiHelper.dp(this, 4),
+                UiHelper.dp(this, 9), UiHelper.dp(this, 4));
+        tv.setTextColor(active
+                ? (UiHelper.isLightTheme(this) ? Color.WHITE : UiHelper.BG_DARK)
+                : UiHelper.TEXT_PRIMARY);
+        tv.setBackground(active
+                ? UiHelper.roundRectPx(this, UiHelper.ACCENT, 13)
+                : UiHelper.borderedRectPx(this, UiHelper.BG_ELEVATED,
+                        UiHelper.withAlpha(UiHelper.BORDER_SUBTLE, 160), 1, 13));
+        UiHelper.attachTvFocusHighlight(tv, 13);
+        return tv;
+    }
+
+    private void openIptvSettingsScreen() {
+        Intent i = new Intent(this, SettingsActivity.class);
+        i.putExtra(SettingsActivity.EXTRA_OPEN_CATEGORY, SettingsActivity.CAT_IPTV);
+        startActivity(i);
+    }
+
+    private void showIptvLanguagePickerDialog() {
+        final List<String> langs = new ArrayList<>();
+        langs.add(IptvStore.LANG_ALL);
+        for (String l : iptvStore.getAvailableLanguages()) {
+            if (!langs.contains(l)) langs.add(l);
+        }
+        String cur = iptvStore.getLanguageFilter();
+        int checked = 0;
+        String[] arr = new String[langs.size()];
+        for (int i = 0; i < langs.size(); i++) {
+            arr[i] = langs.get(i);
+            if (langs.get(i).equalsIgnoreCase(cur)) checked = i;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("🌐 Select IPTV Language")
+                .setSingleChoiceItems(arr, checked, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        iptvStore.setLanguageFilter(langs.get(which));
+                        dialog.dismiss();
+                        rebuildSubHeader();
+                        rebuildVisibleRows();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     private void showQuickIptvUrlDialog() {
