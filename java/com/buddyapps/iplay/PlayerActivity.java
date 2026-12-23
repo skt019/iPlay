@@ -1292,7 +1292,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         if (totalTimeTv != null) totalTimeTv.setText(durStr);
         if (musicTotalTimeTv != null) musicTotalTimeTv.setText(durStr);
         if (musicWaveSeekBar != null) musicWaveSeekBar.setProgress(svc.getCurrentPosition(), dur);
-        if (speedBtn != null) speedBtn.setText(SPEEDS[speedIndex] + "x");
+        if (speedBtn != null) {
+            speedBtn.setContentDescription("Playback speed: " + SPEEDS[speedIndex] + "x");
+            speedBtn.setText(isIconOnlyUi() ? "" : (SPEEDS[speedIndex] + "x"));
+        }
         refreshHeaderState();
         updateModeVisibility();
         updateProgress();
@@ -1520,17 +1523,18 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         });
         musicStageFrame.addView(musicCenterArtCard);
 
-        // Tall bottom fade scrim melting Hero Artwork seamlessly into Info Deck
+        // Tall adaptive dark fade scrim melting Hero Artwork seamlessly into Info Deck (high contrast over bright covers)
         musicBottomScrim = new View(this);
         FrameLayout.LayoutParams scrimLp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 148), Gravity.BOTTOM);
+                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 192), Gravity.BOTTOM);
         musicBottomScrim.setLayoutParams(scrimLp);
+        int scrimBase = UiHelper.blendColor(musicAdaptiveDarkColor, Color.BLACK, 0.28f);
         musicBottomScrim.setBackground(new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{
                         Color.TRANSPARENT,
-                        UiHelper.withAlpha(musicAdaptiveDarkColor, 145),
-                        UiHelper.withAlpha(musicAdaptiveDarkColor, 232),
+                        UiHelper.withAlpha(scrimBase, 115),
+                        UiHelper.withAlpha(scrimBase, 212),
                         musicAdaptiveDarkColor
                 }));
         musicStageFrame.addView(musicBottomScrim);
@@ -2401,14 +2405,18 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         seekRow.addView(totalTimeTv);
 
         aspectBtn = new TextView(this);
-        aspectBtn.setText("⛶ " + ASPECT_LABELS[aspectMode]);
+        final boolean initIconOnly = isIconOnlyUi();
+        aspectBtn.setText(initIconOnly ? "⛶" : ("⛶ " + ASPECT_LABELS[aspectMode]));
+        aspectBtn.setContentDescription("Screen fit and crop: " + ASPECT_LABELS[aspectMode]);
         aspectBtn.setTextColor(Color.WHITE);
-        aspectBtn.setTextSize(11);
+        aspectBtn.setTextSize(initIconOnly ? 13 : 11);
         aspectBtn.setTypeface(null, Typeface.BOLD);
-        aspectBtn.setPadding(UiHelper.dp(this, 8), UiHelper.dp(this, 4),
-                UiHelper.dp(this, 6), UiHelper.dp(this, 4));
+        aspectBtn.setGravity(Gravity.CENTER);
+        aspectBtn.setPadding(UiHelper.dp(this, initIconOnly ? 8 : 8), UiHelper.dp(this, 4),
+                UiHelper.dp(this, initIconOnly ? 8 : 6), UiHelper.dp(this, 4));
         aspectBtn.setBackground(UiHelper.borderedRectPx(
-                this, Color.argb(150, 25, 32, 48), UiHelper.BORDER_SUBTLE, 1, 10));
+                this, Color.argb(140, 20, 26, 40), UiHelper.BORDER_SUBTLE, 1, 10));
+        UiHelper.attachTvFocusHighlight(aspectBtn, 10);
         LinearLayout.LayoutParams asLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         asLp.leftMargin = UiHelper.dp(this, 8);
@@ -3770,12 +3778,13 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         if (musicStageFrame != null) musicStageFrame.setBackgroundColor(darkTone);
         if (musicInfoDeck != null) musicInfoDeck.setBackgroundColor(darkTone);
         if (musicBottomScrim != null) {
+            int scrimBase = UiHelper.blendColor(darkTone, Color.BLACK, 0.28f);
             musicBottomScrim.setBackground(new GradientDrawable(
                     GradientDrawable.Orientation.TOP_BOTTOM,
                     new int[]{
                             Color.TRANSPARENT,
-                            UiHelper.withAlpha(darkTone, 145),
-                            UiHelper.withAlpha(darkTone, 232),
+                            UiHelper.withAlpha(scrimBase, 115),
+                            UiHelper.withAlpha(scrimBase, 212),
                             darkTone
                     }));
         }
@@ -4208,6 +4217,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         tv.setBackground(UiHelper.borderedRectPx(
                 this, Color.argb(150, 16, 24, 42), UiHelper.withAlpha(tintColor, 115), 1, 16));
         setButtonGlyph(tv, glyph, 16, tintColor);
+        UiHelper.attachTvFocusHighlight(tv, 16);
         return tv;
     }
 
@@ -4231,6 +4241,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             tv.setElevation(UiHelper.dp(this, 4));
             setButtonGlyph(tv, glyph, 22, Color.WHITE);
         }
+        UiHelper.attachTvFocusHighlight(tv, sizeDp / 2);
         return tv;
     }
 
@@ -4257,28 +4268,71 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         return makePremiumBottomAction(glyph, label, Color.WHITE);
     }
 
-    private TextView makePremiumBottomAction(int glyph, String label, int tintColor) {
+    private boolean isIconOnlyUi() {
+        return settings != null && settings.isIconOnlyControls();
+    }
+
+    private String toMonoControlGlyph(String label) {
+        if (label == null) return "•";
+        String lo = label.toLowerCase(Locale.US);
+        if (lo.contains("quality")) return "◈";
+        if (lo.contains("channel")) return "☰";
+        if (lo.contains("auto") || lo.contains("bright")) return "☼";
+        if (lo.contains("boost")) return "▲";
+        if (lo.contains("fav")) return lo.contains("★") ? "★" : "☆";
+        if (lo.contains("reload") || lo.contains("sync")) return "↻";
+        if (lo.contains("similar")) return "≡";
+        if (lo.contains("+85") || lo.contains("skip")) return "»";
+        if (lo.contains("voice")) return "◉";
+        if (lo.contains("stats")) return "▤";
+        if (lo.contains("zoom")) return "⊕";
+        if (lo.contains("mirror")) return "⇆";
+        if (lo.contains("snap")) return "▣";
+        if (lo.contains("a-b")) return "⇄";
+        if (lo.contains("audio")) return "♪";
+        if (lo.contains("mark")) return "⚑";
+        if (lo.contains("step")) return "◷";
+        if (lo.contains("sub")) return "▤";
+        if (lo.contains("dark")) return "☾";
+        return "●";
+    }
+
+    private TextView makePremiumBottomAction(int glyph, final String label, int tintColor) {
+        final boolean iconOnly = isIconOnlyUi();
         TextView tv = new TextView(this);
-        tv.setText(label);
+        tv.setText(iconOnly ? "" : label);
         tv.setTextColor(Color.WHITE);
         tv.setTextSize(9.8f);
         tv.setTypeface(null, Typeface.BOLD);
         tv.setSingleLine(true);
         tv.setGravity(Gravity.CENTER);
         tv.setMinHeight(UiHelper.dp(this, 40));
-        tv.setCompoundDrawablePadding(UiHelper.dp(this, 2));
-        tv.setPadding(UiHelper.dp(this, 2), UiHelper.dp(this, 4),
-                UiHelper.dp(this, 2), UiHelper.dp(this, 4));
+        tv.setCompoundDrawablePadding(iconOnly ? 0 : UiHelper.dp(this, 2));
+        tv.setPadding(UiHelper.dp(this, 2), UiHelper.dp(this, iconOnly ? 10 : 4),
+                UiHelper.dp(this, 2), UiHelper.dp(this, iconOnly ? 2 : 4));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         lp.leftMargin = UiHelper.dp(this, 2);
         lp.rightMargin = UiHelper.dp(this, 2);
         tv.setLayoutParams(lp);
         tv.setBackground(UiHelper.borderedRectPx(
-                this, Color.argb(145, 18, 25, 44), UiHelper.withAlpha(tintColor, 110), 1, 16));
-        Drawable g = new PlayerGlyphDrawable(this, glyph, 15, tintColor);
+                this,
+                Color.argb(iconOnly ? 120 : 145, 14, 20, 36),
+                UiHelper.withAlpha(iconOnly ? Color.WHITE : tintColor, iconOnly ? 65 : 110), 1, 16));
+        int useTint = iconOnly ? Color.parseColor("#E2E8F0") : tintColor;
+        Drawable g = new PlayerGlyphDrawable(this, glyph, iconOnly ? 18 : 15, useTint);
         g.setBounds(0, 0, g.getIntrinsicWidth(), g.getIntrinsicHeight());
         tv.setCompoundDrawables(null, g, null, null);
+        tv.setContentDescription(label);
+        if (iconOnly) {
+            tv.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override public boolean onLongClick(View v) {
+                    Toast.makeText(PlayerActivity.this, label, Toast.LENGTH_SHORT).show();
+                    return true;
+                }
+            });
+        }
+        UiHelper.attachTvFocusHighlight(tv, 16);
         return tv;
     }
 
@@ -4332,28 +4386,25 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     }
 
     private TextView makeKmpChip(final String label, View.OnClickListener click) {
-        final boolean iconOnly = settings != null && settings.isIconOnlyControls();
-        String display = label;
-        if (iconOnly && label != null) {
-            int sp = label.indexOf(' ');
-            if (sp > 0) display = label.substring(0, sp).trim();
-        }
+        final boolean iconOnly = isIconOnlyUi();
+        String display = iconOnly ? toMonoControlGlyph(label) : label;
         TextView tv = new TextView(this);
         tv.setText(display);
         tv.setTextColor(Color.parseColor("#E2E8F0"));
-        tv.setTextSize(iconOnly ? 12.5f : 10f);
+        tv.setTextSize(iconOnly ? 14f : 10f);
         tv.setTypeface(null, Typeface.BOLD);
         tv.setSingleLine(true);
         tv.setGravity(Gravity.CENTER);
-        tv.setMinHeight(UiHelper.dp(this, 30));
+        tv.setMinHeight(UiHelper.dp(this, iconOnly ? 34 : 30));
         if (iconOnly) tv.setMinWidth(UiHelper.dp(this, 34));
-        tv.setPadding(UiHelper.dp(this, iconOnly ? 7 : 9), UiHelper.dp(this, 4),
-                UiHelper.dp(this, iconOnly ? 7 : 9), UiHelper.dp(this, 4));
+        tv.setPadding(UiHelper.dp(this, iconOnly ? 6 : 9), UiHelper.dp(this, 4),
+                UiHelper.dp(this, iconOnly ? 6 : 9), UiHelper.dp(this, 4));
         tv.setBackground(UiHelper.borderedRectPx(
                 this,
-                Color.argb(iconOnly ? 142 : 128, 12, 18, 32),
-                Color.argb(iconOnly ? 78 : 66, 148, 163, 184), 1, 15));
+                Color.argb(iconOnly ? 132 : 128, 12, 18, 32),
+                Color.argb(iconOnly ? 90 : 66, 203, 213, 225), 1, iconOnly ? 17 : 15));
         tv.setFocusable(true);
+        UiHelper.attachTvFocusHighlight(tv, iconOnly ? 17 : 15);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.rightMargin = UiHelper.dp(this, 5);
@@ -4462,7 +4513,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     float spd = Math.round((0.25f + progress / 100f) * 20f) / 20f;
                     hdr.setText(String.format(Locale.US, "⚡ Playback Speed: %.2fx", spd));
                     applyDirectSpeedPitch(spd, currentPitch);
-                    if (speedBtn != null) speedBtn.setText(String.format(Locale.US, "%.2fx", spd));
+                    if (speedBtn != null) {
+                        speedBtn.setContentDescription(String.format(Locale.US, "Playback speed: %.2fx", spd));
+                        speedBtn.setText(isIconOnlyUi() ? "" : String.format(Locale.US, "%.2fx", spd));
+                    }
                 }
             }
             @Override public void onStartTrackingTouch(SeekBar sb) {}
@@ -4493,7 +4547,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     bar.setProgress(Math.round((q - 0.25f) * 100f));
                     hdr.setText("⚡ Playback Speed: " + q + "x");
                     applyDirectSpeedPitch(q, currentPitch);
-                    if (speedBtn != null) speedBtn.setText(q + "x");
+                    if (speedBtn != null) {
+                        speedBtn.setContentDescription("Playback speed: " + q + "x");
+                        speedBtn.setText(isIconOnlyUi() ? "" : (q + "x"));
+                    }
                     showHud("Speed " + q + "x");
                 }
             });
@@ -4852,7 +4909,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         }
         DolbyAudioEngine eng = activeAtmosEngine();
         boolean on = eng.isAtmosEnabled();
-        atmosBadgeTv.setText(on ? eng.getShortEngineBadge() + " · " + eng.getProfile() : "Sound Lab OFF");
+        final boolean iconOnlyHdr = isIconOnlyUi();
+        String fullAtmosLabel = on ? eng.getShortEngineBadge() + " · " + eng.getProfile() : "Sound Lab OFF";
+        atmosBadgeTv.setContentDescription(fullAtmosLabel);
+        atmosBadgeTv.setText(iconOnlyHdr ? "◎" : fullAtmosLabel);
         eng.applySpeakerBalance(activePlayer());
         if (on) {
             int endCol = UiHelper.blendColor(UiHelper.ACCENT, UiHelper.PURPLE, 0.45f);
@@ -4914,10 +4974,11 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         }
         if (enhanceBtn != null) {
             String enh = settings.getVideoEnhancePreset();
-            enhanceBtn.setText(SettingsStore.ENH_STANDARD.equals(enh) ? "HD" : enh);
+            enhanceBtn.setText(isIconOnlyUi() ? "" : (SettingsStore.ENH_STANDARD.equals(enh) ? "HD" : enh));
+            enhanceBtn.setContentDescription("Video Enhance: " + enh);
             int col = SettingsStore.ENH_STANDARD.equals(enh) ? Color.WHITE : UiHelper.ACCENT;
             enhanceBtn.setTextColor(col);
-            Drawable g = new PlayerGlyphDrawable(this, GLYPH_ENHANCE, 17, col);
+            Drawable g = new PlayerGlyphDrawable(this, GLYPH_ENHANCE, isIconOnlyUi() ? 18 : 17, col);
             g.setBounds(0, 0, g.getIntrinsicWidth(), g.getIntrinsicHeight());
             enhanceBtn.setCompoundDrawables(null, g, null, null);
         }
@@ -4933,7 +4994,9 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         if (decoderChipTv != null) {
             UniversalPlayer ap = activePlayer();
             decoderChipTv.setVisibility(isCurrentAudio() ? View.GONE : View.VISIBLE);
-            decoderChipTv.setText(ap != null ? ap.getShortEngineBadge() : "HW");
+            String decLabel = ap != null ? ap.getShortEngineBadge() : "HW";
+            decoderChipTv.setContentDescription("Decoder: " + decLabel);
+            decoderChipTv.setText(isIconOnlyUi() ? "⚙" : decLabel);
         }
         if (quickIptvFavChipTv != null && !isCurrentAudio() && isCurrentIptvStream()
                 && currentIndex >= 0 && currentIndex < queueUris.size()) {
@@ -6297,7 +6360,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private void updateVolBoostChipLabel() {
         if (quickVolBoostChipTv == null) return;
         int pct = activeAtmosEngine().getVolumeBoostPct();
-        quickVolBoostChipTv.setText(pct > 100 ? ("🔊 " + pct + "%") : "🔊 Boost");
+        quickVolBoostChipTv.setContentDescription(pct > 100 ? ("Volume Boost " + pct + "%") : "Volume Boost");
+        quickVolBoostChipTv.setText(isIconOnlyUi() ? "▲" : (pct > 100 ? ("🔊 " + pct + "%") : "🔊 Boost"));
         quickVolBoostChipTv.setTextColor(pct > 100 ? UiHelper.ACCENT : Color.WHITE);
     }
 
@@ -6386,21 +6450,28 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     }
 
     private void updateQualityChipLabel() {
+        final boolean iconOnly = isIconOnlyUi();
         if (qualityChipTv != null) {
             if (selectedQualityHeight > 0) {
-                qualityChipTv.setText(selectedQualityHeight + "p");
+                qualityChipTv.setContentDescription("Video quality: " + selectedQualityHeight + "p");
+                qualityChipTv.setText(iconOnly ? "◈" : (selectedQualityHeight + "p"));
                 qualityChipTv.setTextColor(UiHelper.ACCENT);
             } else if (videoHeight >= 144) {
-                qualityChipTv.setText("Auto · " + (videoHeight >= 1000 ? 1080 : (videoHeight >= 680 ? 720 : (videoHeight >= 450 ? 480 : (videoHeight >= 320 ? 360 : 240)))) + "p");
+                int qh = (videoHeight >= 1000 ? 1080 : (videoHeight >= 680 ? 720 : (videoHeight >= 450 ? 480 : (videoHeight >= 320 ? 360 : 240))));
+                qualityChipTv.setContentDescription("Video quality: Auto " + qh + "p");
+                qualityChipTv.setText(iconOnly ? "◈" : ("Auto · " + qh + "p"));
                 qualityChipTv.setTextColor(Color.WHITE);
             } else {
-                qualityChipTv.setText("Auto");
+                qualityChipTv.setContentDescription("Video quality: Auto");
+                qualityChipTv.setText(iconOnly ? "◈" : "Auto");
                 qualityChipTv.setTextColor(Color.WHITE);
             }
         }
         if (quickQualityChipTv != null) {
-            quickQualityChipTv.setText(selectedQualityHeight > 0
-                    ? ("📺 " + selectedQualityHeight + "p") : "📺 Quality");
+            quickQualityChipTv.setContentDescription(selectedQualityHeight > 0
+                    ? ("Video quality: " + selectedQualityHeight + "p") : "Video quality");
+            quickQualityChipTv.setText(iconOnly ? "◈" : (selectedQualityHeight > 0
+                    ? ("📺 " + selectedQualityHeight + "p") : "📺 Quality"));
         }
     }
 
@@ -6571,7 +6642,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         try {
             List<UniversalPlayer.TrackOption> tracks = mp.getSubtitleTracks();
             if (tracks == null || tracks.isEmpty()) {
-                if (subBtn != null) subBtn.setText("CC");
+                if (subBtn != null) subBtn.setText(isIconOnlyUi() ? "" : "CC");
                 return;
             }
             if (settings != null && settings.isAutoSubtitleEnabled()) {
@@ -6590,10 +6661,16 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 if (!pick.selected) {
                     mp.selectSubtitleTrack(pick.id);
                 }
-                if (subBtn != null) subBtn.setText("CC ✓");
+                if (subBtn != null) {
+                    subBtn.setContentDescription("Subtitles ON: " + pick.label);
+                    subBtn.setText(isIconOnlyUi() ? "" : "CC ✓");
+                }
                 showHud("💬 Subtitles ON: " + pick.label);
             } else {
-                if (subBtn != null) subBtn.setText("CC (" + tracks.size() + ")");
+                if (subBtn != null) {
+                    subBtn.setContentDescription("Subtitles (" + tracks.size() + " tracks)");
+                    subBtn.setText(isIconOnlyUi() ? "" : ("CC (" + tracks.size() + ")"));
+                }
                 // Turn off default first embedded track only if system auto-attached it while user disabled auto-subs
                 for (UniversalPlayer.TrackOption t : tracks) {
                     if (t.selected) {
@@ -6628,7 +6705,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                             if (which == 0) {
                                 mediaPlayer.selectSubtitleTrack(-1);
                                 if (settings != null) settings.setAutoSubtitleEnabled(false);
-                                if (subBtn != null) subBtn.setText(tracks.isEmpty() ? "CC" : ("CC (" + tracks.size() + ")"));
+                                if (subBtn != null) subBtn.setText(isIconOnlyUi() ? "" : (tracks.isEmpty() ? "CC" : ("CC (" + tracks.size() + ")")));
                                 showHud("Subtitles OFF (Saved)");
                             } else if (which == 1) {
                                 boolean next = !autoOn;
@@ -6636,7 +6713,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                                 if (next && !tracks.isEmpty()) {
                                     UniversalPlayer.TrackOption first = tracks.get(0);
                                     mediaPlayer.selectSubtitleTrack(first.id);
-                                    if (subBtn != null) subBtn.setText("CC ✓");
+                                    if (subBtn != null) subBtn.setText(isIconOnlyUi() ? "" : "CC ✓");
                                 }
                                 showHud(next ? "💬 Auto-Subtitles Across Videos ON" : "Auto-Subtitles OFF");
                             } else if (which == 2) {
@@ -6956,7 +7033,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
     private void applySpeed() {
         applyDirectSpeedPitch(SPEEDS[speedIndex], currentPitch);
-        if (speedBtn != null) speedBtn.setText(SPEEDS[speedIndex] + "x");
+        if (speedBtn != null) {
+            speedBtn.setContentDescription("Playback speed: " + SPEEDS[speedIndex] + "x");
+            speedBtn.setText(isIconOnlyUi() ? "" : (SPEEDS[speedIndex] + "x"));
+        }
     }
 
     private void applyDirectSpeedPitch(float spd, float pch) {
@@ -6972,7 +7052,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
     private void cycleAspect() {
         aspectMode = (aspectMode + 1) % ASPECT_LABELS.length;
-        aspectBtn.setText("⛶ " + ASPECT_LABELS[aspectMode]);
+        if (aspectBtn != null) {
+            aspectBtn.setText(isIconOnlyUi() ? "⛶" : ("⛶ " + ASPECT_LABELS[aspectMode]));
+            aspectBtn.setContentDescription("Screen fit and crop: " + ASPECT_LABELS[aspectMode]);
+        }
         updateSurfaceSize();
         showHud("Display: " + ASPECT_LABELS[aspectMode]);
         scheduleHideControls();
@@ -6985,7 +7068,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 .setSingleChoiceItems(ASPECT_LABELS, aspectMode, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
                         aspectMode = which;
-                        if (aspectBtn != null) aspectBtn.setText("⛶ " + ASPECT_LABELS[aspectMode]);
+                        if (aspectBtn != null) {
+                            aspectBtn.setText(isIconOnlyUi() ? "⛶" : ("⛶ " + ASPECT_LABELS[aspectMode]));
+                            aspectBtn.setContentDescription("Screen fit and crop: " + ASPECT_LABELS[aspectMode]);
+                        }
                         updateSurfaceSize();
                         showHud("Display: " + ASPECT_LABELS[aspectMode]);
                         d.dismiss();
@@ -7805,6 +7891,13 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     public void onBackPressed() {
         if (overlayContainer != null && overlayContainer.getVisibility() == View.VISIBLE) {
             hideOverlay();
+            if (controlsVisible && playPauseCenterBtn != null && !isCurrentAudio()) {
+                playPauseCenterBtn.requestFocus();
+            }
+            return;
+        }
+        if (UpdateChecker.isTvDevice(this) && !isCurrentAudio() && controlsVisible) {
+            setControlsVisible(false);
             return;
         }
         super.onBackPressed();
@@ -8079,15 +8172,31 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     if (!textEditing && !overlayOpen && !controlsVisible) {
                         setControlsVisible(true);
                         scheduleHideControls();
-                        if (playPauseCenterBtn != null) playPauseCenterBtn.requestFocus();
+                        if (!isCurrentAudio() && playPauseCenterBtn != null) playPauseCenterBtn.requestFocus();
                         else if (musicPlayPauseBtn != null) musicPlayPauseBtn.requestFocus();
                         return true;
                     }
+                    if (!textEditing && !overlayOpen && controlsVisible && (focus == null || focus == rootLayout)) {
+                        if (!isCurrentAudio() && playPauseCenterBtn != null) playPauseCenterBtn.requestFocus();
+                        else if (musicPlayPauseBtn != null) musicPlayPauseBtn.requestFocus();
+                        return true;
+                    }
+                    if (controlsVisible) scheduleHideControls();
                     return super.dispatchKeyEvent(event);
                 case KeyEvent.KEYCODE_DPAD_CENTER:
                 case KeyEvent.KEYCODE_ENTER:
-                    if (textEditing || overlayOpen || controlsVisible) {
+                    if (textEditing || overlayOpen) {
                         return super.dispatchKeyEvent(event);
+                    }
+                    if (controlsVisible && focus != null && focus != rootLayout && focus.isShown()) {
+                        scheduleHideControls();
+                        return super.dispatchKeyEvent(event);
+                    }
+                    if (UpdateChecker.isTvDevice(this) && !isCurrentAudio() && !controlsVisible) {
+                        setControlsVisible(true);
+                        scheduleHideControls();
+                        if (playPauseCenterBtn != null) playPauseCenterBtn.requestFocus();
+                        return true;
                     }
                     togglePlayPause();
                     return true;

@@ -1394,6 +1394,7 @@ public class SettingsActivity extends Activity {
         card.setPadding(pad, pad, pad, pad);
         card.setFocusable(true);
         card.setClickable(true);
+        card.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         card.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean hasFocus) {
                 v.setBackground(UiHelper.borderedRectPx(
@@ -1567,6 +1568,9 @@ public class SettingsActivity extends Activity {
         card.addView(col);
 
         final Switch sw = new Switch(this);
+        sw.setFocusable(false);
+        sw.setFocusableInTouchMode(false);
+        sw.setClickable(false);
         sw.setChecked(checked);
         sw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {

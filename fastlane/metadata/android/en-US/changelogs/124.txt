@@ -1,0 +1,4 @@
+• IPTV Broadcast Studio: Redesigned live TV hero banner, scrollable toolbar, styled JSON/M3U Sources Manager, and add/edit/delete channel links.
+• Sound Lab Headphone Tuning: Live wired/Bluetooth output detection with one-tap Balanced IEM, Vocal Clear, Cinema 7.1, Deep Bass, and Late Night presets plus anti-clip limiter.
+• Minimal Icon-Only Mode & Music Contrast: True symbol-only monochrome player controls when enabled and stronger adaptive dark scrim over bright cover art.
+• Android TV D-pad Navigation (Beta): Improved focus rings, fixed DPAD_LEFT/RIGHT grid hijacking, and non-trapping Settings switches.

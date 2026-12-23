@@ -41,6 +41,8 @@ public class IptvStore {
     public static final String DEFAULT_BHOJPURI_M3U_URL = "https://iptv-org.github.io/iptv/languages/bho.m3u";
     public static final String DEFAULT_SPORTS_M3U_URL = "https://iptv-org.github.io/iptv/categories/sports.m3u";
     public static final String DEFAULT_INDIA_M3U_URL = UPLOADED_PLAYLIST_MARKER;
+    // User-requested default JSON source (editable).
+    public static final String DEFAULT_JSON_SOURCE_URL = "https://raw.githubusercontent.com/KSHITIJ8473/raghav/builds/repo.json";
     public static final String DEFAULT_STREAM_UA =
             "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36";
 
@@ -55,6 +57,7 @@ public class IptvStore {
     private static final String KEY_USER_CLEARED = "iptv_user_cleared";
     private static final String KEY_DELETED_URLS = "iptv_deleted_urls_v1";
     private static final String KEY_LANG_FILTER = "iptv_lang_filter_v1";
+    private static final String KEY_CUSTOM_CHANNELS = "iptv_custom_channels_v1";
     private static final String CACHE_FILE = "iptv_channels_cache.json";
 
     private static final Pattern BRACKET_PAT = Pattern.compile("\\s*\\[[^\\]]*\\]\\s*");
@@ -233,6 +236,16 @@ public class IptvStore {
                 if (addedAny) saveChannelCache(existing);
             }
         }
+        if (!prefs.getBoolean("iptv_default_json_v17", false)) {
+            prefs.edit().putBoolean("iptv_default_json_v17", true).apply();
+            if (!isUserCleared()) {
+                List<String> urls = getSourceUrls();
+                if (!urls.contains(DEFAULT_JSON_SOURCE_URL)) {
+                    urls.add(0, DEFAULT_JSON_SOURCE_URL);
+                    saveSourceUrls(urls);
+                }
+            }
+        }
     }
 
     public boolean isWorkingOnlyFilter() {
@@ -291,6 +304,35 @@ public class IptvStore {
         saveSourceUrls(list);
     }
 
+    public void addSourceUrl(String url) {
+        String u = url != null ? url.trim() : "";
+        if (u.isEmpty()) return;
+        List<String> urls = getSourceUrls();
+        if (!urls.contains(u)) urls.add(u);
+        saveSourceUrls(urls);
+    }
+
+    public void updateSourceUrl(String oldUrl, String newUrl) {
+        String o = oldUrl != null ? oldUrl.trim() : "";
+        String n = newUrl != null ? newUrl.trim() : "";
+        List<String> urls = getSourceUrls();
+        int idx = urls.indexOf(o);
+        if (idx >= 0) {
+            if (n.isEmpty()) urls.remove(idx);
+            else urls.set(idx, n);
+        } else if (!n.isEmpty()) {
+            urls.add(n);
+        }
+        saveSourceUrls(urls);
+    }
+
+    public void removeSourceUrl(String url) {
+        String u = url != null ? url.trim() : "";
+        List<String> urls = getSourceUrls();
+        urls.remove(u);
+        saveSourceUrls(urls);
+    }
+
     public void deleteAllSourcesAndChannels() {
         prefs.edit()
                 .putString(KEY_URLS, "[]")
@@ -310,6 +352,7 @@ public class IptvStore {
     public void restoreDefaultIndiaSource() {
         prefs.edit().putBoolean(KEY_USER_CLEARED, false).apply();
         List<String> defUrls = new ArrayList<>();
+        defUrls.add(DEFAULT_JSON_SOURCE_URL);
         defUrls.add(UPLOADED_PLAYLIST_MARKER);
         defUrls.add(DEFAULT_SPORTS_M3U_URL);
         defUrls.add(DEFAULT_CRICKET_M3U_URL);
@@ -407,13 +450,97 @@ public class IptvStore {
         List<Channel> all = loadAllRawChannels();
         List<Channel> keep = new ArrayList<>();
         for (Channel c : all) {
-            if (!url.equals(c.url)) keep.add(c);
+            if (c != null && !url.equals(c.url)) keep.add(c);
         }
         saveChannelCache(keep);
+        removeCustomChannel(url);
         Set<String> favs = getFavouriteUrls();
         if (favs.remove(url)) {
             prefs.edit().putStringSet(KEY_FAVS, favs).apply();
         }
+    }
+
+    public List<Channel> getCustomChannels() {
+        List<Channel> out = new ArrayList<>();
+        try {
+            JSONArray arr = new JSONArray(prefs.getString(KEY_CUSTOM_CHANNELS, "[]"));
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                Channel ch = new Channel();
+                ch.name = o.optString("name", "Live Channel");
+                ch.url = o.optString("url", "");
+                ch.group = normalizeGroup(o.optString("group", "General"));
+                ch.logo = o.optString("logo", "");
+                ch.userAgent = o.optString("ua", "");
+                ch.referrer = o.optString("ref", "");
+                if (ch.url != null && !ch.url.isEmpty()) out.add(ch);
+            }
+        } catch (Throwable ignored) {}
+        return out;
+    }
+
+    private void saveCustomChannels(List<Channel> list) {
+        JSONArray arr = new JSONArray();
+        if (list != null) {
+            for (Channel ch : list) {
+                if (ch == null || ch.url == null || ch.url.trim().isEmpty()) continue;
+                try {
+                    JSONObject o = new JSONObject();
+                    o.put("name", ch.name != null ? ch.name : "Live Channel");
+                    o.put("url", ch.url.trim());
+                    o.put("group", normalizeGroup(ch.group));
+                    o.put("logo", ch.logo != null ? ch.logo : "");
+                    o.put("ua", ch.userAgent != null ? ch.userAgent : "");
+                    o.put("ref", ch.referrer != null ? ch.referrer : "");
+                    arr.put(o);
+                } catch (Throwable ignored) {}
+            }
+        }
+        prefs.edit().putString(KEY_CUSTOM_CHANNELS, arr.toString()).apply();
+    }
+
+    public void upsertCustomChannel(Channel in, String originalUrl) {
+        if (in == null || in.url == null || in.url.trim().isEmpty()) return;
+        String orig = originalUrl != null ? originalUrl.trim() : "";
+        List<Channel> custom = getCustomChannels();
+        boolean replaced = false;
+        for (int i = 0; i < custom.size(); i++) {
+            Channel c = custom.get(i);
+            if (c != null && !orig.isEmpty() && orig.equals(c.url)) {
+                custom.set(i, in);
+                replaced = true;
+                break;
+            }
+        }
+        if (!replaced) custom.add(0, in);
+        saveCustomChannels(custom);
+
+        List<Channel> all = loadAllRawChannels();
+        List<Channel> keep = new ArrayList<>();
+        for (Channel c : all) {
+            if (c == null || c.url == null) continue;
+            if (!orig.isEmpty() && orig.equals(c.url)) continue;
+            if (in.url.equals(c.url)) continue;
+            keep.add(c);
+        }
+        keep.add(0, in);
+        saveChannelCache(keep);
+
+        Set<String> deleted = getDeletedUrls();
+        boolean changed = deleted.remove(orig) | deleted.remove(in.url);
+        if (changed) prefs.edit().putStringSet(KEY_DELETED_URLS, deleted).apply();
+    }
+
+    public void removeCustomChannel(String url) {
+        String u = url != null ? url.trim() : "";
+        if (u.isEmpty()) return;
+        List<Channel> custom = getCustomChannels();
+        List<Channel> kept = new ArrayList<>();
+        for (Channel c : custom) {
+            if (c != null && c.url != null && !u.equals(c.url)) kept.add(c);
+        }
+        if (kept.size() != custom.size()) saveCustomChannels(kept);
     }
 
     public String getLanguageFilter() {
@@ -809,7 +936,7 @@ public class IptvStore {
             }
         }
 
-        // 3. Also parse every configured remote HTTP/HTTPS M3U URL
+        // 3. Parse every configured remote URL (M3U or JSON)
         boolean hasRemoteUrls = false;
         for (String srcUrl : urls) {
             if (PRISM_API_MARKER.equals(srcUrl) || UPLOADED_PLAYLIST_MARKER.equals(srcUrl)) continue;
@@ -819,12 +946,11 @@ public class IptvStore {
                 if (body != null && !body.isEmpty()) {
                     List<Channel> parsed = parseM3uText(body, false);
                     for (Channel ch : parsed) {
-                        if (ch.url != null && !seenUrls.contains(ch.url)) {
+                        if (ch == null || ch.url == null) continue;
+                        if (!seenUrls.contains(ch.url)) {
                             if (deleted.contains(ch.url)) continue;
                             String lowName = ch.name != null ? ch.name.toLowerCase(Locale.US) : "";
-                            if (lowName.contains("geo-blocked") || lowName.contains("not 24/7")) {
-                                continue;
-                            }
+                            if (lowName.contains("geo-blocked") || lowName.contains("not 24/7")) continue;
                             seenUrls.add(ch.url);
                             Integer prev = oldVerified.get(ch.url);
                             if (prev != null) ch.verifiedLive = prev;
@@ -836,6 +962,7 @@ public class IptvStore {
                         }
                     }
                     if (!parsed.isEmpty()) okFeeds++;
+                    else lastErr = "No playable channels found in source";
                 }
             } catch (Throwable t) {
                 lastErr = t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
@@ -1028,7 +1155,12 @@ public class IptvStore {
     public static List<Channel> parseM3uText(String text, boolean markVerified) {
         List<Channel> out = new ArrayList<>();
         if (text == null || text.isEmpty()) return out;
-        String[] lines = text.split("[\\r\\n]+");
+        String trimmed = text.trim();
+        if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+            List<Channel> json = parseJsonChannels(trimmed, markVerified);
+            if (!json.isEmpty()) return json;
+        }
+        String[] lines = text.split("[\r\n]+");
         String curName = null;
         String curGroup = "General";
         String curLogo = "";
@@ -1073,6 +1205,82 @@ public class IptvStore {
             }
         }
         return out;
+    }
+
+    public static List<Channel> parseJsonChannels(String text, boolean markVerified) {
+        List<Channel> out = new ArrayList<>();
+        if (text == null) return out;
+        try {
+            String t = text.trim();
+            JSONArray arr = null;
+            if (t.startsWith("[")) {
+                arr = new JSONArray(t);
+            } else if (t.startsWith("{")) {
+                JSONObject root = new JSONObject(t);
+                String[] keys = {"channels", "items", "streams", "list", "data", "results", "playlist", "entries"};
+                for (String k : keys) {
+                    Object v = root.opt(k);
+                    if (v instanceof JSONArray) { arr = (JSONArray) v; break; }
+                }
+                if (arr == null) {
+                    String singleUrl = firstNonEmpty(root, "url", "stream", "link", "file", "src", "playUrl", "play_url");
+                    if (!singleUrl.isEmpty()) {
+                        arr = new JSONArray();
+                        arr.put(root);
+                    }
+                }
+            }
+            if (arr == null) return out;
+            for (int i = 0; i < arr.length(); i++) {
+                Object it = arr.opt(i);
+                if (it instanceof String) {
+                    String u = ((String) it).trim();
+                    if (u.contains("://")) {
+                        Channel ch = new Channel();
+                        ch.name = nameFromUrl(u);
+                        ch.url = u;
+                        ch.group = "General";
+                        ch.verifiedLive = markVerified ? 1 : -1;
+                        out.add(ch);
+                    }
+                    continue;
+                }
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                String url = firstNonEmpty(o, "url", "stream", "link", "file", "src", "playUrl", "play_url", "manifest", "m3u8");
+                if (url.isEmpty()) continue;
+                Channel ch = new Channel();
+                ch.name = firstNonEmpty(o, "name", "title", "channel", "label", "text");
+                if (ch.name.isEmpty()) ch.name = nameFromUrl(url);
+                ch.url = url;
+                ch.group = normalizeGroup(firstNonEmpty(o, "group", "category", "genre", "type", "country"));
+                ch.logo = firstNonEmpty(o, "logo", "icon", "image", "img", "thumb", "thumbnail", "tvg-logo", "iconUrl");
+                ch.userAgent = firstNonEmpty(o, "userAgent", "ua", "user_agent", "http-user-agent");
+                ch.referrer = firstNonEmpty(o, "referrer", "referer", "ref", "http-referrer");
+                ch.verifiedLive = markVerified ? 1 : -1;
+                out.add(ch);
+            }
+        } catch (Throwable ignored) {}
+        return out;
+    }
+
+    private static String firstNonEmpty(JSONObject o, String... keys) {
+        if (o == null || keys == null) return "";
+        for (String k : keys) {
+            if (k == null) continue;
+            String v = o.optString(k, "").trim();
+            if (!v.isEmpty() && !"null".equalsIgnoreCase(v)) return v;
+        }
+        return "";
+    }
+
+    private static String nameFromUrl(String url) {
+        if (url == null) return "Live Channel";
+        try {
+            String last = android.net.Uri.parse(url).getLastPathSegment();
+            if (last != null && !last.trim().isEmpty()) return last.trim();
+        } catch (Throwable ignored) {}
+        return "Live Channel";
     }
 
     private List<Channel> loadAllRawChannels() {

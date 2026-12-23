@@ -1100,6 +1100,85 @@ public class DolbyAudioEngine {
         applyCurrentSettings();
     }
 
+    public static final String[] HEADPHONE_PRESETS = {
+            "Balanced IEM", "Vocal Clear", "Cinema 7.1", "Deep Bass", "Late Night"
+    };
+
+    /**
+     * Applies headphone/earphone-safe tuned acoustics (wide soundstage, anti-clip headroom,
+     * controlled sub-bass, and clear vocal presence) tailored for wired/Bluetooth earphones.
+     */
+    public void applyHeadphonePreset(String preset) {
+        if (preset == null) return;
+        SharedPreferences.Editor ed = prefs.edit();
+        ed.putBoolean(KEY_ENABLED, true);
+        ed.putBoolean(KEY_STUDIO_MBC, true);
+        ed.putBoolean(KEY_BT_ATMOS, true);
+        ed.putBoolean(KEY_ATMOS_71, true);
+        ed.putString(KEY_SPEAKER_PRESET, SPK_HEADPHONES);
+        ed.putInt(KEY_VOL_BOOST, 100);
+        int[] spkLevels = presetLevelsFor(SPK_HEADPHONES);
+        if (spkLevels != null) {
+            for (int i = 0; i < SPEAKER_COUNT; i++) {
+                ed.putInt("spk_level_" + i, spkLevels[i]);
+            }
+        }
+        if ("Vocal Clear".equals(preset)) {
+            ed.putString(KEY_PROFILE, PROFILE_VOICE);
+            ed.putInt(KEY_SURROUND, 480);
+            ed.putInt(KEY_BASS, 280);
+            ed.putInt(KEY_DIALOGUE, 760);
+            ed.putInt(KEY_CLARITY, 720);
+            ed.putInt(KEY_STAGE_WIDTH, 580);
+            ed.putInt(KEY_HEIGHT, 520);
+            ed.putInt(KEY_REVERB, 0);
+            ed.putBoolean(KEY_NIGHT, false);
+        } else if ("Cinema 7.1".equals(preset)) {
+            ed.putString(KEY_PROFILE, PROFILE_MOVIE);
+            ed.putInt(KEY_SURROUND, 820);
+            ed.putInt(KEY_BASS, 560);
+            ed.putInt(KEY_DIALOGUE, 620);
+            ed.putInt(KEY_CLARITY, 660);
+            ed.putInt(KEY_STAGE_WIDTH, 880);
+            ed.putInt(KEY_HEIGHT, 780);
+            ed.putInt(KEY_REVERB, 1);
+            ed.putBoolean(KEY_NIGHT, false);
+        } else if ("Deep Bass".equals(preset)) {
+            ed.putString(KEY_PROFILE, PROFILE_MUSIC);
+            ed.putInt(KEY_SURROUND, 620);
+            ed.putInt(KEY_BASS, 760);
+            ed.putInt(KEY_DIALOGUE, 380);
+            ed.putInt(KEY_CLARITY, 620);
+            ed.putInt(KEY_STAGE_WIDTH, 680);
+            ed.putInt(KEY_HEIGHT, 600);
+            ed.putInt(KEY_REVERB, 0);
+            ed.putBoolean(KEY_NIGHT, false);
+        } else if ("Late Night".equals(preset)) {
+            ed.putString(KEY_PROFILE, PROFILE_DYNAMIC);
+            ed.putInt(KEY_SURROUND, 420);
+            ed.putInt(KEY_BASS, 320);
+            ed.putInt(KEY_DIALOGUE, 680);
+            ed.putInt(KEY_CLARITY, 540);
+            ed.putInt(KEY_STAGE_WIDTH, 520);
+            ed.putInt(KEY_HEIGHT, 460);
+            ed.putInt(KEY_REVERB, 0);
+            ed.putBoolean(KEY_NIGHT, true);
+        } else {
+            // Balanced IEM (default clean reference curve for earphones/headphones)
+            ed.putString(KEY_PROFILE, PROFILE_MUSIC);
+            ed.putInt(KEY_SURROUND, 600);
+            ed.putInt(KEY_BASS, 440);
+            ed.putInt(KEY_DIALOGUE, 500);
+            ed.putInt(KEY_CLARITY, 640);
+            ed.putInt(KEY_STAGE_WIDTH, 700);
+            ed.putInt(KEY_HEIGHT, 600);
+            ed.putInt(KEY_REVERB, 0);
+            ed.putBoolean(KEY_NIGHT, false);
+        }
+        ed.apply();
+        applyCurrentSettings();
+    }
+
     @SuppressWarnings("deprecation")
     public OutputRouteInfo getActiveOutputRoute() {
         OutputRouteInfo info = new OutputRouteInfo();

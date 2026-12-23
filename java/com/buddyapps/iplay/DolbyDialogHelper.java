@@ -844,9 +844,96 @@ public class DolbyDialogHelper {
         LinearLayout.LayoutParams tpLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tpLp.topMargin = UiHelper.dp(activity, 6);
-        tpLp.bottomMargin = UiHelper.dp(activity, 10);
+        tpLp.bottomMargin = UiHelper.dp(activity, 8);
         tip.setLayoutParams(tpLp);
         box.addView(tip);
+
+        // Live Output Route Card + One-Tap Earphone / Headphone Tuning Strip
+        final DolbyAudioEngine.OutputRouteInfo routeInfo = engine.getActiveOutputRoute();
+        boolean isHp = routeInfo.isHeadphones || routeInfo.isBluetooth;
+        LinearLayout hpCard = new LinearLayout(activity);
+        hpCard.setOrientation(LinearLayout.VERTICAL);
+        int hpAccent = isHp ? Color.parseColor("#34D399") : Color.parseColor("#38BDF8");
+        hpCard.setBackground(UiHelper.makeGradientCard(
+                activity,
+                UiHelper.blendColor(UiHelper.BG_ELEVATED, hpAccent, 0.14f),
+                UiHelper.BG_ELEVATED,
+                UiHelper.withAlpha(hpAccent, 120), 1, 14));
+        hpCard.setPadding(UiHelper.dp(activity, 11), UiHelper.dp(activity, 9),
+                UiHelper.dp(activity, 11), UiHelper.dp(activity, 9));
+        LinearLayout.LayoutParams hpcLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hpcLp.bottomMargin = UiHelper.dp(activity, 10);
+        hpCard.setLayoutParams(hpcLp);
+
+        LinearLayout hpTop = new LinearLayout(activity);
+        hpTop.setOrientation(LinearLayout.HORIZONTAL);
+        hpTop.setGravity(Gravity.CENTER_VERTICAL);
+        TextView hpTitle = new TextView(activity);
+        hpTitle.setText(isHp
+                ? ("🎧 " + routeInfo.deviceName + "  •  Headphone Ready")
+                : "🔊 Phone Speaker  •  Earphone Tuning");
+        hpTitle.setTextColor(hpAccent);
+        hpTitle.setTextSize(11.5f);
+        hpTitle.setTypeface(null, Typeface.BOLD);
+        hpTitle.setSingleLine(true);
+        hpTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        hpTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        hpTop.addView(hpTitle);
+
+        TextView hpBadge = UiHelper.makeBadge(activity,
+                isHp ? "SAFE LIMITER ON" : "IEM PROFILES",
+                UiHelper.withAlpha(hpAccent, 45), hpAccent);
+        hpBadge.setTextSize(8.2f);
+        hpTop.addView(hpBadge);
+        hpCard.addView(hpTop);
+
+        TextView hpSub = new TextView(activity);
+        hpSub.setText(isHp
+                ? "Tap a preset tuned for earphones/headphones — wide stage, crisp vocals & zero distortion:"
+                : "Connect wired or Bluetooth earphones for full 3D binaural depth, or pick a tuned preset below:");
+        hpSub.setTextColor(UiHelper.TEXT_SECONDARY);
+        hpSub.setTextSize(10.2f);
+        LinearLayout.LayoutParams hpsLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hpsLp.topMargin = UiHelper.dp(activity, 2);
+        hpsLp.bottomMargin = UiHelper.dp(activity, 7);
+        hpSub.setLayoutParams(hpsLp);
+        hpCard.addView(hpSub);
+
+        android.widget.HorizontalScrollView hpScroll = new android.widget.HorizontalScrollView(activity);
+        hpScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout hpRow = new LinearLayout(activity);
+        hpRow.setOrientation(LinearLayout.HORIZONTAL);
+        String[] hpIcons = {"🎧 ", "🎤 ", "🎬 ", "🎵 ", "🌙 "};
+        final Runnable[] syncRef = new Runnable[1];
+        for (int p = 0; p < DolbyAudioEngine.HEADPHONE_PRESETS.length; p++) {
+            final String pName = DolbyAudioEngine.HEADPHONE_PRESETS[p];
+            String pLabel = (p < hpIcons.length ? hpIcons[p] : "") + pName;
+            TextView pill = UiHelper.makePill(activity, pLabel, false);
+            pill.setTextSize(10.2f);
+            pill.setPadding(UiHelper.dp(activity, 10), UiHelper.dp(activity, 5),
+                    UiHelper.dp(activity, 10), UiHelper.dp(activity, 5));
+            LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (p > 0) pLp.leftMargin = UiHelper.dp(activity, 6);
+            pill.setLayoutParams(pLp);
+            UiHelper.attachTvFocusHighlight(pill, 16);
+            pill.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    engine.applyHeadphonePreset(pName);
+                    if (syncRef[0] != null) syncRef[0].run();
+                    if (onChanged != null) onChanged.run();
+                    Toast.makeText(activity,
+                            "🎧 Applied: " + pName + " (Anti-clip limiter ON)",
+                            Toast.LENGTH_SHORT).show();
+                }
+            });
+            hpRow.addView(pill);
+        }
+        hpScroll.addView(hpRow);
+        hpCard.addView(hpScroll);
+        box.addView(hpCard);
 
         final String[] engines = DolbyAudioEngine.SOUND_LAB_ENGINES;
         final LinearLayout[] cards = new LinearLayout[engines.length];
@@ -870,6 +957,7 @@ public class DolbyDialogHelper {
                         + " • " + engine.getActiveOutputRoute().shortBadge);
             }
         };
+        syncRef[0] = syncCards;
 
         masterSw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton b, boolean checked) {
@@ -936,6 +1024,7 @@ public class DolbyDialogHelper {
 
             cards[i] = card;
             checks[i] = stTv;
+            UiHelper.attachTvFocusHighlight(card, 14);
             card.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     if (holder[0] != null) holder[0].dismiss();

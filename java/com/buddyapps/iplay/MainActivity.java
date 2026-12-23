@@ -335,22 +335,33 @@ public class MainActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getAction() == KeyEvent.ACTION_DOWN && visibleNavTabs != null && !visibleNavTabs.isEmpty()) {
-            // Do not hijack DPAD navigation when user is typing in a text field,
-            // navigating items inside the grid/list, or when a modal overlay is on top.
+            // Only let DPAD_LEFT/RIGHT switch tabs when focus is directly inside the bottom navBar.
+            // Never hijack DPAD navigation inside grids, folders, horizontal pill strips, search, or dialogs.
             android.view.View focus = getCurrentFocus();
-            if (focus instanceof EditText || welcomeOverlay != null
-                    || (listView != null && listView.hasFocus())) {
+            boolean inBottomNav = false;
+            if (focus != null && navBar != null) {
+                android.view.ViewParent p = focus.getParent();
+                while (p != null) {
+                    if (p == navBar) { inBottomNav = true; break; }
+                    p = p.getParent();
+                }
+            }
+            if (!inBottomNav || welcomeOverlay != null || focus instanceof EditText) {
                 return super.dispatchKeyEvent(event);
             }
             int index = visibleNavTabs.indexOf(activeTab);
             if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT) {
                 if (index > 0) {
-                    switchTab(visibleNavTabs.get(index - 1));
+                    int nextIdx = index - 1;
+                    switchTab(visibleNavTabs.get(nextIdx));
+                    if (navTabs[nextIdx] != null) navTabs[nextIdx].requestFocus();
                     return true;
                 }
             } else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT) {
                 if (index >= 0 && index + 1 < visibleNavTabs.size()) {
-                    switchTab(visibleNavTabs.get(index + 1));
+                    int nextIdx = index + 1;
+                    switchTab(visibleNavTabs.get(nextIdx));
+                    if (navTabs[nextIdx] != null) navTabs[nextIdx].requestFocus();
                     return true;
                 }
             }
@@ -661,6 +672,7 @@ public class MainActivity extends Activity {
             tabItem.setLayoutParams(tiLp);
             tabItem.setFocusable(true);
             tabItem.setFocusableInTouchMode(false);
+            UiHelper.attachTvFocusHighlight(tabItem, 12);
             String dispLabel = AppLang.tr(this, labelForTab(tabId));
             tabItem.setContentDescription(dispLabel);
             Nav3dIconView icon = new Nav3dIconView(this, tabId);
@@ -2321,24 +2333,138 @@ public class MainActivity extends Activity {
 
         } else if (activeTab == TAB_IPTV) {
             int favCount = iptvStore.getFavouriteUrls().size();
-            addProHeroCard("📡",
-                    "Live TV • iPlay",
-                    iptvStore.getTotalChannelCount() + " channels • Live Categories & Favourites",
-                    UiHelper.withAlpha(Color.parseColor("#DC2626"), UiHelper.isLightTheme(this) ? 30 : 52),
-                    UiHelper.withAlpha(UiHelper.ACCENT, UiHelper.isLightTheme(this) ? 30 : 44),
-                    Color.parseColor("#EF4444"),
-                    "▶ All Channels", new Runnable() {
-                        @Override public void run() {
-                            iptvFavOnly = false;
-                            iptvViewMode = 1;
-                            iptvCategoryFilter = "All";
-                            rebuildSubHeader();
-                            rebuildVisibleRows();
-                        }
-                    },
-                    "🔄 Sync", new Runnable() {
-                        @Override public void run() { syncIptvChannelsAsync(false); }
-                    });
+            int totalCh = iptvStore.getTotalChannelCount();
+            int srcCount = iptvStore.getSourceUrls().size();
+            // Professional Broadcast-Studio IPTV Hero Card
+            LinearLayout hero = new LinearLayout(this);
+            hero.setOrientation(LinearLayout.VERTICAL);
+            boolean isLight = UiHelper.isLightTheme(this);
+            hero.setBackground(UiHelper.makeGradientCard(
+                    this,
+                    isLight ? Color.parseColor("#E0F2FE") : Color.parseColor("#0B162C"),
+                    isLight ? Color.parseColor("#EDE9FE") : Color.parseColor("#161130"),
+                    UiHelper.withAlpha(Color.parseColor("#38BDF8"), isLight ? 140 : 120),
+                    1, 18));
+            hero.setElevation(UiHelper.dp(this, 4));
+            hero.setPadding(UiHelper.dp(this, 13), UiHelper.dp(this, 12),
+                    UiHelper.dp(this, 13), UiHelper.dp(this, 11));
+
+            LinearLayout heroTop = new LinearLayout(this);
+            heroTop.setOrientation(LinearLayout.HORIZONTAL);
+            heroTop.setGravity(Gravity.CENTER_VERTICAL);
+
+            TextView badgeLive = UiHelper.makeBadge(this, "● LIVE TV STUDIO",
+                    Color.parseColor("#7F1D1D"), Color.parseColor("#FCA5A5"));
+            badgeLive.setTextSize(9.5f);
+            badgeLive.setPadding(UiHelper.dp(this, 8), UiHelper.dp(this, 3),
+                    UiHelper.dp(this, 8), UiHelper.dp(this, 3));
+            heroTop.addView(badgeLive);
+
+            View hSpacer = new View(this);
+            hSpacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
+            heroTop.addView(hSpacer);
+
+            TextView srcPill = UiHelper.makeBadge(this,
+                    srcCount + (srcCount == 1 ? " Source" : " Sources") + " • JSON/M3U",
+                    UiHelper.withAlpha(Color.parseColor("#0284C7"), isLight ? 36 : 75),
+                    isLight ? Color.parseColor("#0369A1") : Color.parseColor("#7DD3FC"));
+            srcPill.setTextSize(9.2f);
+            srcPill.setPadding(UiHelper.dp(this, 7), UiHelper.dp(this, 3),
+                    UiHelper.dp(this, 7), UiHelper.dp(this, 3));
+            heroTop.addView(srcPill);
+            hero.addView(heroTop);
+
+            LinearLayout heroMid = new LinearLayout(this);
+            heroMid.setOrientation(LinearLayout.HORIZONTAL);
+            heroMid.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams hmLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            hmLp.topMargin = UiHelper.dp(this, 8);
+            heroMid.setLayoutParams(hmLp);
+
+            TextView heroIcon = new TextView(this);
+            heroIcon.setText("📺");
+            heroIcon.setTextSize(20);
+            heroIcon.setGravity(Gravity.CENTER);
+            heroIcon.setBackground(UiHelper.makeGradientPill(
+                    this,
+                    UiHelper.withAlpha(Color.parseColor("#0EA5E9"), 85),
+                    UiHelper.withAlpha(Color.parseColor("#7C3AED"), 85),
+                    UiHelper.withAlpha(Color.parseColor("#38BDF8"), 180), 13));
+            heroIcon.setLayoutParams(new LinearLayout.LayoutParams(
+                    UiHelper.dp(this, 44), UiHelper.dp(this, 44)));
+            heroMid.addView(heroIcon);
+
+            LinearLayout heroText = new LinearLayout(this);
+            heroText.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams htLp = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            htLp.leftMargin = UiHelper.dp(this, 11);
+            heroText.setLayoutParams(htLp);
+
+            TextView heroTitle = new TextView(this);
+            heroTitle.setText("iPlay Live Broadcast");
+            heroTitle.setTextColor(UiHelper.TEXT_PRIMARY);
+            heroTitle.setTextSize(16.5f);
+            heroTitle.setTypeface(null, Typeface.BOLD);
+            heroText.addView(heroTitle);
+
+            TextView heroSub = new TextView(this);
+            heroSub.setText(totalCh + " channels • Sports & Live Cricket • EPG • HD Stream");
+            heroSub.setTextColor(isLight ? Color.parseColor("#334155") : Color.parseColor("#94A3B8"));
+            heroSub.setTextSize(11.2f);
+            heroSub.setSingleLine(true);
+            heroSub.setEllipsize(TextUtils.TruncateAt.END);
+            heroText.addView(heroSub);
+            heroMid.addView(heroText);
+            hero.addView(heroMid);
+
+            LinearLayout heroCtas = new LinearLayout(this);
+            heroCtas.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams hcLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            hcLp.topMargin = UiHelper.dp(this, 10);
+            heroCtas.setLayoutParams(hcLp);
+
+            TextView addLinkCta = UiHelper.makePill(this, "＋ Add Link", true);
+            addLinkCta.setGravity(Gravity.CENTER);
+            addLinkCta.setTextSize(11f);
+            addLinkCta.setMinHeight(UiHelper.dp(this, 36));
+            LinearLayout.LayoutParams c1Lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            c1Lp.rightMargin = UiHelper.dp(this, 6);
+            addLinkCta.setLayoutParams(c1Lp);
+            UiHelper.attachTvFocusHighlight(addLinkCta, 18);
+            addLinkCta.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { showAddOrEditIptvChannelDialog(null); }
+            });
+            heroCtas.addView(addLinkCta);
+
+            TextView sourcesCta = UiHelper.makePill(this, "⚙ Sources", false);
+            sourcesCta.setGravity(Gravity.CENTER);
+            sourcesCta.setTextSize(11f);
+            sourcesCta.setMinHeight(UiHelper.dp(this, 36));
+            LinearLayout.LayoutParams c2Lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            c2Lp.rightMargin = UiHelper.dp(this, 6);
+            sourcesCta.setLayoutParams(c2Lp);
+            UiHelper.attachTvFocusHighlight(sourcesCta, 18);
+            sourcesCta.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { showIptvSourcesManagerDialog(); }
+            });
+            heroCtas.addView(sourcesCta);
+
+            TextView syncCta = UiHelper.makePill(this, "🔄 Sync", false);
+            syncCta.setGravity(Gravity.CENTER);
+            syncCta.setTextSize(11f);
+            syncCta.setMinHeight(UiHelper.dp(this, 36));
+            syncCta.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.85f));
+            UiHelper.attachTvFocusHighlight(syncCta, 18);
+            syncCta.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { syncIptvChannelsAsync(false); }
+            });
+            heroCtas.addView(syncCta);
+
+            hero.addView(heroCtas);
+            subHeaderBox.addView(hero);
 
             // Live / Favourite / TV Guide tabs
             LinearLayout modeRow = new LinearLayout(this);
@@ -2574,23 +2700,27 @@ public class MainActivity extends Activity {
                 subHeaderBox.addView(hint);
             }
 
+            HorizontalScrollView barScroll = new HorizontalScrollView(this);
+            barScroll.setHorizontalScrollBarEnabled(false);
+            LinearLayout.LayoutParams bsLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            bsLp.topMargin = UiHelper.dp(this, 8);
+            barScroll.setLayoutParams(bsLp);
+
             LinearLayout bar = new LinearLayout(this);
             bar.setOrientation(LinearLayout.HORIZONTAL);
             bar.setGravity(Gravity.CENTER_VERTICAL);
             bar.setBackground(UiHelper.borderedRectPx(
-                    this, UiHelper.BG_ELEVATED, UiHelper.withAlpha(UiHelper.BORDER_SUBTLE, 160), 1, 12));
+                    this, UiHelper.BG_ELEVATED, UiHelper.withAlpha(UiHelper.BORDER_SUBTLE, 180), 1, 14));
             bar.setElevation(0);
-            bar.setPadding(UiHelper.dp(this, 7), UiHelper.dp(this, 6),
-                    UiHelper.dp(this, 7), UiHelper.dp(this, 6));
-            LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            bLp.topMargin = UiHelper.dp(this, 8);
-            bar.setLayoutParams(bLp);
+            bar.setPadding(UiHelper.dp(this, 8), UiHelper.dp(this, 6),
+                    UiHelper.dp(this, 8), UiHelper.dp(this, 6));
 
             boolean workOnly = iptvStore.isWorkingOnlyFilter();
             TextView workChip = UiHelper.makePill(this, workOnly ? "✓ Working" : "All Streams", workOnly);
             workChip.setTextSize(10.5f);
-            workChip.setMinHeight(UiHelper.dp(this, 40));
+            workChip.setMinHeight(UiHelper.dp(this, 36));
+            UiHelper.attachTvFocusHighlight(workChip, 16);
             workChip.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     iptvStore.setWorkingOnlyFilter(!iptvStore.isWorkingOnlyFilter());
@@ -2603,46 +2733,62 @@ public class MainActivity extends Activity {
             TextView infoTv = new TextView(this);
             int total = iptvStore.getTotalChannelCount();
             boolean hasSrc = !iptvStore.getSourceUrls().isEmpty();
-            infoTv.setText(hasSrc ? "  ● " + total + " Live" : "  No URL");
-            infoTv.setTextColor(UiHelper.TEXT_PRIMARY);
-            infoTv.setTextSize(11);
+            infoTv.setText(hasSrc ? ("   ● " + total + " Live   ") : "   No URL   ");
+            infoTv.setTextColor(hasSrc ? Color.parseColor("#34D399") : UiHelper.TEXT_SECONDARY);
+            infoTv.setTextSize(10.8f);
             infoTv.setTypeface(null, Typeface.BOLD);
             infoTv.setSingleLine(true);
-            infoTv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             bar.addView(infoTv);
 
-            TextView verifyBtn = UiHelper.makePill(this, "Verify", false);
+            TextView verifyBtn = UiHelper.makePill(this, "✓ Verify", false);
             verifyBtn.setTextSize(10.5f);
-            verifyBtn.setMinHeight(UiHelper.dp(this, 40));
+            verifyBtn.setMinHeight(UiHelper.dp(this, 36));
+            UiHelper.attachTvFocusHighlight(verifyBtn, 16);
             verifyBtn.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { verifyIptvChannelsAsync(); }
             });
             bar.addView(verifyBtn);
 
-            TextView syncBtn = UiHelper.makePill(this, "Sync", true);
+            TextView syncBtn = UiHelper.makePill(this, "↻ Sync", true);
             syncBtn.setTextSize(10.5f);
-            syncBtn.setMinHeight(UiHelper.dp(this, 40));
+            syncBtn.setMinHeight(UiHelper.dp(this, 36));
             LinearLayout.LayoutParams syLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            syLp.leftMargin = UiHelper.dp(this, 5);
+            syLp.leftMargin = UiHelper.dp(this, 6);
             syncBtn.setLayoutParams(syLp);
+            UiHelper.attachTvFocusHighlight(syncBtn, 16);
             syncBtn.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { syncIptvChannelsAsync(false); }
             });
             bar.addView(syncBtn);
 
-            TextView srcBtn = UiHelper.makePill(this, "URL", false);
+            TextView srcBtn = UiHelper.makePill(this, "⚙ Sources", false);
             srcBtn.setTextSize(10.5f);
-            srcBtn.setMinHeight(UiHelper.dp(this, 40));
+            srcBtn.setMinHeight(UiHelper.dp(this, 36));
             LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            sLp.leftMargin = UiHelper.dp(this, 5);
+            sLp.leftMargin = UiHelper.dp(this, 6);
             srcBtn.setLayoutParams(sLp);
+            UiHelper.attachTvFocusHighlight(srcBtn, 16);
             srcBtn.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { showQuickIptvUrlDialog(); }
             });
             bar.addView(srcBtn);
-            subHeaderBox.addView(bar);
+
+            TextView addBtn = UiHelper.makePill(this, "＋ Link", false);
+            addBtn.setTextSize(10.5f);
+            addBtn.setMinHeight(UiHelper.dp(this, 36));
+            LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            aLp.leftMargin = UiHelper.dp(this, 6);
+            addBtn.setLayoutParams(aLp);
+            UiHelper.attachTvFocusHighlight(addBtn, 16);
+            addBtn.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { showAddOrEditIptvChannelDialog(null); }
+            });
+            bar.addView(addBtn);
+            barScroll.addView(bar);
+            subHeaderBox.addView(barScroll);
 
             List<IptvStore.Channel> recentChs = iptvStore.getRecentChannels(10);
             if (!iptvFavOnly && !recentChs.isEmpty()) {
@@ -5696,6 +5842,7 @@ public class MainActivity extends Activity {
                     return true;
                 }
             });
+            UiHelper.attachTvFocusHighlight(h.card, 12);
             return h;
         }
 
@@ -5960,6 +6107,7 @@ public class MainActivity extends Activity {
                     return true;
                 }
             });
+            UiHelper.attachTvFocusHighlight(h.card, 14);
             return h;
         }
 
@@ -6191,6 +6339,7 @@ public class MainActivity extends Activity {
                     return true;
                 }
             });
+            UiHelper.attachTvFocusHighlight(h.card, 14);
             return h;
         }
 
@@ -6463,6 +6612,7 @@ public class MainActivity extends Activity {
                 }
             });
             h.card.setFocusable(true);
+            UiHelper.attachTvFocusHighlight(h.card, cols >= 3 ? 11 : 14);
             h.card.setOnLongClickListener(new View.OnLongClickListener() {
                 @Override public boolean onLongClick(View v) {
                     if (h.boundChannel != null) showIptvChannelMenu(h.boundChannel);
@@ -6602,6 +6752,7 @@ public class MainActivity extends Activity {
                     rebuildVisibleRows();
                 }
             });
+            UiHelper.attachTvFocusHighlight(h.card, cols >= 3 ? 12 : 15);
             return h;
         }
 
@@ -7247,42 +7398,245 @@ public class MainActivity extends Activity {
     }
 
     private void showQuickIptvUrlDialog() {
+        showIptvSourcesManagerDialog();
+    }
+
+    private void showIptvSourcesManagerDialog() {
+        final List<String> sources = new ArrayList<>(iptvStore.getSourceUrls());
+        final AlertDialog[] holder = new AlertDialog[1];
+
+        ScrollView sv = new ScrollView(this);
+        sv.setBackground(UiHelper.borderedRectPx(this, UiHelper.BG_MODAL,
+                UiHelper.withAlpha(Color.parseColor("#38BDF8"), 130), 1, 20));
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        int pad = UiHelper.dp(this, 16);
+        root.setPadding(pad, pad, pad, pad);
+        sv.addView(root);
+
+        LinearLayout hdr = new LinearLayout(this);
+        hdr.setOrientation(LinearLayout.HORIZONTAL);
+        hdr.setGravity(Gravity.CENTER_VERTICAL);
+        TextView hTitle = new TextView(this);
+        hTitle.setText("⚙ IPTV Sources Manager");
+        hTitle.setTextColor(UiHelper.TEXT_PRIMARY);
+        hTitle.setTextSize(17f);
+        hTitle.setTypeface(null, Typeface.BOLD);
+        hTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        hdr.addView(hTitle);
+
+        TextView countBadge = UiHelper.makeBadge(this, sources.size() + " Active",
+                UiHelper.withAlpha(Color.parseColor("#0EA5E9"), 60), Color.parseColor("#7DD3FC"));
+        hdr.addView(countBadge);
+        root.addView(hdr);
+
+        TextView sub = new TextView(this);
+        sub.setText("Tap any source to Edit or Delete. Supports both JSON channel lists and M3U/M3U8 playlists.");
+        sub.setTextColor(UiHelper.TEXT_SECONDARY);
+        sub.setTextSize(11.5f);
+        LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sLp.topMargin = UiHelper.dp(this, 4);
+        sLp.bottomMargin = UiHelper.dp(this, 10);
+        sub.setLayoutParams(sLp);
+        root.addView(sub);
+
+        for (int i = 0; i < sources.size(); i++) {
+            final String u = sources.get(i);
+            String lo = u.toLowerCase(java.util.Locale.US);
+            boolean isJson = lo.contains(".json") || lo.contains("json");
+            boolean isBundled = u.startsWith("asset://");
+            String kind = isJson ? "JSON" : (isBundled ? "BUNDLED" : "M3U");
+            int badgeBg = isJson ? Color.parseColor("#3B0764") : (isBundled ? Color.parseColor("#064E3B") : Color.parseColor("#0C4A6E"));
+            int badgeFg = isJson ? Color.parseColor("#D8B4FE") : (isBundled ? Color.parseColor("#6EE7B7") : Color.parseColor("#7DD3FC"));
+
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setBackground(UiHelper.borderedRectPx(this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 12));
+            row.setPadding(UiHelper.dp(this, 11), UiHelper.dp(this, 9), UiHelper.dp(this, 10), UiHelper.dp(this, 9));
+            LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rLp.bottomMargin = UiHelper.dp(this, 7);
+            row.setLayoutParams(rLp);
+
+            TextView kb = UiHelper.makeBadge(this, kind, badgeBg, badgeFg);
+            kb.setTextSize(8.8f);
+            LinearLayout.LayoutParams kbLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            kbLp.rightMargin = UiHelper.dp(this, 9);
+            kb.setLayoutParams(kbLp);
+            row.addView(kb);
+
+            TextView urlTv = new TextView(this);
+            urlTv.setText(u);
+            urlTv.setTextColor(UiHelper.TEXT_PRIMARY);
+            urlTv.setTextSize(11.5f);
+            urlTv.setMaxLines(2);
+            urlTv.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+            urlTv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            row.addView(urlTv);
+
+            TextView editTv = new TextView(this);
+            editTv.setText(" ✎ ");
+            editTv.setTextColor(UiHelper.ACCENT);
+            editTv.setTextSize(14f);
+            row.addView(editTv);
+
+            UiHelper.attachTvFocusHighlight(row, 12);
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    if (holder[0] != null) holder[0].dismiss();
+                    showEditIptvSourceDialog(u);
+                }
+            });
+            root.addView(row);
+        }
+
+        LinearLayout actionRow = new LinearLayout(this);
+        actionRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams arLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        arLp.topMargin = UiHelper.dp(this, 6);
+        actionRow.setLayoutParams(arLp);
+
+        TextView addBtn = UiHelper.makePill(this, "＋ Add JSON/M3U", true);
+        addBtn.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams adLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        adLp.rightMargin = UiHelper.dp(this, 6);
+        addBtn.setLayoutParams(adLp);
+        addBtn.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 10), UiHelper.dp(this, 10), UiHelper.dp(this, 10));
+        addBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (holder[0] != null) holder[0].dismiss();
+                showAddIptvSourceDialog();
+            }
+        });
+        actionRow.addView(addBtn);
+
+        TextView restoreBtn = UiHelper.makePill(this, "↩ Defaults", false);
+        restoreBtn.setGravity(Gravity.CENTER);
+        restoreBtn.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.8f));
+        restoreBtn.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 10), UiHelper.dp(this, 10), UiHelper.dp(this, 10));
+        restoreBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (holder[0] != null) holder[0].dismiss();
+                iptvStore.restoreDefaultIndiaSource();
+                rebuildSubHeader();
+                rebuildVisibleRows();
+                syncIptvChannelsAsync(false);
+            }
+        });
+        actionRow.addView(restoreBtn);
+        root.addView(actionRow);
+
+        LinearLayout botRow = new LinearLayout(this);
+        botRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams brLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        brLp.topMargin = UiHelper.dp(this, 8);
+        botRow.setLayoutParams(brLp);
+
+        TextView delAllBtn = new TextView(this);
+        delAllBtn.setText("🗑 Delete All");
+        delAllBtn.setTextColor(Color.parseColor("#FCA5A5"));
+        delAllBtn.setTextSize(12f);
+        delAllBtn.setTypeface(null, Typeface.BOLD);
+        delAllBtn.setGravity(Gravity.CENTER);
+        delAllBtn.setBackground(UiHelper.borderedRectPx(this, Color.parseColor("#3B0A0A"), Color.parseColor("#7F1D1D"), 1, 12));
+        delAllBtn.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 9), UiHelper.dp(this, 10), UiHelper.dp(this, 9));
+        LinearLayout.LayoutParams daLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        daLp.rightMargin = UiHelper.dp(this, 6);
+        delAllBtn.setLayoutParams(daLp);
+        delAllBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (holder[0] != null) holder[0].dismiss();
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("Delete ALL IPTV sources?")
+                        .setMessage("This will clear all configured source URLs and cached channels.")
+                        .setPositiveButton("Delete All", new DialogInterface.OnClickListener() {
+                            @Override public void onClick(DialogInterface d, int w) {
+                                iptvStore.deleteAllSourcesAndChannels();
+                                rebuildSubHeader();
+                                rebuildVisibleRows();
+                                Toast.makeText(MainActivity.this, "All IPTV sources/channels deleted", Toast.LENGTH_SHORT).show();
+                            }
+                        })
+                        .setNegativeButton("Cancel", null)
+                        .show();
+            }
+        });
+        botRow.addView(delAllBtn);
+
+        TextView closeBtn = UiHelper.makePill(this, "Close", false);
+        closeBtn.setGravity(Gravity.CENTER);
+        closeBtn.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        closeBtn.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 9), UiHelper.dp(this, 10), UiHelper.dp(this, 9));
+        closeBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { if (holder[0] != null) holder[0].dismiss(); }
+        });
+        botRow.addView(closeBtn);
+        root.addView(botRow);
+
+        AlertDialog dlg = new AlertDialog.Builder(this).setView(sv).create();
+        holder[0] = dlg;
+        dlg.show();
+        if (dlg.getWindow() != null) {
+            dlg.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        }
+    }
+
+    private void showAddIptvSourceDialog() {
+        showIptvSourceEditor("", false);
+    }
+
+    private void showEditIptvSourceDialog(final String existing) {
+        showIptvSourceEditor(existing, true);
+    }
+
+    private void showIptvSourceEditor(final String existing, final boolean isEdit) {
         final EditText et = new EditText(this);
-        et.setText(iptvStore.getPrimaryUrl());
-        et.setHint(IptvStore.DEFAULT_INDIA_M3U_URL);
-        et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        et.setText(existing);
+        et.setHint("https://.../playlist.m3u or repo.json");
+        et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        et.setMinLines(2);
         et.setTextColor(UiHelper.TEXT_PRIMARY);
         et.setHintTextColor(UiHelper.TEXT_SECONDARY);
         LinearLayout wrap = new LinearLayout(this);
         wrap.setPadding(UiHelper.dp(this, 16), UiHelper.dp(this, 8), UiHelper.dp(this, 16), 0);
         wrap.addView(et, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        new AlertDialog.Builder(this)
-                .setTitle("🌐 Edit IPTV M3U Source URL")
-                .setMessage("Edit or replace GitHub Indian IPTV M3U link, or tap Delete URL to clear:")
+
+        AlertDialog.Builder b = new AlertDialog.Builder(this)
+                .setTitle(isEdit ? "Edit IPTV Source" : "Add IPTV Source")
+                .setMessage("Paste JSON or M3U link. JSON will be parsed for channel/url fields.")
                 .setView(wrap)
-                .setPositiveButton("Save & Update", new DialogInterface.OnClickListener() {
+                .setPositiveButton(isEdit ? "Save & Sync" : "Add & Sync", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface dialog, int which) {
                         String u = et.getText() != null ? et.getText().toString().trim() : "";
-                        iptvStore.setSingleSourceUrl(u);
                         if (u.isEmpty()) {
-                            rebuildSubHeader();
-                            rebuildVisibleRows();
-                        } else {
-                            syncIptvChannelsAsync(false);
+                            Toast.makeText(MainActivity.this, "Enter a valid URL", Toast.LENGTH_SHORT).show();
+                            return;
                         }
-                    }
-                })
-                .setNeutralButton("Delete URL", new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface dialog, int which) {
-                        iptvStore.deleteAllSourcesAndChannels();
+                        if (isEdit) iptvStore.updateSourceUrl(existing, u);
+                        else iptvStore.addSourceUrl(u);
                         rebuildSubHeader();
                         rebuildVisibleRows();
-                        Toast.makeText(MainActivity.this, "IPTV URL & channels deleted", Toast.LENGTH_SHORT).show();
+                        syncIptvChannelsAsync(false);
                     }
                 })
-                .setNegativeButton("Cancel", null)
-                .show();
+                .setNegativeButton("Cancel", null);
+        if (isEdit) {
+            b.setNeutralButton("Delete", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface dialog, int which) {
+                    iptvStore.removeSourceUrl(existing);
+                    rebuildSubHeader();
+                    rebuildVisibleRows();
+                    Toast.makeText(MainActivity.this, "Source removed", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+        b.show();
     }
 
     private static String categoryEmoji(String cat) {
@@ -7356,7 +7710,7 @@ public class MainActivity extends Activity {
 
     private void showIptvChannelMenu(final IptvStore.Channel ch) {
         final String favLbl = ch.isFavourite ? "★ Remove from Favourite" : "☆ Add to Favourite";
-        String[] opts = {"▶ Watch Live Channel", favLbl, "🗑 Delete Channel"};
+        String[] opts = {"▶ Watch Live Channel", favLbl, "✏️ Edit Channel / Link", "🗑 Delete Channel"};
         new AlertDialog.Builder(this)
                 .setTitle(ch.name)
                 .setItems(opts, new DialogInterface.OnClickListener() {
@@ -7370,6 +7724,8 @@ public class MainActivity extends Activity {
                                     Toast.LENGTH_SHORT).show();
                             rebuildSubHeader();
                             rebuildVisibleRows();
+                        } else if (which == 2) {
+                            showAddOrEditIptvChannelDialog(ch);
                         } else {
                             iptvStore.deleteChannel(ch.url);
                             rebuildSubHeader();
@@ -7379,6 +7735,84 @@ public class MainActivity extends Activity {
                     }
                 })
                 .show();
+    }
+
+    private void showAddOrEditIptvChannelDialog(final IptvStore.Channel existing) {
+        final boolean edit = existing != null;
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = UiHelper.dp(this, 16);
+        box.setPadding(pad, UiHelper.dp(this, 8), pad, 0);
+
+        final EditText nameEt = new EditText(this);
+        nameEt.setHint("Channel name");
+        nameEt.setText(edit ? existing.name : "");
+        styleDialogEdit(nameEt);
+        box.addView(nameEt);
+
+        final EditText urlEt = new EditText(this);
+        urlEt.setHint("Stream URL (.m3u8 / .m3u / http)");
+        urlEt.setText(edit ? existing.url : "");
+        styleDialogEdit(urlEt);
+        LinearLayout.LayoutParams uLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        uLp.topMargin = UiHelper.dp(this, 8);
+        urlEt.setLayoutParams(uLp);
+        box.addView(urlEt);
+
+        final EditText groupEt = new EditText(this);
+        groupEt.setHint("Group (e.g. Sports, News)");
+        groupEt.setText(edit ? existing.group : "Sports");
+        styleDialogEdit(groupEt);
+        LinearLayout.LayoutParams gLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        gLp.topMargin = UiHelper.dp(this, 8);
+        groupEt.setLayoutParams(gLp);
+        box.addView(groupEt);
+
+        final EditText logoEt = new EditText(this);
+        logoEt.setHint("Logo URL (optional)");
+        logoEt.setText(edit ? existing.logo : "");
+        styleDialogEdit(logoEt);
+        LinearLayout.LayoutParams lLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lLp.topMargin = UiHelper.dp(this, 8);
+        logoEt.setLayoutParams(lLp);
+        box.addView(logoEt);
+
+        new AlertDialog.Builder(this)
+                .setTitle(edit ? "Edit Channel" : "Add Channel / Link")
+                .setView(box)
+                .setPositiveButton(edit ? "Save" : "Add", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        String name = nameEt.getText() != null ? nameEt.getText().toString().trim() : "";
+                        String url = urlEt.getText() != null ? urlEt.getText().toString().trim() : "";
+                        String group = groupEt.getText() != null ? groupEt.getText().toString().trim() : "General";
+                        String logo = logoEt.getText() != null ? logoEt.getText().toString().trim() : "";
+                        if (url.isEmpty() || !url.contains("://")) {
+                            Toast.makeText(MainActivity.this, "Enter a valid stream/link URL", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        IptvStore.Channel ch = new IptvStore.Channel();
+                        ch.name = name.isEmpty() ? "Live Channel" : name;
+                        ch.url = url;
+                        ch.group = group.isEmpty() ? "General" : group;
+                        ch.logo = logo;
+                        ch.userAgent = edit && existing.userAgent != null ? existing.userAgent : "";
+                        ch.referrer = edit && existing.referrer != null ? existing.referrer : "";
+                        iptvStore.upsertCustomChannel(ch, edit ? existing.url : null);
+                        rebuildSubHeader();
+                        rebuildVisibleRows();
+                        Toast.makeText(MainActivity.this, edit ? "Channel updated" : "Channel added", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void styleDialogEdit(EditText et) {
+        et.setTextColor(UiHelper.TEXT_PRIMARY);
+        et.setHintTextColor(UiHelper.TEXT_SECONDARY);
+        et.setTextSize(14f);
+        et.setPadding(UiHelper.dp(this, 12), UiHelper.dp(this, 10), UiHelper.dp(this, 12), UiHelper.dp(this, 10));
+        et.setBackground(UiHelper.borderedRectPx(this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 10));
     }
 
     /** Custom-drawn glossy 3D isometric bottom navigation icon view. */

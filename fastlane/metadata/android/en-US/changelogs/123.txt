@@ -1,0 +1,4 @@
+• IPTV sources manager: default JSON source added (editable), plus add/edit/delete for JSON/M3U links.
+• Add/edit/delete custom channel links directly (name, URL, group, logo).
+• JSON playlist parsing support for channel sources.
+• Refreshed IPTV UI with quicker Sources and Add Link actions.

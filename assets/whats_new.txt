@@ -1,4 +1,4 @@
-• Folder reorder: move folders up/down, to top/bottom, or reset order (long-press or ⇅).
-• More live-cricket channels pinned in Sports (JioHotstar/Star Sports feeds) for easier access.
-• Smoother IPTV playback with larger live buffers and improved stream handling.
-• Auto full-screen video fit and cleaner player layout improvements.
+• IPTV Broadcast Studio: Redesigned live TV hero banner, scrollable toolbar, styled JSON/M3U Sources Manager, and add/edit/delete channel links.
+• Sound Lab Headphone Tuning: Live wired/Bluetooth output detection with one-tap Balanced IEM, Vocal Clear, Cinema 7.1, Deep Bass, and Late Night presets plus anti-clip limiter.
+• Minimal Icon-Only Mode & Music Contrast: True symbol-only monochrome player controls when enabled and stronger adaptive dark scrim over bright cover art.
+• Android TV D-pad Navigation (Beta): Improved focus rings, fixed DPAD_LEFT/RIGHT grid hijacking, and non-trapping Settings switches.

@@ -1287,4 +1287,32 @@ public class UiHelper {
             canvas.drawPath(gearPath, paint);
         }
     }
+
+    /**
+     * Attaches a crisp D-pad / TV focus ring overlay via Foreground drawable and subtle scale-up
+     * without disturbing the view's existing background styling.
+     */
+    public static void attachTvFocusHighlight(final View view, final int radiusDp) {
+        if (view == null) return;
+        view.setFocusable(true);
+        view.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override
+            public void onFocusChange(View v, boolean hasFocus) {
+                if (android.os.Build.VERSION.SDK_INT >= 23) {
+                    if (hasFocus) {
+                        GradientDrawable ring = new GradientDrawable();
+                        ring.setColor(Color.TRANSPARENT);
+                        ring.setCornerRadius(dp(v.getContext(), radiusDp));
+                        ring.setStroke(dp(v.getContext(), 2), ACCENT);
+                        v.setForeground(ring);
+                    } else {
+                        v.setForeground(null);
+                    }
+                }
+                v.animate().scaleX(hasFocus ? 1.025f : 1.0f)
+                        .scaleY(hasFocus ? 1.025f : 1.0f)
+                        .setDuration(110).start();
+            }
+        });
+    }
 }
