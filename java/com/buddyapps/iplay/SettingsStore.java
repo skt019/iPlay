@@ -292,7 +292,7 @@ public class SettingsStore {
     public int getTabViewColumns(int tabIndex, int defaultCols, boolean wideScreen) {
         String key = wideScreen ? ("tab_view_cols_w_" + tabIndex) : ("tab_view_cols_" + tabIndex);
         int val = prefs.getInt(key, defaultCols);
-        return Math.max(1, Math.min(4, val));
+        return Math.max(1, Math.min(6, val));
     }
 
     public void setTabViewColumns(int tabIndex, int cols) {
@@ -300,7 +300,7 @@ public class SettingsStore {
     }
 
     public void setTabViewColumns(int tabIndex, int cols, boolean wideScreen) {
-        int clamped = Math.max(1, Math.min(4, cols));
+        int clamped = Math.max(1, Math.min(6, cols));
         String key = wideScreen ? ("tab_view_cols_w_" + tabIndex) : ("tab_view_cols_" + tabIndex);
         prefs.edit().putInt(key, clamped).apply();
     }
@@ -753,6 +753,13 @@ public class SettingsStore {
     }
     public void setPrefetchNextChannel(boolean on) {
         prefs.edit().putBoolean("prefetch_next_channel", on).apply();
+    }
+
+    public boolean isBlurredAudioBackdropEnabled() {
+        return prefs.getBoolean("blurred_audio_backdrop", true);
+    }
+    public void setBlurredAudioBackdropEnabled(boolean on) {
+        prefs.edit().putBoolean("blurred_audio_backdrop", on).apply();
     }
 
     private void writeStringList(String key, java.util.List<String> list) {

@@ -78,11 +78,11 @@ Dedicated Leanback & D-pad APK (`armeabi-v7a` + `arm64-v8a` + `x86` + `x86_64`) 
 </details>
 
 <details>
-<summary><img src="assets/platforms/android.svg" alt="" width="24" /> <strong> iPlay Lite — 100% Offline &amp; Under 10 MB (v1.0.3 · 1.1 MB)</strong></summary>
+<summary><img src="assets/platforms/android.svg" alt="" width="24" /> <strong> iPlay Lite — 100% Offline &amp; Under 10 MB (v1.0.4 · 1.1 MB)</strong></summary>
 
 Ultra-light offline Video &amp; Music player (`com.buddyapps.iplaylite`) with Simple 5-Band EQ &amp; 3D Surround. Auto-updates strictly from [`skt019/iPlay-Lite`](https://github.com/skt019/iPlay-Lite).
 
-[Download iPlay Lite](https://github.com/skt019/iPlay-Lite/releases/latest/download/iPlay-Lite-v1.0.3.apk) · [iPlay Lite Repository](https://github.com/skt019/iPlay-Lite)
+[Download iPlay Lite](https://github.com/skt019/iPlay-Lite/releases/latest/download/iPlay-Lite-v1.0.4.apk) · [iPlay Lite Repository](https://github.com/skt019/iPlay-Lite)
 </details>
 
 
@@ -90,7 +90,7 @@ Ultra-light offline Video &amp; Music player (`com.buddyapps.iplaylite`) with Si
 | :--- | :--- |
 | iPlay Pro (Phone APK) | Live — v10.10.6 |
 | iPlay TV (Android TV APK) | Live — v10.10.6 |
-| iPlay Lite (Offline APK) | Live — v1.0.3 ([skt019/iPlay-Lite](https://github.com/skt019/iPlay-Lite)) |
+| iPlay Lite (Offline APK) | Live — v1.0.4 ([skt019/iPlay-Lite](https://github.com/skt019/iPlay-Lite)) |
 | GitHub Releases | Live — v10.10.6 |
 | Official Website | [Live — skt019.github.io/iPlay](https://skt019.github.io/iPlay/) |
 | Obtainium | Live |

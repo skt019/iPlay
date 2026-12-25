@@ -1,0 +1,4 @@
+• Floating Quick Tools Popover & Compact Controls: Secondary video tools now open in a sleek floating panel anchored to a single bottom-bar trigger, keeping the video frame clean and bottom action buttons compact and centered.
+• Unified Blurred Artwork Backdrop: Audio player now renders a seamless soft-blurred album art backdrop across both Portrait and Landscape orientations with an optional low-end device toggle in Settings.
+• Folders Redesign & Open Network Stream: Calmer muted-slate controls, unified segmented sort bar (Latest / Name A–Z / Most Items), and a new Open Stream dialog with clipboard paste directly inside Folders.
+• High-Contrast Switches & Tablet Grids: Crisp bordered toggle switches across Light, Dark, and AMOLED themes, plus full 5-column and 6-column grid support on tablets.

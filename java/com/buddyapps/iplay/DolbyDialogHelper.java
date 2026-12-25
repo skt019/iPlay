@@ -98,6 +98,7 @@ public class DolbyDialogHelper {
         header.addView(labChip);
 
         Switch masterSwitch = new Switch(activity);
+        UiHelper.styleHighContrastSwitch(masterSwitch, activity);
         masterSwitch.setChecked(engine.isAtmosEnabled());
         header.addView(masterSwitch);
         root.addView(header);
@@ -192,6 +193,7 @@ public class DolbyDialogHelper {
         atmos71Row.addView(a71Col);
 
         Switch a71Switch = new Switch(activity);
+        UiHelper.styleHighContrastSwitch(a71Switch, activity);
         a71Switch.setChecked(engine.isAtmos71Enabled());
         atmos71Row.addView(a71Switch);
         root.addView(atmos71Row);
@@ -309,6 +311,7 @@ public class DolbyDialogHelper {
         mbcRow.addView(mbcCol);
 
         Switch mbcSwitch = new Switch(activity);
+        UiHelper.styleHighContrastSwitch(mbcSwitch, activity);
         mbcSwitch.setChecked(engine.isStudioMbcEnabled());
         mbcSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
@@ -345,6 +348,7 @@ public class DolbyDialogHelper {
         btRow.addView(btCol);
 
         Switch btSwitch = new Switch(activity);
+        UiHelper.styleHighContrastSwitch(btSwitch, activity);
         btSwitch.setChecked(engine.isBluetoothAtmosBoostEnabled());
         btSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
@@ -391,6 +395,7 @@ public class DolbyDialogHelper {
         nightRow.addView(nightCol);
 
         Switch nightSwitch = new Switch(activity);
+        UiHelper.styleHighContrastSwitch(nightSwitch, activity);
         nightSwitch.setChecked(engine.isNightMode());
         nightSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
@@ -833,6 +838,7 @@ public class DolbyDialogHelper {
         hdrRow.addView(tCol);
 
         Switch masterSw = new Switch(activity);
+        UiHelper.styleHighContrastSwitch(masterSw, activity);
         masterSw.setChecked(engine.isAtmosEnabled());
         hdrRow.addView(masterSw);
         box.addView(hdrRow);
@@ -1810,6 +1816,7 @@ public class DolbyDialogHelper {
         row.addView(col);
         Switch sw = new Switch(a);
         sw.setChecked(checked);
+        UiHelper.styleHighContrastSwitch(sw, a);
         sw.setOnCheckedChangeListener(cb);
         row.addView(sw);
         root.addView(row);
@@ -2212,6 +2219,7 @@ public class DolbyDialogHelper {
         vRow.addView(vLbl);
 
         Switch vSwitch = new Switch(activity);
+        UiHelper.styleHighContrastSwitch(vSwitch, activity);
         vSwitch.setChecked(engine.isAtmosEnabled() && engine.isAtmos71Enabled());
         vSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override

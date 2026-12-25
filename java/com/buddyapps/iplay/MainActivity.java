@@ -784,15 +784,14 @@ public class MainActivity extends Activity {
 
         ImageView refreshBtn = new ImageView(this);
         refreshBtn.setScaleType(ImageView.ScaleType.CENTER);
-        refreshBtn.setImageDrawable(UiHelper.makeRefreshDrawable(this, 16, Color.parseColor("#38BDF8")));
+        refreshBtn.setImageDrawable(UiHelper.makeRefreshDrawable(this, 16, UiHelper.TEXT_PRIMARY));
         refreshBtn.setContentDescription("Rescan videos and music");
-        refreshBtn.setBackground(UiHelper.makeGradientCard(
+        refreshBtn.setBackground(UiHelper.borderedRectPx(
                 this,
-                UiHelper.blendColor(UiHelper.BG_ELEVATED, Color.parseColor("#0284C7"), 0.25f),
-                UiHelper.BG_ELEVATED,
-                UiHelper.withAlpha(Color.parseColor("#38BDF8"), 120), 1, 18));
+                UiHelper.blendColor(UiHelper.BG_ELEVATED, Color.parseColor("#334155"), 0.25f),
+                UiHelper.BORDER_SUBTLE, 1, 12));
         LinearLayout.LayoutParams rbLp = new LinearLayout.LayoutParams(
-                UiHelper.dp(this, 40), UiHelper.dp(this, 40));
+                UiHelper.dp(this, 36), UiHelper.dp(this, 36));
         rbLp.leftMargin = UiHelper.dp(this, 6);
         refreshBtn.setLayoutParams(rbLp);
         refreshBtn.setElevation(UiHelper.dp(this, 1));
@@ -811,19 +810,18 @@ public class MainActivity extends Activity {
 
         ImageView settingsTopBtn = new ImageView(this);
         settingsTopBtn.setScaleType(ImageView.ScaleType.CENTER);
-        settingsTopBtn.setImageDrawable(UiHelper.makeSettingsGearDrawable(this, 16, Color.parseColor("#38BDF8")));
+        settingsTopBtn.setImageDrawable(UiHelper.makeSettingsGearDrawable(this, 16, UiHelper.TEXT_PRIMARY));
         settingsTopBtn.setContentDescription("Open settings");
-        settingsTopBtn.setBackground(UiHelper.makeGradientCard(
+        settingsTopBtn.setBackground(UiHelper.borderedRectPx(
                 this,
-                UiHelper.blendColor(UiHelper.BG_ELEVATED, Color.parseColor("#0284C7"), 0.22f),
-                UiHelper.BG_ELEVATED,
-                UiHelper.withAlpha(Color.parseColor("#38BDF8"), 120), 1, 18));
+                UiHelper.blendColor(UiHelper.BG_ELEVATED, Color.parseColor("#334155"), 0.25f),
+                UiHelper.BORDER_SUBTLE, 1, 12));
         LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(
-                UiHelper.dp(this, 40), UiHelper.dp(this, 40));
+                UiHelper.dp(this, 36), UiHelper.dp(this, 36));
         stLp.leftMargin = UiHelper.dp(this, 6);
         stLp.rightMargin = UiHelper.dp(this, 4);
         settingsTopBtn.setLayoutParams(stLp);
-        settingsTopBtn.setElevation(UiHelper.dp(this, 2));
+        settingsTopBtn.setElevation(UiHelper.dp(this, 1));
         settingsTopBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 startActivity(new Intent(MainActivity.this, SettingsActivity.class));
@@ -2062,16 +2060,14 @@ public class MainActivity extends Activity {
                 String heroSub = library.allVideos.size() + " videos • "
                         + library.allMusic.size() + " audio • "
                         + (hierarchy ? "Tap to browse subfolders" : "Flat folder view");
-                addProHeroCard("📁",
+                addFoldersHeroCard(
                         heroTitle,
                         heroSub,
-                        UiHelper.withAlpha(UiHelper.ACCENT, UiHelper.isLightTheme(this) ? 35 : 46),
-                        UiHelper.withAlpha(UiHelper.PURPLE, UiHelper.isLightTheme(this) ? 28 : 34),
-                        UiHelper.ACCENT,
-                        "📂 Add Folder", new Runnable() {
+                        allFiles ? "📄 Open File" : "🔓 .rmvb Access",
+                        new Runnable() {
                             @Override public void run() { openSafFolderPicker(); }
                         },
-                        allFiles ? "📄 Open File" : "🔓 .rmvb Access", new Runnable() {
+                        new Runnable() {
                             @Override public void run() {
                                 if (MediaRepository.hasAllFilesAccess(MainActivity.this)) {
                                     openDocumentPickerForVideo();
@@ -2079,6 +2075,9 @@ public class MainActivity extends Activity {
                                     requestAllFilesAccess();
                                 }
                             }
+                        },
+                        new Runnable() {
+                            @Override public void run() { openStreamUrlDialog(); }
                         });
                 addFolderModeAndFilterStrip(hierarchy);
                 addFolderSortChips();
@@ -3098,6 +3097,124 @@ public class MainActivity extends Activity {
         return sb.length() > 0 ? sb.toString() : "Folders";
     }
 
+    private TextView makeMutedFolderBtn(String label, boolean active, View.OnClickListener click) {
+        boolean light = UiHelper.isLightTheme(this);
+        TextView tv = new TextView(this);
+        tv.setText(label);
+        tv.setTextSize(10.5f);
+        tv.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
+        tv.setSingleLine(true);
+        tv.setGravity(Gravity.CENTER);
+        tv.setMinHeight(UiHelper.dp(this, 32));
+        tv.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 5),
+                UiHelper.dp(this, 10), UiHelper.dp(this, 5));
+        int bg = active
+                ? (light ? Color.parseColor("#CBD5E1") : Color.parseColor("#334155"))
+                : (light ? Color.parseColor("#F1F5F9") : Color.parseColor("#141B29"));
+        int border = active
+                ? (light ? Color.parseColor("#64748B") : Color.parseColor("#64748B"))
+                : UiHelper.BORDER_SUBTLE;
+        tv.setTextColor(active
+                ? (light ? Color.parseColor("#0F172A") : Color.WHITE)
+                : UiHelper.TEXT_SECONDARY);
+        tv.setBackground(UiHelper.borderedRectPx(this, bg, border, 1, 10));
+        tv.setFocusable(true);
+        UiHelper.attachTvFocusHighlight(tv, 10);
+        if (click != null) tv.setOnClickListener(click);
+        return tv;
+    }
+
+    private void addFoldersHeroCard(String title, String subtitle,
+                                    String fileBtnLabel,
+                                    final Runnable addFolderAction,
+                                    final Runnable openFileAction,
+                                    final Runnable openStreamAction) {
+        boolean light = UiHelper.isLightTheme(this);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(UiHelper.borderedRectPx(
+                this,
+                light ? Color.parseColor("#F8FAFC") : Color.parseColor("#111722"),
+                UiHelper.BORDER_SUBTLE, 1, 14));
+        card.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 9),
+                UiHelper.dp(this, 10), UiHelper.dp(this, 9));
+
+        LinearLayout topRow = new LinearLayout(this);
+        topRow.setOrientation(LinearLayout.HORIZONTAL);
+        topRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView iconTv = new TextView(this);
+        iconTv.setText("📁");
+        iconTv.setTextSize(15);
+        iconTv.setGravity(Gravity.CENTER);
+        iconTv.setBackground(UiHelper.borderedRectPx(
+                this,
+                light ? Color.parseColor("#E2E8F0") : Color.parseColor("#1E293B"),
+                UiHelper.BORDER_SUBTLE, 1, 10));
+        iconTv.setLayoutParams(new LinearLayout.LayoutParams(
+                UiHelper.dp(this, 32), UiHelper.dp(this, 32)));
+        topRow.addView(iconTv);
+
+        LinearLayout textCol = new LinearLayout(this);
+        textCol.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams tcLp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        tcLp.leftMargin = UiHelper.dp(this, 9);
+        textCol.setLayoutParams(tcLp);
+
+        TextView titleTv = new TextView(this);
+        titleTv.setText(title);
+        titleTv.setTextColor(UiHelper.TEXT_PRIMARY);
+        titleTv.setTextSize(12.5f);
+        titleTv.setTypeface(null, Typeface.BOLD);
+        titleTv.setSingleLine(true);
+        textCol.addView(titleTv);
+
+        TextView subTv = new TextView(this);
+        subTv.setText(subtitle);
+        subTv.setTextColor(UiHelper.TEXT_SECONDARY);
+        subTv.setTextSize(10f);
+        subTv.setSingleLine(true);
+        subTv.setEllipsize(TextUtils.TruncateAt.END);
+        textCol.addView(subTv);
+        topRow.addView(textCol);
+        card.addView(topRow);
+
+        LinearLayout btnRow = new LinearLayout(this);
+        btnRow.setOrientation(LinearLayout.HORIZONTAL);
+        btnRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams brLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        brLp.topMargin = UiHelper.dp(this, 8);
+        btnRow.setLayoutParams(brLp);
+
+        TextView addBtn = makeMutedFolderBtn("＋ Add Folder", true, new View.OnClickListener() {
+            @Override public void onClick(View v) { if (addFolderAction != null) addFolderAction.run(); }
+        });
+        addBtn.setLayoutParams(new LinearLayout.LayoutParams(0, UiHelper.dp(this, 34), 1f));
+        btnRow.addView(addBtn);
+
+        TextView fileBtn = makeMutedFolderBtn(fileBtnLabel, false, new View.OnClickListener() {
+            @Override public void onClick(View v) { if (openFileAction != null) openFileAction.run(); }
+        });
+        LinearLayout.LayoutParams fbLp = new LinearLayout.LayoutParams(0, UiHelper.dp(this, 34), 1f);
+        fbLp.leftMargin = UiHelper.dp(this, 6);
+        fileBtn.setLayoutParams(fbLp);
+        btnRow.addView(fileBtn);
+
+        TextView streamBtn = makeMutedFolderBtn("🌐 Open Stream", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { if (openStreamAction != null) openStreamAction.run(); }
+        });
+        LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(0, UiHelper.dp(this, 34), 1f);
+        sbLp.leftMargin = UiHelper.dp(this, 6);
+        streamBtn.setLayoutParams(sbLp);
+        streamBtn.setContentDescription("Open Network Stream");
+        btnRow.addView(streamBtn);
+
+        card.addView(btnRow);
+        subHeaderBox.addView(card);
+    }
+
     private void addFolderModeAndFilterStrip(final boolean hierarchy) {
         HorizontalScrollView scroll = new HorizontalScrollView(this);
         scroll.setHorizontalScrollBarEnabled(false);
@@ -3110,16 +3227,10 @@ public class MainActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
 
-        String[] mLabels = {"All (Vid+Audio)", "🎬 Videos", "♫ Audio"};
+        String[] mLabels = {"All", "Videos", "Audio"};
         for (int i = 0; i < mLabels.length; i++) {
             final int idx = i;
-            TextView pill = UiHelper.makePill(this, mLabels[i], folderMediaFilter == idx);
-            pill.setTextSize(10.5f);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            if (i > 0) lp.leftMargin = UiHelper.dp(this, 6);
-            pill.setLayoutParams(lp);
-            pill.setOnClickListener(new View.OnClickListener() {
+            TextView pill = makeMutedFolderBtn(mLabels[i], folderMediaFilter == idx, new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     if (folderMediaFilter == idx) return;
                     folderMediaFilter = idx;
@@ -3129,30 +3240,32 @@ public class MainActivity extends Activity {
                     rebuildVisibleRows();
                 }
             });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, UiHelper.dp(this, 32));
+            if (i > 0) lp.leftMargin = UiHelper.dp(this, 6);
+            pill.setLayoutParams(lp);
             row.addView(pill);
         }
 
-        TextView modeToggle = UiHelper.makePill(
-                this, hierarchy ? "🌲 Hierarchy" : "▤ Flat List", true);
-        modeToggle.setTextSize(10.5f);
+        TextView modeToggle = makeMutedFolderBtn(
+                hierarchy ? "🌲 Hierarchy" : "▤ Flat List", hierarchy, new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        boolean next = !settings.isFolderHierarchyEnabled();
+                        settings.setFolderHierarchyEnabled(next);
+                        openedFolder = null;
+                        currentTreeFolder = rootFolderNode;
+                        if (listView != null) listView.setSelection(0);
+                        rebuildSubHeader();
+                        rebuildVisibleRows();
+                        Toast.makeText(MainActivity.this,
+                                next ? "Folder Hierarchy View" : "Flat Folder List View",
+                                Toast.LENGTH_SHORT).show();
+                    }
+                });
         LinearLayout.LayoutParams mtLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                ViewGroup.LayoutParams.WRAP_CONTENT, UiHelper.dp(this, 32));
         mtLp.leftMargin = UiHelper.dp(this, 8);
         modeToggle.setLayoutParams(mtLp);
-        modeToggle.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                boolean next = !settings.isFolderHierarchyEnabled();
-                settings.setFolderHierarchyEnabled(next);
-                openedFolder = null;
-                currentTreeFolder = rootFolderNode;
-                if (listView != null) listView.setSelection(0);
-                rebuildSubHeader();
-                rebuildVisibleRows();
-                Toast.makeText(MainActivity.this,
-                        next ? "Folder Hierarchy View" : "Flat Folder List View",
-                        Toast.LENGTH_SHORT).show();
-            }
-        });
         row.addView(modeToggle);
         scroll.addView(row);
         subHeaderBox.addView(scroll);
@@ -3167,19 +3280,46 @@ public class MainActivity extends Activity {
     }
 
     private void addFolderSortChips() {
-        LinearLayout chips = new LinearLayout(this);
-        chips.setOrientation(LinearLayout.HORIZONTAL);
+        boolean light = UiHelper.isLightTheme(this);
+        LinearLayout seg = new LinearLayout(this);
+        seg.setOrientation(LinearLayout.HORIZONTAL);
+        seg.setGravity(Gravity.CENTER_VERTICAL);
+        seg.setPadding(UiHelper.dp(this, 3), UiHelper.dp(this, 3),
+                UiHelper.dp(this, 3), UiHelper.dp(this, 3));
+        seg.setBackground(UiHelper.borderedRectPx(
+                this,
+                light ? Color.parseColor("#F1F5F9") : Color.parseColor("#111722"),
+                UiHelper.BORDER_SUBTLE, 1, 11));
         LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         cLp.topMargin = UiHelper.dp(this, 6);
-        chips.setLayoutParams(cLp);
+        seg.setLayoutParams(cLp);
         String[] sLabels = {"Latest", "Name A–Z", "Most Items"};
         for (int i = 0; i < 3; i++) {
             final int idx = i;
-            TextView p = UiHelper.makePill(this, sLabels[i], folderSort == idx);
+            boolean active = (folderSort == idx);
+            TextView p = new TextView(this);
+            p.setText(active ? (sLabels[i] + " ⇅") : sLabels[i]);
+            p.setTextSize(10.5f);
+            p.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
+            p.setSingleLine(true);
+            p.setGravity(Gravity.CENTER);
+            p.setMinHeight(UiHelper.dp(this, 30));
+            p.setPadding(UiHelper.dp(this, 6), UiHelper.dp(this, 4),
+                    UiHelper.dp(this, 6), UiHelper.dp(this, 4));
+            p.setTextColor(active
+                    ? (light ? Color.parseColor("#0F172A") : Color.WHITE)
+                    : UiHelper.TEXT_SECONDARY);
+            p.setBackground(active
+                    ? UiHelper.borderedRectPx(
+                        this,
+                        light ? Color.WHITE : Color.parseColor("#2A3548"),
+                        light ? Color.parseColor("#CBD5E1") : Color.parseColor("#475569"), 1, 8)
+                    : null);
+            p.setFocusable(true);
+            UiHelper.attachTvFocusHighlight(p, 8);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            if (i > 0) lp.leftMargin = UiHelper.dp(this, 6);
+                    0, UiHelper.dp(this, 30), 1f);
             p.setLayoutParams(lp);
             p.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
@@ -3189,9 +3329,9 @@ public class MainActivity extends Activity {
                     rebuildVisibleRows();
                 }
             });
-            chips.addView(p);
+            seg.addView(p);
         }
-        subHeaderBox.addView(chips);
+        subHeaderBox.addView(seg);
     }
 
     private void sortSubfolderMedia(List<VideoItem> list) {
@@ -3642,7 +3782,9 @@ public class MainActivity extends Activity {
         String desc = cols == 1 ? "☰  1 Column • List View"
                 : (cols == 2 ? "⊞  2 Columns • Side-by-Side"
                 : (cols == 3 ? "▦  3 Columns • Compact Grid"
-                : "❖  4 Columns • Dense Grid"));
+                : (cols == 4 ? "❖  4 Columns • Dense Grid"
+                : (cols == 5 ? "▦▦  5 Columns • Tablet Dense"
+                : "▦▦  6 Columns • Ultra Dense"))));
         zoomHudTv.setText(desc);
         zoomHudTv.animate().cancel();
         zoomHudTv.setAlpha(1f);
@@ -7202,24 +7344,70 @@ public class MainActivity extends Activity {
 
     private void openStreamUrlDialog() {
         final EditText et = new EditText(this);
-        et.setHint("https://example.com/stream.m3u8 or .mp4 / .mp3");
+        et.setHint("https://, rtsp://, rtmp://, udp://");
         et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         et.setTextColor(UiHelper.TEXT_PRIMARY);
         et.setHintTextColor(UiHelper.TEXT_SECONDARY);
-        int pad = UiHelper.dp(this, 16);
+        et.setSingleLine(true);
+
         LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        int pad = UiHelper.dp(this, 16);
         wrap.setPadding(pad, UiHelper.dp(this, 8), pad, 0);
-        wrap.addView(et, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        LinearLayout inputRow = new LinearLayout(this);
+        inputRow.setOrientation(LinearLayout.HORIZONTAL);
+        inputRow.setGravity(Gravity.CENTER_VERTICAL);
+        inputRow.addView(et, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView pasteBtn = makeMutedFolderBtn("Paste", false, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    android.content.ClipboardManager cm =
+                            (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip() != null
+                            && cm.getPrimaryClip().getItemCount() > 0) {
+                        CharSequence cs = cm.getPrimaryClip().getItemAt(0).coerceToText(MainActivity.this);
+                        if (cs != null && cs.length() > 0) {
+                            et.setText(cs.toString().trim());
+                            et.setSelection(et.getText().length());
+                        }
+                    }
+                } catch (Throwable ignored) {}
+            }
+        });
+        LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, UiHelper.dp(this, 36));
+        pLp.leftMargin = UiHelper.dp(this, 8);
+        pasteBtn.setLayoutParams(pLp);
+        inputRow.addView(pasteBtn);
+        wrap.addView(inputRow);
+
+        TextView hint = new TextView(this);
+        hint.setText("Supports http://, https://, rtsp://, rtmp://, udp://\nVideo/TV streams open in video mode; audio/radio streams open in audio mode.");
+        hint.setTextColor(UiHelper.TEXT_SECONDARY);
+        hint.setTextSize(11f);
+        LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hLp.topMargin = UiHelper.dp(this, 6);
+        hint.setLayoutParams(hLp);
+        wrap.addView(hint);
+
         new AlertDialog.Builder(this)
-                .setTitle("🌐 Play Network Stream / IPTV URL")
-                .setMessage("Enter HTTP/HTTPS/RTSP/M3U8 video or audio URL:")
+                .setTitle("🌐 Open Network Stream")
                 .setView(wrap)
                 .setPositiveButton("Play Stream", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface dialog, int which) {
                         String url = et.getText() != null ? et.getText().toString().trim() : "";
-                        if (url.isEmpty() || !url.contains("://")) {
-                            Toast.makeText(MainActivity.this, "Enter a valid stream URL", Toast.LENGTH_SHORT).show();
+                        String low = url.toLowerCase(java.util.Locale.US);
+                        boolean validScheme = low.startsWith("http://") || low.startsWith("https://")
+                                || low.startsWith("rtsp://") || low.startsWith("rtmp://")
+                                || low.startsWith("udp://");
+                        if (!validScheme) {
+                            Toast.makeText(MainActivity.this,
+                                    "Enter a valid http://, https://, rtsp://, rtmp://, or udp:// URL",
+                                    Toast.LENGTH_SHORT).show();
                             return;
                         }
                         VideoItem stream = new VideoItem();
@@ -7227,9 +7415,11 @@ public class MainActivity extends Activity {
                         String last = Uri.parse(url).getLastPathSegment();
                         stream.title = (last != null && !last.isEmpty()) ? last : "Network Stream";
                         stream.artist = "Live Network Stream";
-                        String low = url.toLowerCase(java.util.Locale.US);
                         stream.isAudio = low.endsWith(".mp3") || low.endsWith(".aac")
-                                || low.endsWith(".flac") || low.endsWith(".ogg") || low.endsWith(".m4a");
+                                || low.endsWith(".flac") || low.endsWith(".ogg")
+                                || low.endsWith(".m4a") || low.endsWith(".opus")
+                                || low.endsWith(".wav") || low.contains("icecast")
+                                || low.contains("shoutcast") || low.contains("/radio");
                         openPlayer(Collections.singletonList(stream), 0);
                     }
                 })

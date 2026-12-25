@@ -522,6 +522,11 @@ public class SettingsActivity extends Activity {
                     settings.isDynamicArtThemeEnabled(), new SwitchCb() {
                         @Override public void onToggle(boolean on) { settings.setDynamicArtThemeEnabled(on); }
                     });
+            addSwitchRow("Blurred Artwork Backdrop",
+                    "Seamless soft-blurred cover art behind Portrait & Landscape audio player (disable for low-end devices)",
+                    settings.isBlurredAudioBackdropEnabled(), new SwitchCb() {
+                        @Override public void onToggle(boolean on) { settings.setBlurredAudioBackdropEnabled(on); }
+                    });
             addSwitchRow("Icon-Only Player Controls",
                     "Minimal symbol-only quick controls in video player with long-press tooltips",
                     settings.isIconOnlyControls(), new SwitchCb() {
@@ -2226,6 +2231,7 @@ public class SettingsActivity extends Activity {
         sw.setFocusableInTouchMode(false);
         sw.setClickable(false);
         sw.setChecked(checked);
+        UiHelper.styleHighContrastSwitch(sw, this);
         sw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
                 cb.onToggle(isChecked);
