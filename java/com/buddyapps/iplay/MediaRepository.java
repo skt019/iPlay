@@ -1130,7 +1130,7 @@ public class MediaRepository {
         if (targetPath == null || targetPath.isEmpty()) return false;
         try {
             File f = new File(targetPath);
-            return !f.exists() || f.delete();
+            return f.exists() && f.delete();
         } catch (Throwable ignored) {
             return false;
         }

@@ -195,11 +195,16 @@ public class RadioStore {
                 conn.setConnectTimeout(2600);
                 conn.setReadTimeout(2600);
                 conn.setRequestProperty("User-Agent", "iPlay-Android/10.09");
-                if (conn.getResponseCode() >= 200 && conn.getResponseCode() < 300) {
-                    br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+                int code = conn.getResponseCode();
+                if (code >= 200 && code < 300) {
                     StringBuilder sb = new StringBuilder();
-                    String line;
-                    while ((line = br.readLine()) != null) sb.append(line);
+                    try (BufferedReader r = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"))) {
+                        String line;
+                        while ((line = r.readLine()) != null) {
+                            sb.append(line);
+                            if (sb.length() > 64 * 1024) break;
+                        }
+                    }
                     JSONObject obj = new JSONObject(sb.toString());
                     String cc = obj.optString("country_code", "").trim();
                     String cn = obj.optString("country", "").trim();
@@ -235,6 +240,8 @@ public class RadioStore {
                         + "&limit=60&hidebroken=true&order=clickcount&reverse=true";
                 if ("Country".equalsIgnoreCase(category) && !cc.isEmpty()) {
                     path += "&countrycode=" + URLEncoder.encode(cc, "UTF-8");
+                } else if ("India".equalsIgnoreCase(category)) {
+                    path += "&countrycode=IN";
                 }
             } else if ("Country".equalsIgnoreCase(category) && !cc.isEmpty()) {
                 path = "/json/stations/bycountrycodeexact/" + URLEncoder.encode(cc, "UTF-8")
@@ -260,13 +267,16 @@ public class RadioStore {
                 conn = (HttpURLConnection) new URL(host + path).openConnection();
                 conn.setConnectTimeout(6000);
                 conn.setReadTimeout(8000);
-                conn.setRequestProperty("User-Agent", "iPlay-Android/10.08");
+                conn.setRequestProperty("User-Agent", "iPlay-Android/11.6");
                 if (conn.getResponseCode() != 200) continue;
-                BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
                 StringBuilder sb = new StringBuilder();
-                String ln;
-                while ((ln = br.readLine()) != null) sb.append(ln);
-                br.close();
+                try (BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"))) {
+                    String ln;
+                    while ((ln = br.readLine()) != null) {
+                        sb.append(ln);
+                        if (sb.length() > 1024 * 1024) break;
+                    }
+                }
 
                 List<Station> parsed = parseRadioBrowserResponse(sb.toString());
                 if (!parsed.isEmpty()) {
@@ -292,13 +302,16 @@ public class RadioStore {
                         .openConnection();
                 conn.setConnectTimeout(5000);
                 conn.setReadTimeout(6000);
-                conn.setRequestProperty("User-Agent", "iPlay-Android/10.08");
+                conn.setRequestProperty("User-Agent", "iPlay-Android/11.6");
                 if (conn.getResponseCode() != 200) continue;
-                BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
                 StringBuilder sb = new StringBuilder();
-                String ln;
-                while ((ln = br.readLine()) != null) sb.append(ln);
-                br.close();
+                try (BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"))) {
+                    String ln;
+                    while ((ln = br.readLine()) != null) {
+                        sb.append(ln);
+                        if (sb.length() > 512 * 1024) break;
+                    }
+                }
                 List<CountryOption> parsed = parseCountriesJson(sb.toString());
                 if (!parsed.isEmpty()) {
                     prefs.edit().putString(KEY_COUNTRIES, sb.toString()).apply();

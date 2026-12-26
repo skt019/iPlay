@@ -105,6 +105,7 @@ public class RadioRecorder {
                         if (code == 301 || code == 302 || code == 307 || code == 308) {
                             String loc = conn.getHeaderField("Location");
                             conn.disconnect();
+                            conn = null;
                             if (loc == null || loc.isEmpty()) break;
                             current = new URL(new URL(current), loc).toString();
                             continue;
@@ -112,7 +113,8 @@ public class RadioRecorder {
                         break;
                     }
                     if (!recording || stopRequested) return;
-                    if (conn == null || conn.getResponseCode() < 200 || conn.getResponseCode() >= 400) {
+                    int initialCode = conn != null ? conn.getResponseCode() : -1;
+                    if (conn == null || initialCode < 200 || initialCode >= 300) {
                         throw new Exception("Stream unavailable for recording");
                     }
                     String ct = conn.getContentType();
@@ -197,6 +199,10 @@ public class RadioRecorder {
                             pendingUri = cr.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cv);
                             if (pendingUri != null) {
                                 out = cr.openOutputStream(pendingUri);
+                                if (out == null) {
+                                    try { cr.delete(pendingUri, null, null); } catch (Throwable ignored2) {}
+                                    pendingUri = null;
+                                }
                             }
                         } catch (Throwable ignored) {
                             if (pendingUri != null) {
@@ -223,13 +229,13 @@ public class RadioRecorder {
                                 for (String segUrl : pendingSegs) {
                                     if (!recording || stopRequested) break;
                                     if (seenSegs.contains(segUrl)) continue;
-                                    seenSegs.add(segUrl);
-                                    if (seenSegs.size() > 120) {
-                                        java.util.Iterator<String> it = seenSegs.iterator();
-                                        if (it.hasNext()) { it.next(); it.remove(); }
-                                    }
                                     long wrote = downloadSegmentToStream(segUrl, out);
                                     if (wrote > 0L) {
+                                        seenSegs.add(segUrl);
+                                        if (seenSegs.size() > 240) {
+                                            java.util.Iterator<String> it = seenSegs.iterator();
+                                            if (it.hasNext()) { it.next(); it.remove(); }
+                                        }
                                         recordedBytes += wrote;
                                         long now = System.currentTimeMillis();
                                         if (now - lastNotify >= 450L) {
@@ -284,7 +290,8 @@ public class RadioRecorder {
                     }
                     if (conn != null) conn.disconnect();
 
-                    boolean hasData = recordedBytes > 0 && errMsg == null;
+                    // Preserve captured audio even if a trailing network error interrupted the stream.
+                    boolean hasData = recordedBytes > 0L;
                     if (pendingUri != null) {
                         try {
                             if (hasData && Build.VERSION.SDK_INT >= 29) {
@@ -324,7 +331,9 @@ public class RadioRecorder {
                     final boolean finalSaved = saved;
                     final String finalName = currentFileName;
                     final String finalErr = errMsg;
-                    final String finalReason = stopReason;
+                    final String finalReason = (saved && errMsg != null && !errMsg.isEmpty())
+                            ? ("Saved partial recording (" + errMsg + ")")
+                            : stopReason;
                     mainHandler.post(new Runnable() {
                         @Override public void run() {
                             MusicPlaybackService svc = MusicPlaybackService.getInstance();

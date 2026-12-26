@@ -444,11 +444,11 @@ public class DolbyDialogHelper {
                     }
                 }, onStateChanged);
 
-        // Volume Boost (100% - 200%)
+        // Volume Boost (100% - 150% safe headroom)
         addSliderRow(activity, root, "Volume Boost", engine.getVolumeBoostPct() + "%",
-                100, engine.getVolumeBoostPct() - 100, new SliderCallback() {
+                50, Math.max(0, Math.min(50, engine.getVolumeBoostPct() - 100)), new SliderCallback() {
                     @Override public String onChanged(int p, boolean fromUser) {
-                        int pct = 100 + p;
+                        int pct = 100 + Math.min(50, p);
                         if (fromUser) engine.setVolumeBoostPct(pct);
                         return pct + "%";
                     }
@@ -781,6 +781,7 @@ public class DolbyDialogHelper {
     }
 
     public static void showDialog(Activity activity, DolbyAudioEngine engine, int sessionId, Runnable onChanged) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
         final AlertDialog[] holder = new AlertDialog[1];
         ScrollView panel = buildPanelView(activity, engine, sessionId, onChanged, new Runnable() {
             @Override
@@ -804,6 +805,7 @@ public class DolbyDialogHelper {
             final DolbyAudioEngine engine,
             final int sessionId,
             final Runnable onChanged) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
         final AlertDialog[] holder = new AlertDialog[1];
         ScrollView sv = new ScrollView(activity);
         sv.setBackground(UiHelper.borderedRectPx(
@@ -1506,9 +1508,9 @@ public class DolbyDialogHelper {
                         }
                     }, ensureThisEngineActive);
             addSliderRow(activity, box, "Anti-Clip Loudness Gain", engine.getVolumeBoostPct() + "%",
-                    100, engine.getVolumeBoostPct() - 100, new SliderCallback() {
+                    50, Math.max(0, Math.min(50, engine.getVolumeBoostPct() - 100)), new SliderCallback() {
                         @Override public String onChanged(int p, boolean u) {
-                            int pct = 100 + p;
+                            int pct = 100 + Math.min(50, p);
                             if (u) engine.setVolumeBoostPct(pct);
                             return pct + "%";
                         }
@@ -3223,7 +3225,7 @@ public class DolbyDialogHelper {
             }
 
             if (isActive && isAttachedToWindow()) {
-                postInvalidateDelayed(33);
+                postInvalidateOnAnimation();
             }
         }
     }

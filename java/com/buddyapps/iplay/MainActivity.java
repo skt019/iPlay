@@ -135,20 +135,22 @@ public class MainActivity extends Activity {
     private String radioFallbackNote = "";
     private int radioSearchToken = 0;
     private boolean radioLoading = false;
+    private String radioLastFetchedKey = "";
     private final List<RadioStore.Station> radioStations = new ArrayList<>();
-    private final Runnable throttledMetaRefreshRunnable = new Runnable() {
-        private boolean scheduled = false;
+    private volatile boolean metaRefreshScheduled = false;
+    private final Runnable metaRefreshExecRunnable = new Runnable() {
         @Override public void run() {
-            if (scheduled) return;
-            scheduled = true;
-            mainHandler.postDelayed(new Runnable() {
-                @Override public void run() {
-                    scheduled = false;
-                    if (!isFinishing() && !isDestroyed() && listAdapter != null) {
-                        refreshVisibleThumbnailsOnly();
-                    }
-                }
-            }, 220L);
+            metaRefreshScheduled = false;
+            if (!isFinishing() && !isDestroyed() && listAdapter != null) {
+                refreshVisibleThumbnailsOnly();
+            }
+        }
+    };
+    private final Runnable throttledMetaRefreshRunnable = new Runnable() {
+        @Override public void run() {
+            if (metaRefreshScheduled) return;
+            metaRefreshScheduled = true;
+            mainHandler.postDelayed(metaRefreshExecRunnable, 220L);
         }
     };
     private final List<Integer> tabHistory = new ArrayList<>();
@@ -156,7 +158,9 @@ public class MainActivity extends Activity {
     private MediaRepository.LibraryData library = new MediaRepository.LibraryData();
 
     private final ExecutorService bgExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService netExecutor = Executors.newFixedThreadPool(2);
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private volatile Map<String, EpgStore.Program> epgLiveSnapshot = Collections.emptyMap();
 
     private int activeTab = TAB_RECENT;
     private int recentFilter = RECENT_ALL;
@@ -537,6 +541,7 @@ public class MainActivity extends Activity {
         MusicPlaybackService.setMiniBarListener(null);
         ThumbnailLoader.setPaused(true);
         stopVideoPreview("pause");
+        metaRefreshScheduled = false;
         mainHandler.removeCallbacksAndMessages(null);
     }
 
@@ -544,6 +549,13 @@ public class MainActivity extends Activity {
     protected void onStop() {
         stopVideoPreview("stop");
         super.onStop();
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        ThumbnailLoader.trimMemory(level);
+        IptvLogoLoader.trimMemory(level);
     }
 
     private String[] requiredPermissions() {
@@ -740,19 +752,18 @@ public class MainActivity extends Activity {
         titleBadgeRow.addView(appTitle);
 
         TextView proTag = new TextView(this);
-        proTag.setText(UpdateChecker.isTvDevice(this) ? "TV BETA" : "PRO");
-        proTag.setTextSize(9f);
+        proTag.setText(UpdateChecker.isTvDevice(this) ? "TV" : "PRO");
+        proTag.setTextSize(8.5f);
         proTag.setTypeface(null, Typeface.BOLD);
+        proTag.setLetterSpacing(0.08f);
         boolean isTvUi = UpdateChecker.isTvDevice(this);
-        proTag.setTextColor(UiHelper.contrastTextOn(UiHelper.blendColor(
-                isTvUi ? Color.parseColor("#F59E0B") : UiHelper.ACCENT,
-                isTvUi ? Color.parseColor("#EA580C") : UiHelper.PURPLE, 0.5f)));
-        proTag.setBackground(UiHelper.makeGradientPill(
+        proTag.setTextColor(isTvUi ? UiHelper.AMBER : UiHelper.TEXT_PRIMARY);
+        proTag.setBackground(UiHelper.borderedRectPx(
                 this,
-                isTvUi ? Color.parseColor("#F59E0B") : UiHelper.ACCENT,
-                isTvUi ? Color.parseColor("#EA580C") : UiHelper.PURPLE,
-                UiHelper.withAlpha(Color.WHITE, 95), 9));
-        proTag.setPadding(UiHelper.dp(this, 6), UiHelper.dp(this, 2), UiHelper.dp(this, 6), UiHelper.dp(this, 2));
+                isTvUi ? UiHelper.withAlpha(UiHelper.AMBER, 28) : UiHelper.BG_ELEVATED,
+                isTvUi ? UiHelper.withAlpha(UiHelper.AMBER, 95) : UiHelper.BORDER_SUBTLE,
+                1, 6));
+        proTag.setPadding(UiHelper.dp(this, 5), UiHelper.dp(this, 1), UiHelper.dp(this, 5), UiHelper.dp(this, 1));
         LinearLayout.LayoutParams ptLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         ptLp.leftMargin = UiHelper.dp(this, 6);
@@ -768,7 +779,7 @@ public class MainActivity extends Activity {
         topBar.addView(titleCol);
 
         atmosPillTv = new TextView(this);
-        atmosPillTv.setTextSize(11);
+        atmosPillTv.setTextSize(10.5f);
         atmosPillTv.setTypeface(null, Typeface.BOLD);
         atmosPillTv.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 6),
                 UiHelper.dp(this, 10), UiHelper.dp(this, 6));
@@ -780,6 +791,7 @@ public class MainActivity extends Activity {
                 });
             }
         });
+        UiHelper.attachTvFocusHighlight(atmosPillTv, 16);
         topBar.addView(atmosPillTv);
 
         ImageView refreshBtn = new ImageView(this);
@@ -787,14 +799,13 @@ public class MainActivity extends Activity {
         refreshBtn.setImageDrawable(UiHelper.makeRefreshDrawable(this, 16, UiHelper.TEXT_PRIMARY));
         refreshBtn.setContentDescription("Rescan videos and music");
         refreshBtn.setBackground(UiHelper.borderedRectPx(
-                this,
-                UiHelper.blendColor(UiHelper.BG_ELEVATED, Color.parseColor("#334155"), 0.25f),
-                UiHelper.BORDER_SUBTLE, 1, 12));
+                this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 18));
         LinearLayout.LayoutParams rbLp = new LinearLayout.LayoutParams(
                 UiHelper.dp(this, 36), UiHelper.dp(this, 36));
         rbLp.leftMargin = UiHelper.dp(this, 6);
         refreshBtn.setLayoutParams(rbLp);
-        refreshBtn.setElevation(UiHelper.dp(this, 1));
+        UiHelper.attachTvFocusHighlight(refreshBtn, 18);
+        UiHelper.attachPressScale(refreshBtn);
         refreshBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -810,18 +821,17 @@ public class MainActivity extends Activity {
 
         ImageView settingsTopBtn = new ImageView(this);
         settingsTopBtn.setScaleType(ImageView.ScaleType.CENTER);
-        settingsTopBtn.setImageDrawable(UiHelper.makeSettingsGearDrawable(this, 16, UiHelper.TEXT_PRIMARY));
+        settingsTopBtn.setImageDrawable(UiHelper.makeSettingsGearDrawable(this, 19, UiHelper.TEXT_PRIMARY));
         settingsTopBtn.setContentDescription("Open settings");
         settingsTopBtn.setBackground(UiHelper.borderedRectPx(
-                this,
-                UiHelper.blendColor(UiHelper.BG_ELEVATED, Color.parseColor("#334155"), 0.25f),
-                UiHelper.BORDER_SUBTLE, 1, 12));
+                this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 18));
         LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(
                 UiHelper.dp(this, 36), UiHelper.dp(this, 36));
         stLp.leftMargin = UiHelper.dp(this, 6);
         stLp.rightMargin = UiHelper.dp(this, 4);
         settingsTopBtn.setLayoutParams(stLp);
-        settingsTopBtn.setElevation(UiHelper.dp(this, 1));
+        UiHelper.attachTvFocusHighlight(settingsTopBtn, 18);
+        UiHelper.attachPressScale(settingsTopBtn);
         settingsTopBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 startActivity(new Intent(MainActivity.this, SettingsActivity.class));
@@ -846,16 +856,15 @@ public class MainActivity extends Activity {
         searchWrap.setOrientation(LinearLayout.HORIZONTAL);
         searchWrap.setGravity(Gravity.CENTER_VERTICAL);
         searchWrap.setBackground(UiHelper.borderedRectPx(
-                this, UiHelper.BG_ELEVATED, UiHelper.blendColor(UiHelper.BORDER_SUBTLE, UiHelper.ACCENT, 0.2f), 1, 16));
+                this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 20));
         LinearLayout.LayoutParams swLp = new LinearLayout.LayoutParams(
                 0, UiHelper.dp(this, 38), 1f);
         searchWrap.setLayoutParams(swLp);
-        searchWrap.setElevation(UiHelper.dp(this, 3));
-        searchWrap.setPadding(UiHelper.dp(this, 12), 0, UiHelper.dp(this, 10), 0);
+        searchWrap.setPadding(UiHelper.dp(this, 13), 0, UiHelper.dp(this, 10), 0);
 
         ImageView searchIcon = new ImageView(this);
         searchIcon.setScaleType(ImageView.ScaleType.CENTER);
-        searchIcon.setImageDrawable(UiHelper.makeSearchDrawable(this, 16, UiHelper.ACCENT));
+        searchIcon.setImageDrawable(UiHelper.makeSearchDrawable(this, 16, UiHelper.TEXT_SECONDARY));
         LinearLayout.LayoutParams siLp = new LinearLayout.LayoutParams(
                 UiHelper.dp(this, 24), UiHelper.dp(this, 24));
         siLp.rightMargin = UiHelper.dp(this, 4);
@@ -904,37 +913,36 @@ public class MainActivity extends Activity {
 
         ImageView voiceControlBtn = new ImageView(this);
         voiceControlBtn.setScaleType(ImageView.ScaleType.CENTER);
-        voiceControlBtn.setImageDrawable(UiHelper.makeVoiceDrawable(this, 20, UiHelper.ACCENT));
+        voiceControlBtn.setImageDrawable(UiHelper.makeVoiceDrawable(this, 19, UiHelper.TEXT_PRIMARY));
         voiceControlBtn.setContentDescription("Voice search and playback commands");
-        voiceControlBtn.setBackground(UiHelper.makeGradientCard(
-                this, UiHelper.blendColor(UiHelper.BG_ELEVATED, UiHelper.ACCENT, 0.18f),
-                UiHelper.BG_ELEVATED, UiHelper.withAlpha(UiHelper.ACCENT, 115), 1, 15));
+        voiceControlBtn.setBackground(UiHelper.borderedRectPx(
+                this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 19));
         LinearLayout.LayoutParams voiceLp = new LinearLayout.LayoutParams(
                 UiHelper.dp(this, 38), UiHelper.dp(this, 38));
         voiceLp.leftMargin = UiHelper.dp(this, 6);
         voiceControlBtn.setLayoutParams(voiceLp);
+        UiHelper.attachTvFocusHighlight(voiceControlBtn, 19);
+        UiHelper.attachPressScale(voiceControlBtn);
         voiceControlBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { startVoiceControl(); }
         });
         searchControlRow.addView(voiceControlBtn);
 
         viewModeBtn = new TextView(this);
-        viewModeBtn.setTextSize(12);
+        viewModeBtn.setTextSize(11.5f);
         viewModeBtn.setTypeface(null, Typeface.BOLD);
-        viewModeBtn.setTextColor(UiHelper.ACCENT);
+        viewModeBtn.setTextColor(UiHelper.TEXT_PRIMARY);
         viewModeBtn.setGravity(Gravity.CENTER);
         viewModeBtn.setSingleLine(true);
-        viewModeBtn.setBackground(UiHelper.makeGradientCard(
-                this,
-                UiHelper.blendColor(UiHelper.BG_ELEVATED, UiHelper.ACCENT, 0.20f),
-                UiHelper.BG_ELEVATED,
-                UiHelper.withAlpha(UiHelper.ACCENT, 130), 1, 14));
-        viewModeBtn.setPadding(UiHelper.dp(this, 11), 0, UiHelper.dp(this, 11), 0);
+        viewModeBtn.setBackground(UiHelper.borderedRectPx(
+                this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 19));
+        viewModeBtn.setPadding(UiHelper.dp(this, 12), 0, UiHelper.dp(this, 12), 0);
         LinearLayout.LayoutParams vmLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, UiHelper.dp(this, 38));
-        vmLp.leftMargin = UiHelper.dp(this, 8);
+        vmLp.leftMargin = UiHelper.dp(this, 6);
         viewModeBtn.setLayoutParams(vmLp);
-        viewModeBtn.setElevation(UiHelper.dp(this, 3));
+        UiHelper.attachTvFocusHighlight(viewModeBtn, 19);
+        UiHelper.attachPressScale(viewModeBtn);
         viewModeBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showViewModeDialog(); }
         });
@@ -1084,11 +1092,12 @@ public class MainActivity extends Activity {
                     pinchAccumScale = 1.0f;
                     return true;
                 } else if (pinchAccumScale <= 0.80f) {
-                    if (cur < 4) {
+                    int maxCols = maxGridColumnsForTab(activeTab);
+                    if (cur < maxCols) {
                         setActiveTabColumns(cur + 1, true);
                         if (listView != null) listView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
                     } else {
-                        showZoomHud(4);
+                        showZoomHud(maxCols);
                     }
                     pinchAccumScale = 1.0f;
                     return true;
@@ -1225,15 +1234,16 @@ public class MainActivity extends Activity {
 
         rootLayout.addView(contentFrame);
 
-        // Background Music Now-Playing Floating Glass Pill Bar
+        // Background Music Now-Playing Floating Matte Bar (YouTube Music / Netflix style)
         miniPlayerBar = new LinearLayout(this);
         miniPlayerBar.setOrientation(LinearLayout.HORIZONTAL);
         miniPlayerBar.setGravity(Gravity.CENTER_VERTICAL);
+        boolean miniLight = UiHelper.isLightTheme(this);
         miniPlayerBar.setBackground(UiHelper.borderedRectPx(
                 this,
-                UiHelper.isLightTheme(this) ? Color.parseColor("#F5FFFFFF") : Color.parseColor("#EB121828"),
-                UiHelper.withAlpha(UiHelper.ACCENT, 85), 1, 18));
-        miniPlayerBar.setElevation(UiHelper.dp(this, 8));
+                miniLight ? Color.parseColor("#F8FFFFFF") : Color.parseColor("#F216181F"),
+                UiHelper.BORDER_SUBTLE, 1, 14));
+        miniPlayerBar.setElevation(UiHelper.dp(this, 6));
         LinearLayout.LayoutParams mpBarLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         mpBarLp.leftMargin = UiHelper.dp(this, 10);
@@ -1241,11 +1251,22 @@ public class MainActivity extends Activity {
         mpBarLp.bottomMargin = UiHelper.dp(this, 6);
         mpBarLp.topMargin = UiHelper.dp(this, 4);
         miniPlayerBar.setLayoutParams(mpBarLp);
-        miniPlayerBar.setPadding(UiHelper.dp(this, 12), UiHelper.dp(this, 8),
-                UiHelper.dp(this, 8), UiHelper.dp(this, 8));
+        miniPlayerBar.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 7),
+                UiHelper.dp(this, 8), UiHelper.dp(this, 7));
         miniPlayerBar.setVisibility(View.GONE);
         miniPlayerBar.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
+                MusicPlaybackService svc = MusicPlaybackService.getInstance();
+                if (svc == null || !svc.hasQueue()) {
+                    SettingsStore.AudioSessionState saved = settings != null ? settings.getSavedAudioSession() : null;
+                    if (saved != null && !saved.uris.isEmpty()) {
+                        MusicPlaybackService.playQueue(
+                                MainActivity.this,
+                                saved.uris, saved.titles, saved.artists,
+                                saved.isAudio, saved.albumIds, saved.artUrls,
+                                saved.currentIndex, 1.0f, saved.positionMs, true);
+                    }
+                }
                 Intent i = new Intent(MainActivity.this, PlayerActivity.class);
                 i.putExtra(PlayerActivity.EXTRA_RECONNECT_SERVICE, true);
                 startActivity(i);
@@ -1255,9 +1276,9 @@ public class MainActivity extends Activity {
         miniArtIv = new ImageView(this);
         miniArtIv.setScaleType(ImageView.ScaleType.CENTER_CROP);
         miniArtIv.setClipToOutline(true);
-        miniArtIv.setBackground(UiHelper.roundRectPx(this, UiHelper.BG_ELEVATED, 10));
+        miniArtIv.setBackground(UiHelper.roundRectPx(this, UiHelper.BG_ELEVATED, 8));
         miniArtIv.setLayoutParams(new LinearLayout.LayoutParams(
-                UiHelper.dp(this, 38), UiHelper.dp(this, 38)));
+                UiHelper.dp(this, 40), UiHelper.dp(this, 40)));
         miniArtIv.setImageResource(R.drawable.ic_brand_logo);
         miniPlayerBar.addView(miniArtIv);
 
@@ -1278,7 +1299,7 @@ public class MainActivity extends Activity {
         miniTextCol.addView(miniTitleTv);
 
         miniSubTv = new TextView(this);
-        miniSubTv.setTextColor(UiHelper.ACCENT);
+        miniSubTv.setTextColor(UiHelper.TEXT_SECONDARY);
         miniSubTv.setTextSize(10.5f);
         miniSubTv.setSingleLine(true);
         miniSubTv.setEllipsize(TextUtils.TruncateAt.END);
@@ -1287,13 +1308,14 @@ public class MainActivity extends Activity {
 
         miniPlayPauseBtn = new TextView(this);
         miniPlayPauseBtn.setText("❚❚");
-        miniPlayPauseBtn.setTextSize(13);
+        miniPlayPauseBtn.setTextSize(12);
         miniPlayPauseBtn.setTypeface(null, Typeface.BOLD);
-        miniPlayPauseBtn.setTextColor(UiHelper.contrastTextOn(UiHelper.ACCENT));
+        miniPlayPauseBtn.setTextColor(miniLight ? Color.WHITE : Color.parseColor("#0A0A0D"));
         miniPlayPauseBtn.setGravity(Gravity.CENTER);
-        miniPlayPauseBtn.setBackground(UiHelper.makeGradientPill(
-                this, UiHelper.ACCENT, UiHelper.blendColor(UiHelper.ACCENT, UiHelper.PURPLE, 0.45f),
-                UiHelper.withAlpha(Color.WHITE, 90), 18));
+        android.graphics.drawable.GradientDrawable miniPlayBg = new android.graphics.drawable.GradientDrawable();
+        miniPlayBg.setColor(miniLight ? Color.parseColor("#0F172A") : Color.parseColor("#F1F5F9"));
+        miniPlayBg.setCornerRadius(UiHelper.dp(this, 17));
+        miniPlayPauseBtn.setBackground(UiHelper.wrapRipple(this, miniPlayBg, 17));
         miniPlayPauseBtn.setLayoutParams(new LinearLayout.LayoutParams(
                 UiHelper.dp(this, 34), UiHelper.dp(this, 34)));
         miniPlayPauseBtn.setOnClickListener(new View.OnClickListener() {
@@ -1321,11 +1343,10 @@ public class MainActivity extends Activity {
         miniNextBtn.setTextSize(14);
         miniNextBtn.setTextColor(UiHelper.TEXT_PRIMARY);
         miniNextBtn.setGravity(Gravity.CENTER);
-        miniNextBtn.setBackground(UiHelper.borderedRectPx(
-                this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 16));
+        miniNextBtn.setBackground(UiHelper.wrapRipple(this, new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT), 16));
         LinearLayout.LayoutParams mnLp = new LinearLayout.LayoutParams(
                 UiHelper.dp(this, 32), UiHelper.dp(this, 32));
-        mnLp.leftMargin = UiHelper.dp(this, 6);
+        mnLp.leftMargin = UiHelper.dp(this, 4);
         miniNextBtn.setLayoutParams(mnLp);
         miniNextBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -1353,11 +1374,10 @@ public class MainActivity extends Activity {
         miniCloseBtn.setTextSize(12);
         miniCloseBtn.setTextColor(UiHelper.TEXT_SECONDARY);
         miniCloseBtn.setGravity(Gravity.CENTER);
-        miniCloseBtn.setBackground(UiHelper.borderedRectPx(
-                this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 16));
+        miniCloseBtn.setBackground(UiHelper.wrapRipple(this, new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT), 16));
         LinearLayout.LayoutParams mcLp = new LinearLayout.LayoutParams(
-                UiHelper.dp(this, 32), UiHelper.dp(this, 32));
-        mcLp.leftMargin = UiHelper.dp(this, 5);
+                UiHelper.dp(this, 30), UiHelper.dp(this, 30));
+        mcLp.leftMargin = UiHelper.dp(this, 2);
         miniCloseBtn.setLayoutParams(mcLp);
         miniCloseBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -1825,13 +1845,12 @@ public class MainActivity extends Activity {
     private void refreshAtmosPill() {
         boolean on = atmosEngine.isAtmosEnabled();
         String badge = atmosEngine.getShortEngineBadge();
-        atmosPillTv.setText(on ? badge + " · " + atmosEngine.getProfile() : "Sound Lab OFF");
+        atmosPillTv.setText(on ? badge + " · " + atmosEngine.getProfile() : "Sound Lab");
         if (on) {
-            int endCol = UiHelper.blendColor(UiHelper.ACCENT, UiHelper.PURPLE, 0.45f);
-            atmosPillTv.setTextColor(UiHelper.contrastTextOn(UiHelper.blendColor(UiHelper.ACCENT, endCol, 0.5f)));
-            atmosPillTv.setBackground(UiHelper.makeGradientPill(
-                    this, UiHelper.ACCENT, endCol, UiHelper.withAlpha(Color.WHITE, 90), 16));
-            atmosPillTv.setElevation(UiHelper.dp(this, 4));
+            atmosPillTv.setTextColor(UiHelper.ACCENT);
+            atmosPillTv.setBackground(UiHelper.borderedRectPx(
+                    this, UiHelper.ACCENT_DIM, UiHelper.withAlpha(UiHelper.ACCENT, 95), 1, 16));
+            atmosPillTv.setElevation(0f);
         } else {
             atmosPillTv.setTextColor(UiHelper.TEXT_SECONDARY);
             atmosPillTv.setBackground(UiHelper.borderedRectPx(
@@ -1879,12 +1898,10 @@ public class MainActivity extends Activity {
             contentFrame.setAlpha(0.78f);
             contentFrame.animate().alpha(1f).setDuration(150).start();
         }
-        if (tab == TAB_IPTV) {
-            if (!hasAllPermissions()) {
-                permissionBox.setVisibility(View.GONE);
-                listView.setVisibility(View.VISIBLE);
-            }
-            if (!iptvAutoSyncedOnce && !iptvStore.getSourceUrls().isEmpty()
+        if (tab == TAB_IPTV || tab == TAB_RADIO) {
+            permissionBox.setVisibility(View.GONE);
+            listView.setVisibility(View.VISIBLE);
+            if (tab == TAB_IPTV && !iptvAutoSyncedOnce && !iptvStore.getSourceUrls().isEmpty()
                     && iptvStore.getLastUpdatedMs() == 0L) {
                 iptvAutoSyncedOnce = true;
                 syncIptvChannelsAsync(true);
@@ -2212,49 +2229,6 @@ public class MainActivity extends Activity {
                 bar.addView(playBtn);
                 subHeaderBox.addView(bar);
 
-            List<IptvStore.Channel> recentChs = iptvStore.getRecentChannels(10);
-            if (!iptvFavOnly && !recentChs.isEmpty()) {
-                HorizontalScrollView recScroll = new HorizontalScrollView(this);
-                recScroll.setHorizontalScrollBarEnabled(false);
-                LinearLayout.LayoutParams rsLp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                rsLp.topMargin = UiHelper.dp(this, 7);
-                recScroll.setLayoutParams(rsLp);
-
-                LinearLayout recRow = new LinearLayout(this);
-                recRow.setOrientation(LinearLayout.HORIZONTAL);
-                recRow.setGravity(Gravity.CENTER_VERTICAL);
-
-                TextView recLbl = new TextView(this);
-                recLbl.setText("🕒 Recent TV:");
-                recLbl.setTextColor(UiHelper.TEXT_SECONDARY);
-                recLbl.setTextSize(11);
-                recLbl.setTypeface(null, Typeface.BOLD);
-                LinearLayout.LayoutParams rlLp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                rlLp.rightMargin = UiHelper.dp(this, 6);
-                recLbl.setLayoutParams(rlLp);
-                recRow.addView(recLbl);
-
-                for (int i = 0; i < recentChs.size(); i++) {
-                    final IptvStore.Channel rc = recentChs.get(i);
-                    TextView pill = UiHelper.makePill(this, "📡 " + rc.name, false);
-                    pill.setTextSize(11);
-                    pill.setMinHeight(UiHelper.dp(this, 44));
-                    pill.setContentDescription("Play recent channel " + rc.name);
-                    LinearLayout.LayoutParams rpLp = new LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    if (i > 0) rpLp.leftMargin = UiHelper.dp(this, 5);
-                    pill.setLayoutParams(rpLp);
-                    pill.setOnClickListener(new View.OnClickListener() {
-                        @Override public void onClick(View v) { playIptvChannel(rc); }
-                    });
-                    recRow.addView(pill);
-                }
-                recScroll.addView(recRow);
-                subHeaderBox.addView(recScroll);
-            }
-
                 if (isFavourite) {
                     int[] counts = countFavouriteSplit(openedPlaylist);
                     LinearLayout favRow = new LinearLayout(this);
@@ -2441,19 +2415,18 @@ public class MainActivity extends Activity {
             segWrap.addView(guideTab);
             modeRow.addView(segWrap);
 
-            TextView gearBtn = new TextView(this);
-            gearBtn.setText("⚙");
-            gearBtn.setTextColor(UiHelper.TEXT_PRIMARY);
-            gearBtn.setTextSize(13f);
-            gearBtn.setGravity(Gravity.CENTER);
+            ImageView gearBtn = new ImageView(this);
+            gearBtn.setScaleType(ImageView.ScaleType.CENTER);
+            gearBtn.setImageDrawable(UiHelper.makeSettingsGearDrawable(this, 16, UiHelper.TEXT_PRIMARY));
             gearBtn.setBackground(UiHelper.borderedRectPx(
-                    this, UiHelper.BG_ELEVATED, UiHelper.withAlpha(Color.parseColor("#E11D48"), 130), 1, 14));
+                    this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 14));
             LinearLayout.LayoutParams gbLp = new LinearLayout.LayoutParams(
-                    UiHelper.dp(this, 29), UiHelper.dp(this, 27));
+                    UiHelper.dp(this, 30), UiHelper.dp(this, 28));
             gbLp.leftMargin = UiHelper.dp(this, 5);
             gearBtn.setLayoutParams(gbLp);
             gearBtn.setContentDescription("Open IPTV Settings, M3U file, EPG & source URLs");
             UiHelper.attachTvFocusHighlight(gearBtn, 14);
+            UiHelper.attachPressScale(gearBtn);
             gearBtn.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { openIptvSettingsScreen(); }
             });
@@ -2692,7 +2665,8 @@ public class MainActivity extends Activity {
             }
             rScroll.addView(rChips);
             subHeaderBox.addView(rScroll);
-            if (radioStations.isEmpty() && !radioLoading) {
+            String curRadioKey = radioCategory + "|" + radioCountryCode + "|" + searchQuery;
+            if (radioStations.isEmpty() && !radioLoading && !curRadioKey.equals(radioLastFetchedKey)) {
                 loadRadioStationsAsync();
             }
 
@@ -3990,9 +3964,10 @@ public class MainActivity extends Activity {
                 emptyTv.setText("No songs in this folder");
             } else if (musicFilter == MUSIC_FOLDERS) {
                 List<FolderItem> mFolders = new ArrayList<>();
-                for (FolderItem f : getFlatFolderListForFilter()) {
-                    if (searchQuery.isEmpty() || f.name.toLowerCase().contains(searchQuery)
-                            || (f.path != null && f.path.toLowerCase().contains(searchQuery))) {
+                for (FolderItem f : library.musicFolders) {
+                    String fn = f.name != null ? f.name.toLowerCase(java.util.Locale.US) : "";
+                    String fp = f.path != null ? f.path.toLowerCase(java.util.Locale.US) : "";
+                    if (searchQuery.isEmpty() || fn.contains(searchQuery) || fp.contains(searchQuery)) {
                         mFolders.add(f);
                     }
                 }
@@ -4056,8 +4031,26 @@ public class MainActivity extends Activity {
                     rowType = GRID_IPTV_CATEGORY;
                 } else {
                     // All channels / category drilldown / search / Favourite tab
-                    rawItems.addAll(iptvStore.getChannelsOrdered(iptvCategoryFilter, searchQuery, iptvFavOnly));
+                    final List<IptvStore.Channel> orderedChs = iptvStore.getChannelsOrdered(iptvCategoryFilter, searchQuery, iptvFavOnly);
+                    rawItems.addAll(orderedChs);
                     rowType = GRID_IPTV_CHANNEL;
+                    if (epgStore.hasProgramsCached() && !orderedChs.isEmpty()) {
+                        final List<IptvStore.Channel> snapInput = new ArrayList<>(orderedChs);
+                        netExecutor.execute(new Runnable() {
+                            @Override public void run() {
+                                final Map<String, EpgStore.Program> snap = epgStore.getLiveProgramSnapshot(snapInput);
+                                mainHandler.post(new Runnable() {
+                                    @Override public void run() {
+                                        if (isFinishing() || isDestroyed()) return;
+                                        epgLiveSnapshot = snap;
+                                        if (activeTab == TAB_IPTV && listAdapter != null) {
+                                            listAdapter.notifyDataSetChanged();
+                                        }
+                                    }
+                                });
+                            }
+                        });
+                    }
                 }
                 if (iptvStore.getSourceUrls().isEmpty() && iptvStore.getTotalChannelCount() == 0) {
                     emptyTv.setText("No IPTV source. Tap 🌐 URL to add an M3U URL, or Sync to load channels.");
@@ -4152,15 +4145,16 @@ public class MainActivity extends Activity {
     }
 
     private void appendChunkedRows(List<?> items, int rowType, int cols) {
-        int flatMediaIdx = cachedMediaList.size() - (items == null ? 0 : items.size());
-        if (flatMediaIdx < 0) flatMediaIdx = 0;
+        int flatMediaIdx = (rowType == GRID_IPTV_CHANNEL)
+                ? 0
+                : Math.max(0, cachedMediaList.size() - (items == null ? 0 : items.size()));
         for (int i = 0; i < items.size(); i += cols) {
             GridRow row = new GridRow(rowType, cols);
             int end = Math.min(items.size(), i + cols);
             for (int j = i; j < end; j++) {
                 Object obj = items.get(j);
                 row.items.add(obj);
-                if (obj instanceof VideoItem) {
+                if (obj instanceof VideoItem || rowType == GRID_IPTV_CHANNEL) {
                     row.mediaIndices.add(flatMediaIdx++);
                 }
             }
@@ -4469,11 +4463,50 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void openPlayer(List<VideoItem> queue, int startIndex) {
+    private void openPlayer(final List<VideoItem> queue, final int startIndex) {
         stopVideoPreview("open-player");
         PlayerActivity.dismissPipIfActive();
         if (queue == null || queue.isEmpty()) {
             Toast.makeText(this, "No media to play", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final boolean inPrivate = activeTab == TAB_PLAYLISTS
+                && openedPlaylist != null
+                && PlaylistStore.ID_PRIVATE.equals(openedPlaylist.id);
+        if (inPrivate) {
+            final int safeStart = Math.max(0, Math.min(queue.size() - 1, startIndex));
+            final VideoItem target = queue.get(safeStart);
+            Toast.makeText(this, "Unlocking encrypted video…", Toast.LENGTH_SHORT).show();
+            bgExecutor.execute(new Runnable() {
+                @Override public void run() {
+                    final java.io.File playable = privateVault.preparePlayableFile(target);
+                    mainHandler.post(new Runnable() {
+                        @Override public void run() {
+                            if (isFinishing() || isDestroyed()) return;
+                            if (playable == null || !playable.exists()) {
+                                Toast.makeText(MainActivity.this, "Could not decrypt private video", Toast.LENGTH_SHORT).show();
+                                return;
+                            }
+                            ArrayList<String> uris = new ArrayList<>();
+                            ArrayList<String> titles = new ArrayList<>();
+                            ArrayList<String> artists = new ArrayList<>();
+                            boolean[] audioFlags = new boolean[]{false};
+                            long[] albumIds = new long[]{0L};
+                            ArrayList<String> artUrls = new ArrayList<>();
+                            uris.add(Uri.fromFile(playable).toString());
+                            titles.add(target.title != null ? target.title : "Private Video");
+                            artists.add("Private Vault");
+                            artUrls.add("");
+                            QueueTransfer.setWithArt(uris, titles, artists, audioFlags, albumIds, artUrls, 0);
+                            Intent intent = new Intent(MainActivity.this, PlayerActivity.class);
+                            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                            intent.putExtra(PlayerActivity.EXTRA_START_INDEX, 0);
+                            intent.putExtra("use_queue_transfer", true);
+                            startActivity(intent);
+                        }
+                    });
+                }
+            });
             return;
         }
         ArrayList<String> uris = new ArrayList<>();
@@ -4529,10 +4562,11 @@ public class MainActivity extends Activity {
     }
 
     private void showMediaMenu(final VideoItem item, final List<VideoItem> contextQueue, final int idx) {
+        if (item == null || item.uriString == null) return;
         final boolean inPrivate = activeTab == TAB_PLAYLISTS
                 && openedPlaylist != null
                 && PlaylistStore.ID_PRIVATE.equals(openedPlaylist.id);
-        final boolean isRadioStream = item != null && UniversalPlayer.isHttpStream(item.uriString);
+        final boolean isRadioStream = UniversalPlayer.isHttpStream(item.uriString);
         final boolean isFav = isInFavourite(item.uriString);
         List<String> opts = new ArrayList<>();
         opts.add(isRadioStream ? "Play Radio" : (item.isAudio ? "Play Song" : "Play Video"));
@@ -4695,6 +4729,13 @@ public class MainActivity extends Activity {
     }
 
     private void favouriteSelectedMedia() {
+        boolean inPrivate = activeTab == TAB_PLAYLISTS
+                && openedPlaylist != null
+                && PlaylistStore.ID_PRIVATE.equals(openedPlaylist.id);
+        if (inPrivate) {
+            Toast.makeText(this, "Private Vault videos cannot be added to public Favourites", Toast.LENGTH_SHORT).show();
+            return;
+        }
         List<VideoItem> sel = getSelectedMediaItems();
         if (sel.isEmpty()) {
             Toast.makeText(this, "Tap files to select them first", Toast.LENGTH_SHORT).show();
@@ -4712,6 +4753,13 @@ public class MainActivity extends Activity {
     }
 
     private void showAddSelectedToPlaylistDialog() {
+        boolean inPrivate = activeTab == TAB_PLAYLISTS
+                && openedPlaylist != null
+                && PlaylistStore.ID_PRIVATE.equals(openedPlaylist.id);
+        if (inPrivate) {
+            Toast.makeText(this, "Private Vault videos cannot be added to public Playlists", Toast.LENGTH_SHORT).show();
+            return;
+        }
         final List<VideoItem> sel = getSelectedMediaItems();
         if (sel.isEmpty()) {
             Toast.makeText(this, "Tap files to select them first", Toast.LENGTH_SHORT).show();
@@ -4803,9 +4851,11 @@ public class MainActivity extends Activity {
                                 REQ_DELETE_MEDIA,
                                 new MediaRepository.DeleteCallback() {
                                     @Override public void onComplete(int deletedCount) {
+                                        List<VideoItem> deletedSnapshot = new ArrayList<>(pendingDeleteItems);
                                         pendingDeleteItems.clear();
                                         exitMultiSelectMode();
                                         if (deletedCount > 0) {
+                                            MediaRepository.purgeItemsFromPlaylists(MainActivity.this, deletedSnapshot);
                                             Toast.makeText(MainActivity.this,
                                                     "Deleted " + deletedCount + " file(s)", Toast.LENGTH_SHORT).show();
                                             reloadLibraryAsync(false);
@@ -4840,6 +4890,8 @@ public class MainActivity extends Activity {
                                     public void onComplete(int deletedCount) {
                                         pendingDeleteItems.clear();
                                         if (deletedCount > 0) {
+                                            MediaRepository.purgeItemsFromPlaylists(
+                                                    MainActivity.this, Collections.singletonList(item));
                                             Toast.makeText(MainActivity.this, "Deleted", Toast.LENGTH_SHORT).show();
                                             reloadLibraryAsync(false);
                                         } else {
@@ -6094,11 +6146,12 @@ public class MainActivity extends Activity {
                 String styleKey = (audioOnlyFolder ? "aud" : "vid") + ":" + cols;
                 if (!styleKey.equals(h.lastStyleKey)) {
                     h.lastStyleKey = styleKey;
-                    h.previewBox.setBackground(UiHelper.makeGradientPill(
+                    int subtleTint = audioOnlyFolder ? UiHelper.ACCENT : UiHelper.AMBER;
+                    h.previewBox.setBackground(UiHelper.borderedRectPx(
                             MainActivity.this,
-                            UiHelper.withAlpha(Color.parseColor(audioOnlyFolder ? "#EC4899" : "#F59E0B"), 185),
-                            UiHelper.withAlpha(Color.parseColor(audioOnlyFolder ? "#8B5CF6" : "#EA580C"), 195),
-                            UiHelper.withAlpha(Color.WHITE, 90), 12));
+                            UiHelper.blendColor(UiHelper.BG_ELEVATED, subtleTint, 0.14f),
+                            UiHelper.withAlpha(subtleTint, 70),
+                            1, 12));
                 }
 
                 int totalItems = Math.max(f.videos.size(), f.getTotalMediaCount());
@@ -6643,8 +6696,11 @@ public class MainActivity extends Activity {
                         : ch.name);
                 // Bind TellyBari-style Live EPG show title + teal progress bar if cached
                 if (h.epgNowTv != null && h.epgProgBar != null) {
-                    EpgStore.Program liveProg = epgStore.hasProgramsCached()
-                            ? epgStore.getLiveProgramForChannel(ch) : null;
+                    EpgStore.Program liveProg = (epgLiveSnapshot != null && ch.url != null)
+                            ? epgLiveSnapshot.get(ch.url) : null;
+                    if (liveProg == null && epgStore.hasProgramsCached() && (epgLiveSnapshot == null || epgLiveSnapshot.isEmpty())) {
+                        liveProg = epgStore.getLiveProgramForChannel(ch);
+                    }
                     if (liveProg != null && liveProg.title != null && !liveProg.title.isEmpty()) {
                         h.epgNowTv.setText("Now: " + liveProg.title);
                         h.epgNowTv.setVisibility(View.VISIBLE);
@@ -6798,7 +6854,8 @@ public class MainActivity extends Activity {
                 h.titleTv.setText(cs.name);
                 if (cols == 1) {
                     String extra = cs.workingCount > 0 ? (" • " + cs.workingCount + " verified live") : "";
-                    h.statsTv.setText(cs.count + " Indian TV channels" + extra);
+                    boolean isIndia = IptvStore.REGION_INDIA.equalsIgnoreCase(iptvStore.getRegionFilter());
+                    h.statsTv.setText(cs.count + (isIndia ? " Indian TV channels" : " Live TV channels") + extra);
                 } else if (cols == 2) {
                     String extra = cs.workingCount > 0 ? (" • " + cs.workingCount + " live") : "";
                     h.statsTv.setText(cs.count + " channels" + extra);
@@ -6948,16 +7005,16 @@ public class MainActivity extends Activity {
     }
 
     private int iptvCategoryTint(String name) {
-        if (name == null) return UiHelper.ACCENT;
+        if (name == null) return UiHelper.TEXT_SECONDARY;
         String lo = name.toLowerCase();
-        if (lo.contains("news")) return Color.parseColor("#EF4444");
-        if (lo.contains("sport") || lo.contains("cricket")) return UiHelper.GREEN;
-        if (lo.contains("movie") || lo.contains("cinema")) return UiHelper.PURPLE;
-        if (lo.contains("music")) return Color.parseColor("#EC4899");
-        if (lo.contains("bhojpuri") || lo.contains("devotion") || lo.contains("bhakti")) return UiHelper.AMBER;
-        if (lo.contains("kids") || lo.contains("cartoon")) return Color.parseColor("#38BDF8");
-        if (lo.contains("hindi") || lo.contains("entertainment")) return Color.parseColor("#06B6D4");
-        return UiHelper.ACCENT;
+        if (lo.contains("news")) return Color.parseColor("#DC6B6B");
+        if (lo.contains("sport") || lo.contains("cricket")) return Color.parseColor("#5BB98C");
+        if (lo.contains("movie") || lo.contains("cinema")) return Color.parseColor("#9BA4B5");
+        if (lo.contains("music")) return Color.parseColor("#B59BB8");
+        if (lo.contains("bhojpuri") || lo.contains("devotion") || lo.contains("bhakti")) return Color.parseColor("#CFA45B");
+        if (lo.contains("kids") || lo.contains("cartoon")) return Color.parseColor("#6BAED6");
+        if (lo.contains("hindi") || lo.contains("entertainment")) return Color.parseColor("#7AA6B8");
+        return UiHelper.TEXT_SECONDARY;
     }
 
     private void openPlaylistWithPinCheck(final PlaylistStore.Playlist playlist) {
@@ -8534,8 +8591,9 @@ public class MainActivity extends Activity {
         final String cat = radioCategory;
         final String cc = radioCountryCode;
         final String q = searchQuery;
+        radioLastFetchedKey = cat + "|" + cc + "|" + q;
         radioLoading = true;
-        bgExecutor.execute(new Runnable() {
+        netExecutor.execute(new Runnable() {
             @Override public void run() {
                 List<RadioStore.Station> loaded;
                 String nextCat = cat;
@@ -8673,10 +8731,20 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         stopVideoPreview("destroy");
+        metaRefreshScheduled = false;
         mainHandler.removeCallbacksAndMessages(null);
         bgExecutor.shutdownNow();
-        if (settings != null && settings.isAutoClearCacheOnExit()) {
-            try { deleteDirContents(getCacheDir()); } catch (Throwable ignored) {}
+        netExecutor.shutdownNow();
+        if (isFinishing()) {
+            PrivateVaultStore.wipePlaybackCache(this);
+            if (settings != null && settings.isAutoClearCacheOnExit()) {
+                try {
+                    deleteDirContents(getCacheDir());
+                    deleteDirContents(getExternalCacheDir());
+                } catch (Throwable ignored) {}
+            } else {
+                IptvLogoLoader.enforceDiskCacheLimit(this);
+            }
         }
         super.onDestroy();
     }
@@ -8686,6 +8754,7 @@ public class MainActivity extends Activity {
         java.io.File[] files = dir.listFiles();
         if (files == null) return;
         for (java.io.File f : files) {
+            if (f.getName().startsWith("asset_") || "vault_play".equals(f.getName())) continue;
             if (f.isDirectory()) {
                 deleteDirContents(f);
             }

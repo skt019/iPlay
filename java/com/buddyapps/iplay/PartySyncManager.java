@@ -937,7 +937,9 @@ public class PartySyncManager {
                     pushOnlineStateSync();
                     long now = System.currentTimeMillis();
                     if (mqttHostSock != null && (now - lastPingMs) > 20000L) {
-                        sendMqttPing(mqttHostSock);
+                        synchronized (mqttWriteLock) {
+                            sendMqttPing(mqttHostSock);
+                        }
                         lastPingMs = now;
                     }
                     updateHostStatusSummary();
@@ -985,18 +987,23 @@ public class PartySyncManager {
         String ext = cur != null ? guessExtension(cur) : "mp3";
         String curKey = hostTrackKey != null ? hostTrackKey : "";
         long srvEpoch = System.currentTimeMillis() + onlineClockDeltaMs;
-        String payload = "{"
-                + "\"host\":\"" + escJson(deviceHostName) + "\","
-                + "\"trackIndex\":" + hostIndex + ","
-                + "\"trackKey\":\"" + escJson(curKey) + "\","
-                + "\"ext\":\"" + escJson(ext) + "\","
-                + "\"title\":\"" + escJson(title) + "\","
-                + "\"artist\":\"" + escJson(artist) + "\","
-                + "\"audioUrl\":\"" + escJson(audioUrl != null ? audioUrl : "") + "\","
-                + "\"playing\":" + isHostPlayingNow() + ","
-                + "\"posMs\":" + getCurrentHostPosMs() + ","
-                + "\"epochMs\":" + srvEpoch
-                + "}";
+        String payload;
+        try {
+            org.json.JSONObject obj = new org.json.JSONObject();
+            obj.put("host", deviceHostName != null ? deviceHostName : "iPlay Host");
+            obj.put("trackIndex", hostIndex);
+            obj.put("trackKey", curKey);
+            obj.put("ext", ext);
+            obj.put("title", title);
+            obj.put("artist", artist);
+            obj.put("audioUrl", audioUrl != null ? audioUrl : "");
+            obj.put("playing", isHostPlayingNow());
+            obj.put("posMs", getCurrentHostPosMs());
+            obj.put("epochMs", srvEpoch);
+            payload = obj.toString();
+        } catch (Throwable t) {
+            return;
+        }
 
         // Avoid redundant publish when paused unless upload just finished
         String dedupSig = hostTrackKey + "|" + isHostPlayingNow() + "|" + (audioUrl != null ? audioUrl : "") + "|" + (getCurrentHostPosMs() / 4000L);
@@ -1005,7 +1012,7 @@ public class PartySyncManager {
         synchronized (mqttWriteLock) {
             try {
                 if (mqttHostSock == null || mqttHostSock.isClosed()) {
-                    mqttHostSock = mqttConnect("iplay_h_" + onlineRoomCode + "_" + (System.currentTimeMillis() % 10000));
+                    mqttHostSock = mqttConnect("iplay_h_" + onlineRoomCode + "_" + Long.toHexString(System.nanoTime() & 0xFFFFFL));
                 }
                 if (mqttHostSock != null) {
                     mqttPublishRetained(mqttHostSock, MQTT_TOPIC_PREFIX + onlineRoomCode, payload);
@@ -1182,42 +1189,63 @@ public class PartySyncManager {
     }
 
     private Socket mqttConnect(String clientId) {
-        for (String host : MQTT_BROKERS) {
-            Socket s = null;
-            try {
-                s = new Socket();
-                s.connect(new InetSocketAddress(host, 1883), 4500);
-                s.setSoTimeout(5000);
-                byte[] cid = clientId.getBytes(StandardCharsets.UTF_8);
-                ByteArrayOutputStream vhPl = new ByteArrayOutputStream();
-                vhPl.write(0x00); vhPl.write(0x04); vhPl.write('M'); vhPl.write('Q'); vhPl.write('T'); vhPl.write('T');
-                vhPl.write(0x04); // Protocol level 4 (MQTT 3.1.1)
-                vhPl.write(0x02); // Clean session
-                vhPl.write(0x00); vhPl.write(0x3C); // Keepalive 60s
-                vhPl.write((cid.length >> 8) & 0xFF); vhPl.write(cid.length & 0xFF);
-                vhPl.write(cid);
+        int startIdx = 0;
+        String code = onlineRoomCode != null ? onlineRoomCode.trim() : "";
+        if (!code.isEmpty()) {
+            startIdx = Math.abs(code.hashCode()) % MQTT_BROKERS.length;
+        }
+        int[] ports = {8883, 1883};
+        for (int pIdx = 0; pIdx < ports.length; pIdx++) {
+            int port = ports[pIdx];
+            boolean useTls = (port == 8883);
+            for (int off = 0; off < MQTT_BROKERS.length; off++) {
+                String host = MQTT_BROKERS[(startIdx + off) % MQTT_BROKERS.length];
+                Socket s = null;
+                try {
+                    if (useTls) {
+                        javax.net.ssl.SSLSocketFactory sf = (javax.net.ssl.SSLSocketFactory)
+                                javax.net.ssl.SSLSocketFactory.getDefault();
+                        javax.net.ssl.SSLSocket tls = (javax.net.ssl.SSLSocket) sf.createSocket();
+                        tls.connect(new InetSocketAddress(host, port), 4500);
+                        tls.setSoTimeout(5000);
+                        tls.startHandshake();
+                        s = tls;
+                    } else {
+                        s = new Socket();
+                        s.connect(new InetSocketAddress(host, port), 4500);
+                        s.setSoTimeout(5000);
+                    }
+                    byte[] cid = clientId.getBytes(StandardCharsets.UTF_8);
+                    ByteArrayOutputStream vhPl = new ByteArrayOutputStream();
+                    vhPl.write(0x00); vhPl.write(0x04); vhPl.write('M'); vhPl.write('Q'); vhPl.write('T'); vhPl.write('T');
+                    vhPl.write(0x04); // Protocol level 4 (MQTT 3.1.1)
+                    vhPl.write(0x02); // Clean session
+                    vhPl.write(0x00); vhPl.write(0x3C); // Keepalive 60s
+                    vhPl.write((cid.length >> 8) & 0xFF); vhPl.write(cid.length & 0xFF);
+                    vhPl.write(cid);
 
-                byte[] body = vhPl.toByteArray();
-                OutputStream os = s.getOutputStream();
-                os.write(0x10);
-                writeMqttVarLen(os, body.length);
-                os.write(body);
-                os.flush();
+                    byte[] body = vhPl.toByteArray();
+                    OutputStream os = s.getOutputStream();
+                    os.write(0x10);
+                    writeMqttVarLen(os, body.length);
+                    os.write(body);
+                    os.flush();
 
-                InputStream is = s.getInputStream();
-                byte[] ack = new byte[4];
-                int n = 0;
-                while (n < 4) {
-                    int r = is.read(ack, n, 4 - n);
-                    if (r <= 0) break;
-                    n += r;
+                    InputStream is = s.getInputStream();
+                    byte[] ack = new byte[4];
+                    int n = 0;
+                    while (n < 4) {
+                        int r = is.read(ack, n, 4 - n);
+                        if (r <= 0) break;
+                        n += r;
+                    }
+                    if (n == 4 && (ack[0] & 0xFF) == 0x20 && ack[3] == 0x00) {
+                        return s;
+                    }
+                    s.close();
+                } catch (Throwable ignored) {
+                    if (s != null) try { s.close(); } catch (Throwable ignored2) {}
                 }
-                if (n == 4 && (ack[0] & 0xFF) == 0x20 && ack[3] == 0x00) {
-                    return s;
-                }
-                s.close();
-            } catch (Throwable ignored) {
-                if (s != null) try { s.close(); } catch (Throwable ignored2) {}
             }
         }
         return null;
@@ -1257,11 +1285,27 @@ public class PartySyncManager {
         } catch (Throwable ignored) {}
     }
 
+    private void sendMqttDisconnect(Socket sock) {
+        if (sock == null || sock.isClosed()) return;
+        try {
+            OutputStream os = sock.getOutputStream();
+            os.write(0xE0); os.write(0x00); os.flush();
+        } catch (Throwable ignored) {}
+    }
+
     private String readNextMqttPublish(DataInputStream dis) throws IOException {
         int cmd = dis.readUnsignedByte();
         int remLen = readMqttVarLen(dis);
         if (remLen <= 0 || remLen > 262144) {
-            if (remLen > 0) dis.skipBytes(remLen);
+            int remaining = remLen;
+            while (remaining > 0) {
+                int skipped = dis.skipBytes(remaining);
+                if (skipped <= 0) {
+                    if (dis.read() < 0) break;
+                    skipped = 1;
+                }
+                remaining -= skipped;
+            }
             return null;
         }
         byte[] buf = new byte[remLen];
@@ -1830,6 +1874,9 @@ public class PartySyncManager {
     }
 
     public void stopAll() {
+        final String closingRoom = (isHost && isOnlineMode) ? onlineRoomCode : "";
+        final Socket hostSockRef = mqttHostSock;
+        final Socket guestSockRef = mqttGuestSock;
         isHost = false;
         isGuest = false;
         isOnlineMode = false;
@@ -1844,10 +1891,29 @@ public class PartySyncManager {
 
         try { if (serverSocket != null) serverSocket.close(); } catch (Throwable ignored) {}
         serverSocket = null;
-        try { if (mqttHostSock != null) mqttHostSock.close(); } catch (Throwable ignored) {}
         mqttHostSock = null;
-        try { if (mqttGuestSock != null) mqttGuestSock.close(); } catch (Throwable ignored) {}
         mqttGuestSock = null;
+        if (hostSockRef != null || guestSockRef != null) {
+            workers.execute(new Runnable() {
+                @Override public void run() {
+                    if (hostSockRef != null) {
+                        synchronized (mqttWriteLock) {
+                            try {
+                                if (!closingRoom.isEmpty() && !hostSockRef.isClosed()) {
+                                    mqttPublishRetained(hostSockRef, MQTT_TOPIC_PREFIX + closingRoom, "");
+                                }
+                                sendMqttDisconnect(hostSockRef);
+                            } catch (Throwable ignored) {}
+                            try { hostSockRef.close(); } catch (Throwable ignored) {}
+                        }
+                    }
+                    if (guestSockRef != null) {
+                        try { sendMqttDisconnect(guestSockRef); } catch (Throwable ignored) {}
+                        try { guestSockRef.close(); } catch (Throwable ignored) {}
+                    }
+                }
+            });
+        }
 
         releaseGuestPlayer();
         wifiGuestsLastSeen.clear();
@@ -1988,32 +2054,26 @@ public class PartySyncManager {
 
     private static String escJson(String s) {
         if (s == null) return "";
-        return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ").replace("\r", " ");
+        String q = org.json.JSONObject.quote(s);
+        return q.length() >= 2 ? q.substring(1, q.length() - 1) : "";
     }
 
     private static long extractJsonLong(String json, String key) {
-        String pat = "\"" + key + "\":";
-        int i = json.indexOf(pat);
-        if (i < 0) return 0;
-        int start = i + pat.length();
-        while (start < json.length() && (json.charAt(start) == ' ')) start++;
-        int end = start;
-        while (end < json.length() && (Character.isDigit(json.charAt(end)) || json.charAt(end) == '-')) end++;
-        try { return Long.parseLong(json.substring(start, end)); } catch (Throwable ignored) { return 0; }
+        if (json == null || key == null) return 0;
+        try {
+            return new org.json.JSONObject(json).optLong(key, 0L);
+        } catch (Throwable ignored) {
+            return 0;
+        }
     }
 
     private static String extractJsonString(String json, String key) {
-        String pat = "\"" + key + "\":\"";
-        int i = json.indexOf(pat);
-        if (i < 0) return "";
-        int start = i + pat.length();
-        int end = start;
-        while (end < json.length()) {
-            char c = json.charAt(end);
-            if (c == '"' && (end == start || json.charAt(end - 1) != '\\')) break;
-            end++;
+        if (json == null || key == null) return "";
+        try {
+            return new org.json.JSONObject(json).optString(key, "");
+        } catch (Throwable ignored) {
+            return "";
         }
-        return json.substring(start, end).replace("\\\"", "\"");
     }
 
     private static int safeParseInt(String s, int def) {

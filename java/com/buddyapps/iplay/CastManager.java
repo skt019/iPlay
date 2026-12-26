@@ -65,7 +65,7 @@ public class CastManager {
 
     private final Context appCtx;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private final ExecutorService ioExec = Executors.newCachedThreadPool();
+    private final ExecutorService ioExec = Executors.newFixedThreadPool(6);
 
     private ServerSocket httpServer;
     private volatile boolean serverRunning = false;
@@ -73,7 +73,7 @@ public class CastManager {
     private volatile String hostedMime = "video/mp4";
     private int serverPort = 0;
 
-    private CastDevice connectedDevice;
+    private volatile CastDevice connectedDevice;
 
     public CastManager(Context ctx) {
         this.appCtx = ctx.getApplicationContext();
@@ -391,41 +391,54 @@ public class CastManager {
     }
 
     private void handleHttpClient(Socket client) {
-        try {
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(client.getInputStream()));
+             OutputStream out = client.getOutputStream()) {
             client.setSoTimeout(15000);
-            BufferedReader br = new BufferedReader(new InputStreamReader(client.getInputStream()));
             String reqLine = br.readLine();
-            if (reqLine == null) { client.close(); return; }
+            if (reqLine == null) return;
+            boolean isHead = reqLine.startsWith("HEAD");
             long rangeStart = 0;
             long rangeEnd = -1;
             boolean hasRange = false;
             String ln;
-            while ((ln = br.readLine()) != null && !ln.isEmpty()) {
+            int headerCount = 0;
+            while ((ln = br.readLine()) != null && !ln.isEmpty() && headerCount++ < 100) {
                 if (ln.toLowerCase(Locale.US).startsWith("range: bytes=")) {
                     hasRange = true;
                     String r = ln.substring(13).trim();
+                    int comma = r.indexOf(',');
+                    if (comma >= 0) r = r.substring(0, comma).trim();
                     int dash = r.indexOf('-');
                     if (dash >= 0) {
                         String s = r.substring(0, dash).trim();
                         String e = r.substring(dash + 1).trim();
-                        if (!s.isEmpty()) rangeStart = Long.parseLong(s);
-                        if (!e.isEmpty()) rangeEnd = Long.parseLong(e);
+                        try {
+                            if (!s.isEmpty()) rangeStart = Math.max(0L, Long.parseLong(s));
+                            if (!e.isEmpty()) rangeEnd = Math.max(0L, Long.parseLong(e));
+                        } catch (NumberFormatException ignored) {
+                            hasRange = false;
+                            rangeStart = 0;
+                            rangeEnd = -1;
+                        }
                     }
                 }
             }
-            OutputStream out = client.getOutputStream();
             Uri u = Uri.parse(hostedUriStr);
             if ("file".equalsIgnoreCase(u.getScheme()) || hostedUriStr.startsWith("/")) {
                 String path = hostedUriStr.startsWith("/") ? hostedUriStr : u.getPath();
-                File f = new File(path);
-                if (!f.exists() || !f.canRead()) {
-                    out.write("HTTP/1.1 404 Not Found\r\n\r\n".getBytes("UTF-8"));
-                    client.close();
+                File f = path != null ? new File(path) : null;
+                if (f == null || !f.isFile() || !f.canRead()) {
+                    out.write("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n".getBytes("UTF-8"));
                     return;
                 }
                 long total = f.length();
-                if (rangeEnd < 0 || rangeEnd >= total) rangeEnd = total - 1;
-                long len = Math.max(0, rangeEnd - rangeStart + 1);
+                if (hasRange && rangeStart >= total) {
+                    out.write(("HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */" + total
+                            + "\r\nConnection: close\r\n\r\n").getBytes("UTF-8"));
+                    return;
+                }
+                if (rangeEnd < 0 || rangeEnd >= total) rangeEnd = Math.max(0L, total - 1);
+                long len = Math.max(0L, rangeEnd - rangeStart + 1);
                 String hdr = (hasRange ? "HTTP/1.1 206 Partial Content\r\n" : "HTTP/1.1 200 OK\r\n")
                         + "Content-Type: " + hostedMime + "\r\n"
                         + "Accept-Ranges: bytes\r\n"
@@ -433,32 +446,39 @@ public class CastManager {
                         + (hasRange ? ("Content-Range: bytes " + rangeStart + "-" + rangeEnd + "/" + total + "\r\n") : "")
                         + "Connection: close\r\n\r\n";
                 out.write(hdr.getBytes("UTF-8"));
-                if (!reqLine.startsWith("HEAD")) {
-                    RandomAccessFile raf = new RandomAccessFile(f, "r");
-                    raf.seek(rangeStart);
-                    byte[] buf = new byte[32768];
-                    long rem = len;
-                    while (rem > 0) {
-                        int r = raf.read(buf, 0, (int) Math.min(buf.length, rem));
-                        if (r <= 0) break;
-                        out.write(buf, 0, r);
-                        rem -= r;
+                if (!isHead && len > 0) {
+                    try (RandomAccessFile raf = new RandomAccessFile(f, "r")) {
+                        raf.seek(rangeStart);
+                        byte[] buf = new byte[32768];
+                        long rem = len;
+                        while (rem > 0) {
+                            int r = raf.read(buf, 0, (int) Math.min(buf.length, rem));
+                            if (r <= 0) break;
+                            out.write(buf, 0, r);
+                            rem -= r;
+                        }
                     }
-                    raf.close();
                 }
                 out.flush();
             } else {
-                InputStream is = appCtx.getContentResolver().openInputStream(u);
-                if (is == null) {
-                    out.write("HTTP/1.1 404 Not Found\r\n\r\n".getBytes("UTF-8"));
-                    client.close();
-                    return;
+                long total = -1L;
+                try (android.content.res.AssetFileDescriptor afd =
+                             appCtx.getContentResolver().openAssetFileDescriptor(u, "r")) {
+                    if (afd != null && afd.getLength() > 0) total = afd.getLength();
+                } catch (Throwable ignored) {}
+                StringBuilder hdr = new StringBuilder();
+                hdr.append("HTTP/1.1 200 OK\r\nContent-Type: ").append(hostedMime).append("\r\n");
+                if (total > 0) hdr.append("Content-Length: ").append(total).append("\r\n");
+                hdr.append("Connection: close\r\n\r\n");
+                out.write(hdr.toString().getBytes("UTF-8"));
+                if (!isHead) {
+                    try (InputStream is = appCtx.getContentResolver().openInputStream(u)) {
+                        if (is == null) return;
+                        byte[] buf = new byte[32768];
+                        int r;
+                        while ((r = is.read(buf)) > 0) out.write(buf, 0, r);
+                    }
                 }
-                out.write(("HTTP/1.1 200 OK\r\nContent-Type: " + hostedMime + "\r\nConnection: close\r\n\r\n").getBytes("UTF-8"));
-                byte[] buf = new byte[32768];
-                int r;
-                while ((r = is.read(buf)) > 0) out.write(buf, 0, r);
-                is.close();
                 out.flush();
             }
         } catch (Throwable ignored) {
@@ -473,6 +493,9 @@ public class CastManager {
             for (NetworkInterface nif : Collections.list(ifaces)) {
                 if (nif.isLoopback() || !nif.isUp()) continue;
                 String name = nif.getName().toLowerCase(Locale.US);
+                if (name.startsWith("tun") || name.startsWith("ppp")
+                        || name.startsWith("clat") || name.startsWith("v4-")
+                        || name.startsWith("dummy")) continue;
                 if (name.contains("rmnet") || name.contains("ccmni")) continue;
                 for (InetAddress addr : Collections.list(nif.getInetAddresses())) {
                     if (addr instanceof Inet4Address && !addr.isLoopbackAddress()) {

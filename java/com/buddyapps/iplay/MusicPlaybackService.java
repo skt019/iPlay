@@ -878,7 +878,33 @@ public class MusicPlaybackService extends Service {
                 pendingAutoPlayNext = true;
                 if (shouldStart) {
                     requestAudioFocus();
-                    p.start();
+                    if (settings != null && settings.isSmoothFadeEnabled() && !UniversalPlayer.isHttpStream(uriStr)) {
+                        try { p.setVolume(0.08f, 0.08f); } catch (Throwable ignored) {}
+                        p.start();
+                        final UniversalPlayer fadePlayer = p;
+                        final int[] step = {1};
+                        final int totalSteps = 9;
+                        final Runnable fadeTask = new Runnable() {
+                            @Override public void run() {
+                                if (!isPrepared || mediaPlayer != fadePlayer) return;
+                                float t = Math.min(1f, step[0] / (float) totalSteps);
+                                float gain = 0.08f + 0.92f * (t * t);
+                                try {
+                                    if (atmosEngine != null && step[0] >= totalSteps) {
+                                        atmosEngine.applySpeakerBalance(fadePlayer);
+                                    } else {
+                                        fadePlayer.setVolume(gain, gain);
+                                    }
+                                } catch (Throwable ignored) {}
+                                if (step[0]++ < totalSteps) {
+                                    handler.postDelayed(this, 50L);
+                                }
+                            }
+                        };
+                        handler.postDelayed(fadeTask, 50L);
+                    } else {
+                        p.start();
+                    }
                 }
                 if (shouldStart && UniversalPlayer.isHttpStream(uriStr)) {
                     handler.removeCallbacks(radioMetaPollRunnable);
@@ -1067,10 +1093,18 @@ public class MusicPlaybackService extends Service {
         RadioRecorder.stopIfRecording("Playback stopped");
         if (explicitStop) {
             if (settings != null) settings.clearAudioSession();
+            if (isPrepared && mediaPlayer != null && currentIndex >= 0 && currentIndex < queueUris.size()) {
+                try {
+                    int pos = mediaPlayer.getCurrentPosition();
+                    if (settings != null) {
+                        settings.savePosition(queueUris.get(currentIndex), pos, mediaPlayer.getDuration());
+                    }
+                } catch (Exception ignored) {}
+            }
         } else {
+            saveCurrentPosition();
             persistSessionState(getCurrentPosition());
         }
-        saveCurrentPosition();
         handler.removeCallbacks(sleepStopRunnable);
         handler.removeCallbacks(radioMetaPollRunnable);
         sleepMinutes = 0;
@@ -1299,8 +1333,10 @@ public class MusicPlaybackService extends Service {
             nb.setLargeIcon(cachedArtBitmap);
         } else {
             try {
-                Bitmap logo = BitmapFactory.decodeResource(getResources(), R.drawable.ic_brand_logo);
-                if (logo != null) nb.setLargeIcon(logo);
+                if (cachedBrandLogo == null || cachedBrandLogo.isRecycled()) {
+                    cachedBrandLogo = BitmapFactory.decodeResource(getResources(), R.drawable.ic_brand_logo);
+                }
+                if (cachedBrandLogo != null) nb.setLargeIcon(cachedBrandLogo);
             } catch (Throwable ignored) {}
         }
         if (mediaSession != null) {
@@ -1311,11 +1347,13 @@ public class MusicPlaybackService extends Service {
         return nb.build();
     }
 
+    private Bitmap cachedBrandLogo;
+
     private PendingIntent serviceActionPi(String action, int reqCode) {
         Intent i = new Intent(this, MusicPlaybackService.class);
         i.setAction(action);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
-        if (Build.VERSION.SDK_INT >= 26) {
+        if (Build.VERSION.SDK_INT >= 26 && !ACTION_STOP.equals(action)) {
             return PendingIntent.getForegroundService(this, reqCode, i, flags);
         }
         return PendingIntent.getService(this, reqCode, i, flags);
@@ -1399,6 +1437,7 @@ public class MusicPlaybackService extends Service {
                                             cachedArtUri = uriStr;
                                             cachedArtBitmap = logoBmp;
                                             updateNotificationAndSession();
+                                            notifyMiniBar();
                                             if (uiListener != null && liveTrackArtUrl.isEmpty()) {
                                                 uiListener.onMetadataChanged(getCurrentTitle(), getCurrentArtist(), artUrl, logoBmp);
                                             }
@@ -1473,6 +1512,10 @@ public class MusicPlaybackService extends Service {
                                 cachedArtUri = uriStr;
                                 cachedArtBitmap = finalBmp;
                                 updateNotificationAndSession();
+                                notifyMiniBar();
+                                if (uiListener != null) {
+                                    uiListener.onMetadataChanged(getCurrentTitle(), getCurrentArtist(), "", finalBmp);
+                                }
                             }
                         }
                     });

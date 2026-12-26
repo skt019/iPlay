@@ -311,6 +311,26 @@ public class EpgStore {
         return null;
     }
 
+    public Map<String, Program> getLiveProgramSnapshot(List<IptvStore.Channel> channels) {
+        Map<String, Program> snap = new HashMap<>();
+        if (channels == null || channels.isEmpty()) return snap;
+        Map<String, List<Program>> guide = getGuideMap();
+        if (guide.isEmpty()) return snap;
+        long now = System.currentTimeMillis();
+        for (IptvStore.Channel ch : channels) {
+            if (ch == null || ch.url == null) continue;
+            List<Program> all = findProgramsForChannel(guide, ch);
+            if (all == null) continue;
+            for (Program p : all) {
+                if (p.isLiveAt(now)) {
+                    snap.put(ch.url, p);
+                    break;
+                }
+            }
+        }
+        return snap;
+    }
+
     private static long[] getDayWindowMs(int dayOffset) {
         Calendar cal = Calendar.getInstance();
         cal.add(Calendar.DAY_OF_YEAR, dayOffset);
@@ -319,7 +339,9 @@ public class EpgStore {
         cal.set(Calendar.SECOND, 0);
         cal.set(Calendar.MILLISECOND, 0);
         long start = cal.getTimeInMillis();
-        return new long[]{start, start + 24L * 3600L * 1000L};
+        cal.add(Calendar.DAY_OF_YEAR, 1);
+        long end = cal.getTimeInMillis();
+        return new long[]{start, end};
     }
 
     public static String formatTimeRange(long startMs, long stopMs) {
@@ -378,33 +400,42 @@ public class EpgStore {
     private void fetchAndParseXmltv(
             String urlStr, Set<String> wantedNorms, Set<String> wantedIds, long minTime, long maxTime,
             Map<String, List<Program>> out) {
+        if (urlStr == null) return;
+        String lower = urlStr.trim().toLowerCase(Locale.US);
+        if (!lower.startsWith("http://") && !lower.startsWith("https://")) return;
         HttpURLConnection conn = null;
         InputStream rawIn = null;
         try {
-            String current = urlStr;
+            String current = urlStr.trim();
+            boolean connected = false;
             for (int hop = 0; hop < 4; hop++) {
+                String cLo = current.toLowerCase(Locale.US);
+                if (!cLo.startsWith("http://") && !cLo.startsWith("https://")) return;
                 conn = (HttpURLConnection) new URL(current).openConnection();
                 conn.setInstanceFollowRedirects(false);
                 conn.setConnectTimeout(9000);
                 conn.setReadTimeout(20000);
-                conn.setRequestProperty("User-Agent", "iPlay-Android/10.06");
+                conn.setRequestProperty("User-Agent", "iPlay-Android/11.6");
                 int code = conn.getResponseCode();
                 if (code == 301 || code == 302 || code == 307 || code == 308) {
                     String loc = conn.getHeaderField("Location");
                     conn.disconnect();
+                    conn = null;
                     if (loc == null || loc.isEmpty()) return;
                     current = new URL(new URL(current), loc).toString();
                     continue;
                 }
                 if (code < 200 || code >= 300) {
                     conn.disconnect();
+                    conn = null;
                     return;
                 }
+                connected = true;
                 break;
             }
-            if (conn == null) return;
+            if (!connected || conn == null) return;
             String ct = conn.getContentType();
-            boolean isGz = urlStr.toLowerCase(Locale.US).endsWith(".gz")
+            boolean isGz = current.toLowerCase(Locale.US).endsWith(".gz")
                     || (ct != null && ct.toLowerCase(Locale.US).contains("gzip"));
             BufferedInputStream bis = new BufferedInputStream(conn.getInputStream(), 16384);
             bis.mark(4);
@@ -423,11 +454,16 @@ public class EpgStore {
             String curChannelId = null;
             Program curProg = null;
             String curTag = null;
+            StringBuilder textBuf = new StringBuilder(128);
+            SimpleDateFormat tzFmt = new SimpleDateFormat("yyyyMMddHHmmss Z", Locale.US);
+            SimpleDateFormat utcFmt = new SimpleDateFormat("yyyyMMddHHmmss", Locale.US);
+            utcFmt.setTimeZone(TimeZone.getTimeZone("UTC"));
 
             int event = parser.getEventType();
             while (event != XmlPullParser.END_DOCUMENT) {
                 if (event == XmlPullParser.START_TAG) {
                     curTag = parser.getName();
+                    textBuf.setLength(0);
                     if ("channel".equals(curTag)) {
                         curChannelId = parser.getAttributeValue(null, "id");
                     } else if ("programme".equals(curTag)) {
@@ -443,8 +479,8 @@ public class EpgStore {
                             }
                         }
                         if (norm != null) {
-                            long sMs = parseXmltvTime(parser.getAttributeValue(null, "start"));
-                            long eMs = parseXmltvTime(parser.getAttributeValue(null, "stop"));
+                            long sMs = parseXmltvTime(parser.getAttributeValue(null, "start"), tzFmt, utcFmt);
+                            long eMs = parseXmltvTime(parser.getAttributeValue(null, "stop"), tzFmt, utcFmt);
                             if (sMs > 0 && eMs > sMs && eMs >= minTime && sMs <= maxTime) {
                                 curProg = new Program();
                                 curProg.channelKey = norm;
@@ -455,24 +491,30 @@ public class EpgStore {
                     }
                 } else if (event == XmlPullParser.TEXT) {
                     String txt = parser.getText();
-                    if (txt != null && !txt.trim().isEmpty()) {
-                        if (curChannelId != null && "display-name".equals(curTag)) {
-                            String norm = normalizeChannelName(txt);
-                            if (!norm.isEmpty() && (wantedNorms.isEmpty() || wantedNorms.contains(norm))) {
-                                idToNorm.put(curChannelId, norm);
-                            }
-                        } else if (curProg != null) {
-                            if ("title".equals(curTag) && curProg.title == null) {
-                                curProg.title = txt.trim();
-                            } else if ("desc".equals(curTag) && curProg.desc == null) {
-                                curProg.desc = txt.trim();
-                            } else if ("category".equals(curTag) && curProg.category == null) {
-                                curProg.category = txt.trim();
-                            }
-                        }
+                    if (txt != null && curTag != null && textBuf.length() < 4096) {
+                        textBuf.append(txt);
                     }
                 } else if (event == XmlPullParser.END_TAG) {
                     String name = parser.getName();
+                    String val = textBuf.toString().trim();
+                    if (!val.isEmpty()) {
+                        if (curChannelId != null && "display-name".equals(name)) {
+                            String norm = normalizeChannelName(val);
+                            if (!norm.isEmpty() && !idToNorm.containsKey(curChannelId)
+                                    && (wantedNorms.isEmpty() || wantedNorms.contains(norm))) {
+                                idToNorm.put(curChannelId, norm);
+                            }
+                        } else if (curProg != null) {
+                            if ("title".equals(name) && curProg.title == null) {
+                                curProg.title = val;
+                            } else if ("desc".equals(name) && curProg.desc == null) {
+                                curProg.desc = val;
+                            } else if ("category".equals(name) && curProg.category == null) {
+                                curProg.category = val;
+                            }
+                        }
+                    }
+                    textBuf.setLength(0);
                     if ("channel".equals(name)) {
                         curChannelId = null;
                     } else if ("programme".equals(name)) {
@@ -499,19 +541,26 @@ public class EpgStore {
         }
     }
 
-    private static long parseXmltvTime(String raw) {
+    private static long parseXmltvTime(String raw, SimpleDateFormat tzFmt, SimpleDateFormat utcFmt) {
         if (raw == null) return 0L;
         String s = raw.trim();
         if (s.length() < 14) return 0L;
         try {
-            if (s.length() >= 19 && (s.charAt(15) == '+' || s.charAt(15) == '-')) {
-                SimpleDateFormat df = new SimpleDateFormat("yyyyMMddHHmmss Z", Locale.US);
-                Date d = df.parse(s.substring(0, 14) + " " + s.substring(15, 20));
-                return d != null ? d.getTime() : 0L;
+            String base = s.substring(0, 14);
+            String rest = s.substring(14).trim();
+            if (!rest.isEmpty() && (rest.charAt(0) == '+' || rest.charAt(0) == '-')) {
+                String normOff = rest.replace(":", "");
+                if (normOff.length() >= 5) {
+                    normOff = normOff.substring(0, 5);
+                } else if (normOff.length() == 3) {
+                    normOff = normOff + "00";
+                }
+                if (normOff.length() == 5) {
+                    Date d = tzFmt.parse(base + " " + normOff);
+                    return d != null ? d.getTime() : 0L;
+                }
             }
-            SimpleDateFormat df = new SimpleDateFormat("yyyyMMddHHmmss", Locale.US);
-            df.setTimeZone(TimeZone.getTimeZone("UTC"));
-            Date d = df.parse(s.substring(0, 14));
+            Date d = utcFmt.parse(base);
             return d != null ? d.getTime() : 0L;
         } catch (Throwable ignored) {
             return 0L;
@@ -519,6 +568,8 @@ public class EpgStore {
     }
 
     private void saveCache(Map<String, List<Program>> map) {
+        File target = new File(appCtx.getFilesDir(), CACHE_FILE);
+        File tmp = new File(appCtx.getFilesDir(), CACHE_FILE + ".tmp");
         try {
             JSONObject root = new JSONObject();
             for (Map.Entry<String, List<Program>> e : map.entrySet()) {
@@ -534,23 +585,30 @@ public class EpgStore {
                 }
                 root.put(e.getKey(), arr);
             }
-            FileWriter fw = new FileWriter(new File(appCtx.getFilesDir(), CACHE_FILE));
-            fw.write(root.toString());
-            fw.close();
-        } catch (Throwable ignored) {}
+            try (java.io.OutputStreamWriter osw = new java.io.OutputStreamWriter(
+                    new java.io.FileOutputStream(tmp), "UTF-8")) {
+                osw.write(root.toString());
+                osw.flush();
+            }
+            if (!tmp.renameTo(target)) {
+                if (target.exists()) target.delete();
+                tmp.renameTo(target);
+            }
+        } catch (Throwable ignored) {
+            if (tmp.exists()) tmp.delete();
+        }
     }
 
     private Map<String, List<Program>> loadCache() {
         Map<String, List<Program>> map = new LinkedHashMap<>();
         File f = new File(appCtx.getFilesDir(), CACHE_FILE);
         if (!f.exists()) return map;
-        try {
-            BufferedInputStream bis = new BufferedInputStream(new java.io.FileInputStream(f), 16384);
+        long pruneBefore = System.currentTimeMillis() - 6L * 3600L * 1000L;
+        try (BufferedInputStream bis = new BufferedInputStream(new java.io.FileInputStream(f), 16384)) {
             byte[] buf = new byte[8192];
             java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
             int n;
             while ((n = bis.read(buf)) > 0) bos.write(buf, 0, n);
-            bis.close();
             JSONObject root = new JSONObject(bos.toString("UTF-8"));
             java.util.Iterator<String> keys = root.keys();
             while (keys.hasNext()) {
@@ -568,7 +626,7 @@ public class EpgStore {
                     p.category = o.optString("c", "");
                     p.startMs = o.optLong("s", 0L);
                     p.stopMs = o.optLong("e", 0L);
-                    if (!p.title.isEmpty()) list.add(p);
+                    if (!p.title.isEmpty() && p.stopMs >= pruneBefore) list.add(p);
                 }
                 if (!list.isEmpty()) map.put(k, list);
             }

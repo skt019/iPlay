@@ -806,7 +806,7 @@ public class IptvStore {
         String group = c != null && c.group != null ? c.group.toLowerCase(Locale.US) : "";
         String url = c != null && c.url != null ? c.url.toLowerCase(Locale.US) : "";
         String hay = name + " " + group + " " + url;
-        if (hay.contains("hindi") || hay.contains(" bhojpuri") || hay.matches(".*\bhbo\b.*")) return "Hindi";
+        if (hay.contains("hindi") || hay.contains(" bhojpuri") || hay.matches(".*\\bhbo\\b.*")) return "Hindi";
         if (hay.contains("tamil")) return "Tamil";
         if (hay.contains("telugu")) return "Telugu";
         if (hay.contains("malayalam")) return "Malayalam";
@@ -912,6 +912,8 @@ public class IptvStore {
                 copy.url = found.url;
                 copy.group = normalizeGroup(found.group);
                 copy.logo = found.logo;
+                copy.tvgId = found.tvgId;
+                copy.region = found.region;
                 copy.userAgent = found.userAgent;
                 copy.referrer = found.referrer;
                 copy.verifiedLive = found.verifiedLive;
@@ -995,6 +997,8 @@ public class IptvStore {
                 copy.url = src.url;
                 copy.group = normalizeGroup(src.group);
                 copy.logo = src.logo;
+                copy.tvgId = src.tvgId;
+                copy.region = src.region;
                 copy.userAgent = src.userAgent;
                 copy.referrer = src.referrer;
                 copy.verifiedLive = src.verifiedLive;
@@ -1111,9 +1115,9 @@ public class IptvStore {
                 String n = c.name != null ? c.name.toLowerCase(Locale.US) : "";
                 String g = normGroup.toLowerCase(Locale.US);
                 String langName = detectChannelLanguage(c).toLowerCase(Locale.US);
-                if (!n.contains(q) && !g.contains(q) && !langName.contains(q) && !("cricket".contains(q) && isLiveCricket)) continue;
+                boolean cricketAlias = q.length() >= 3 && "cricket".contains(q) && isLiveCricket;
+                if (!n.contains(q) && !g.contains(q) && !langName.contains(q) && !cricketAlias) continue;
             }
-            c.group = normGroup;
             ordered.add(c);
         }
 
@@ -1315,8 +1319,10 @@ public class IptvStore {
                 }
                 if (code >= 200 && code < 300) {
                     byte[] buf = new byte[128];
-                    int read = conn.getInputStream().read(buf);
-                    conn.disconnect();
+                    int read;
+                    try (java.io.InputStream is = conn.getInputStream()) {
+                        read = is.read(buf);
+                    }
                     return read > 0;
                 }
                 return false;
@@ -1345,44 +1351,53 @@ public class IptvStore {
     private String fetchUrlFollowingRedirects(String urlStr, int maxRedirects) throws Exception {
         String current = urlStr;
         for (int i = 0; i < maxRedirects; i++) {
-            HttpURLConnection conn = (HttpURLConnection) new URL(current).openConnection();
-            conn.setInstanceFollowRedirects(false);
-            conn.setConnectTimeout(12_000);
-            conn.setReadTimeout(18_000);
-            conn.setRequestProperty("User-Agent", DEFAULT_STREAM_UA);
-            int code = conn.getResponseCode();
-            if (code == HttpURLConnection.HTTP_MOVED_TEMP
-                    || code == HttpURLConnection.HTTP_MOVED_PERM
-                    || code == 307 || code == 308) {
-                String loc = conn.getHeaderField("Location");
-                conn.disconnect();
-                if (loc == null || loc.isEmpty()) break;
-                current = new URL(new URL(current), loc).toString();
-                continue;
+            String lo = current != null ? current.trim().toLowerCase(Locale.US) : "";
+            if (!lo.startsWith("http://") && !lo.startsWith("https://")) {
+                throw new IllegalStateException("Unsupported URL scheme");
             }
-            if (code < 200 || code >= 300) {
-                conn.disconnect();
-                throw new IllegalStateException("HTTP " + code);
-            }
-            StringBuilder sb = new StringBuilder();
-            try (BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"))) {
-                String line;
-                while ((line = br.readLine()) != null) {
-                    sb.append(line).append('\n');
+            HttpURLConnection conn = null;
+            try {
+                conn = (HttpURLConnection) new URL(current).openConnection();
+                conn.setInstanceFollowRedirects(false);
+                conn.setConnectTimeout(12_000);
+                conn.setReadTimeout(18_000);
+                conn.setRequestProperty("User-Agent", DEFAULT_STREAM_UA);
+                int code = conn.getResponseCode();
+                if (code == HttpURLConnection.HTTP_MOVED_TEMP
+                        || code == HttpURLConnection.HTTP_MOVED_PERM
+                        || code == 307 || code == 308) {
+                    String loc = conn.getHeaderField("Location");
+                    if (loc == null || loc.isEmpty()) {
+                        throw new IllegalStateException("Empty redirect Location");
+                    }
+                    current = new URL(new URL(current), loc).toString();
+                    continue;
                 }
+                if (code < 200 || code >= 300) {
+                    throw new IllegalStateException("HTTP " + code);
+                }
+                StringBuilder sb = new StringBuilder();
+                try (BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"))) {
+                    String line;
+                    while ((line = br.readLine()) != null) {
+                        sb.append(line).append('\n');
+                    }
+                }
+                return sb.toString();
             } finally {
-                conn.disconnect();
+                if (conn != null) {
+                    try { conn.disconnect(); } catch (Throwable ignored) {}
+                }
             }
-            return sb.toString();
         }
         throw new IllegalStateException("Too many redirects");
     }
 
-    private static final Pattern GROUP_PAT = Pattern.compile("group-title=\"([^\"]*)\"");
-    private static final Pattern LOGO_PAT = Pattern.compile("tvg-logo=\"([^\"]*)\"");
-    private static final Pattern TVGID_PAT = Pattern.compile("tvg-id=\"([^\"]*)\"");
-    private static final Pattern UA_PAT = Pattern.compile("(?:http-)?user-agent=\"([^\"]*)\"");
-    private static final Pattern REF_PAT = Pattern.compile("(?:http-)?referrer=\"([^\"]*)\"");
+    private static final Pattern GROUP_PAT = Pattern.compile("group-title=\"([^\"]*)\"", Pattern.CASE_INSENSITIVE);
+    private static final Pattern LOGO_PAT = Pattern.compile("tvg-logo=\"([^\"]*)\"", Pattern.CASE_INSENSITIVE);
+    private static final Pattern TVGID_PAT = Pattern.compile("tvg-id=\"([^\"]*)\"", Pattern.CASE_INSENSITIVE);
+    private static final Pattern UA_PAT = Pattern.compile("(?:http-)?user-agent=\"([^\"]*)\"", Pattern.CASE_INSENSITIVE);
+    private static final Pattern REF_PAT = Pattern.compile("(?:http-)?referrer=\"([^\"]*)\"", Pattern.CASE_INSENSITIVE);
 
     private static String cleanHeaderVal(String v, String prefix) {
         if (v == null) return "";
@@ -1407,6 +1422,19 @@ public class IptvStore {
         return first;
     }
 
+    private static int findExtInfTitleComma(String line) {
+        boolean inQuote = false;
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (c == '"') {
+                inQuote = !inQuote;
+            } else if (c == ',' && !inQuote) {
+                return i;
+            }
+        }
+        return line.lastIndexOf(',');
+    }
+
     public static List<Channel> parseM3uText(String text, boolean markVerified) {
         List<Channel> out = new ArrayList<>();
         if (text == null || text.isEmpty()) return out;
@@ -1415,55 +1443,65 @@ public class IptvStore {
             List<Channel> json = parseJsonChannels(trimmed, markVerified);
             if (!json.isEmpty()) return json;
         }
-        String[] lines = text.split("[\r\n]+");
         String curName = null;
         String curGroup = "General";
         String curLogo = "";
         String curTvgId = "";
         String curUa = "";
         String curRef = "";
-        for (String raw : lines) {
-            String ln = raw.trim();
-            if (ln.isEmpty()) continue;
-            if (ln.startsWith("#EXTINF")) {
-                curGroup = "General";
-                curLogo = "";
-                curTvgId = "";
-                curUa = "";
-                curRef = "";
-                Matcher gm = GROUP_PAT.matcher(ln);
-                if (gm.find() && gm.group(1) != null) curGroup = normalizeGroup(gm.group(1));
-                Matcher lm = LOGO_PAT.matcher(ln);
-                if (lm.find() && lm.group(1) != null) curLogo = lm.group(1).trim();
-                Matcher tidm = TVGID_PAT.matcher(ln);
-                if (tidm.find() && tidm.group(1) != null) curTvgId = tidm.group(1).trim();
-                Matcher uam = UA_PAT.matcher(ln);
-                if (uam.find() && uam.group(1) != null) curUa = cleanHeaderVal(uam.group(1), "#EXTVLCOPT:http-user-agent=");
-                Matcher rfm = REF_PAT.matcher(ln);
-                if (rfm.find() && rfm.group(1) != null) curRef = cleanHeaderVal(rfm.group(1), "#EXTVLCOPT:http-referrer=");
-                int comma = ln.lastIndexOf(',');
-                curName = (comma >= 0 && comma + 1 < ln.length())
-                        ? ln.substring(comma + 1).trim() : "Live Channel";
-            } else if (ln.startsWith("#EXTVLCOPT:http-user-agent=")) {
-                curUa = cleanHeaderVal(ln, "#EXTVLCOPT:http-user-agent=");
-            } else if (ln.startsWith("#EXTVLCOPT:http-referrer=")) {
-                curRef = cleanHeaderVal(ln, "#EXTVLCOPT:http-referrer=");
-            } else if (!ln.startsWith("#")) {
-                if (ln.contains("://")) {
-                    Channel ch = new Channel();
-                    ch.name = (curName != null && !curName.isEmpty()) ? curName : "Live Channel";
-                    ch.group = curGroup;
-                    ch.logo = curLogo;
-                    ch.tvgId = curTvgId;
-                    ch.userAgent = curUa;
-                    ch.referrer = curRef;
-                    ch.verifiedLive = markVerified ? 1 : -1;
-                    ch.url = ln;
-                    out.add(ch);
+        try (BufferedReader br = new BufferedReader(new java.io.StringReader(text))) {
+            String raw;
+            while ((raw = br.readLine()) != null) {
+                String ln = raw.trim();
+                if (ln.isEmpty()) continue;
+                if (ln.startsWith("#EXTINF")) {
+                    curGroup = "General";
+                    curLogo = "";
+                    curTvgId = "";
+                    curUa = "";
+                    curRef = "";
+                    Matcher gm = GROUP_PAT.matcher(ln);
+                    if (gm.find() && gm.group(1) != null) curGroup = normalizeGroup(gm.group(1));
+                    Matcher lm = LOGO_PAT.matcher(ln);
+                    if (lm.find() && lm.group(1) != null) curLogo = lm.group(1).trim();
+                    Matcher tidm = TVGID_PAT.matcher(ln);
+                    if (tidm.find() && tidm.group(1) != null) curTvgId = tidm.group(1).trim();
+                    Matcher uam = UA_PAT.matcher(ln);
+                    if (uam.find() && uam.group(1) != null) curUa = cleanHeaderVal(uam.group(1), "#EXTVLCOPT:http-user-agent=");
+                    Matcher rfm = REF_PAT.matcher(ln);
+                    if (rfm.find() && rfm.group(1) != null) curRef = cleanHeaderVal(rfm.group(1), "#EXTVLCOPT:http-referrer=");
+                    int comma = findExtInfTitleComma(ln);
+                    curName = (comma >= 0 && comma + 1 < ln.length())
+                            ? ln.substring(comma + 1).trim() : "Live Channel";
+                } else if (ln.startsWith("#EXTVLCOPT:http-user-agent=")) {
+                    curUa = cleanHeaderVal(ln, "#EXTVLCOPT:http-user-agent=");
+                } else if (ln.startsWith("#EXTVLCOPT:http-referrer=")) {
+                    curRef = cleanHeaderVal(ln, "#EXTVLCOPT:http-referrer=");
+                } else if (!ln.startsWith("#")) {
+                    String loUrl = ln.toLowerCase(Locale.US);
+                    if (loUrl.startsWith("http://") || loUrl.startsWith("https://")
+                            || loUrl.startsWith("rtsp://") || loUrl.startsWith("rtmp://")
+                            || loUrl.startsWith("udp://")) {
+                        Channel ch = new Channel();
+                        ch.name = (curName != null && !curName.isEmpty()) ? curName : "Live Channel";
+                        ch.group = curGroup;
+                        ch.logo = curLogo;
+                        ch.tvgId = curTvgId;
+                        ch.userAgent = curUa;
+                        ch.referrer = curRef;
+                        ch.verifiedLive = markVerified ? 1 : -1;
+                        ch.url = ln;
+                        out.add(ch);
+                    }
+                    curName = null;
+                    curGroup = "General";
+                    curLogo = "";
+                    curTvgId = "";
+                    curUa = "";
+                    curRef = "";
                 }
-                curName = null;
             }
-        }
+        } catch (Throwable ignored) {}
         return out;
     }
 

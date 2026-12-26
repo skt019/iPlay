@@ -1,0 +1,5 @@
+• Refined Cinema UI (Netflix / YouTube / MX Player / VLC Look): Calmer matte obsidian surfaces, toned-down theme accents, high-contrast monochrome active pills, sleek floating mini-player, and flatter hairline-bordered cards across Home, Folders, IPTV, Player, and Settings.
+• Precision Outline Settings Icon: Redesigned symmetrical 6-tooth outline cogwheel vector icon used across the top bar, IPTV header, and Settings tiles.
+• Private Vault Encryption & Security Hardening: Android Keystore AES-256-GCM chunked encryption at rest for Vault videos (transparent playback/restore decryption with legacy fallback), PBKDF2-HMAC-SHA256 PIN hashing with exponential lockout, and canonical path validation.
+• Hardened Watch Party Sync: TLS MQTT (port 8883 with fallback), safe JSONObject serialization, thread-safe socket writes, deterministic broker routing, and retained-message cleanup on close.
+• Engine, Caching & Settings Upgrades: Wired smooth audio fade-in, oldest-first disk cache limit enforcement, and next-IPTV-channel warm-up prefetch; plus reliability fixes across LibVLC, EPG, M3U parsing, Radio recording, Cast HTTP range handling, and memory trimming.
