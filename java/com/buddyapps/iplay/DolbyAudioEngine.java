@@ -76,6 +76,12 @@ public class DolbyAudioEngine {
     private static final String KEY_HEIGHT = "atmos_height_elev";
     private static final String KEY_STAGE_WIDTH = "atmos_stage_width";
     private static final String KEY_SOUND_ENGINE = "sound_lab_engine";
+    private static final String KEY_ROUTE_PROFILE = "audio_route_profile";
+    public static final String ROUTE_AUTO = "auto";
+    public static final String ROUTE_SPEAKER = "speaker";
+    public static final String ROUTE_WIRED_HP = "headphones";
+    public static final String ROUTE_BT_EARBUDS = "bt_earbuds";
+    public static final String ROUTE_TV_SPEAKER = "tv_speaker";
     private static final int EFFECT_PRIORITY = 10;
     public static final String ASSET_PREFIX = "asset:///android_asset/";
 
@@ -599,13 +605,116 @@ public class DolbyAudioEngine {
     }
 
     // 10 VLC Equalizer center bands: 60Hz, 170Hz, 310Hz, 600Hz, 1kHz, 3kHz, 6kHz, 12kHz, 14kHz, 16kHz
-    private static final float[] CURVE_DOLBY_ATMOS = {5.5f, 6.0f, 2.5f, -1.5f, -1.0f, 1.8f, 3.8f, 5.5f, 7.2f, 6.5f};
-    private static final float[] CURVE_DTS_X       = {11.0f, 10.0f, 2.0f, -6.0f, -5.5f, 0.5f, 6.0f, 9.2f, 6.5f, 4.0f};
-    private static final float[] CURVE_ECLIPSA     = {1.5f, 4.5f, 7.8f, 7.0f, 4.5f, 2.2f, 0.0f, -3.0f, -0.5f, 1.8f};
-    private static final float[] CURVE_AURO_3D     = {-4.0f, -1.0f, 2.5f, 5.5f, 8.0f, 8.8f, 6.8f, 3.0f, 4.5f, 6.2f};
-    private static final float[] CURVE_DTS_VIRTUAL = {-1.0f, 5.8f, -5.5f, -6.5f, 2.5f, 7.5f, 10.0f, 8.8f, 4.5f, 1.5f};
-    private static final float[] CURVE_SONY_360    = {3.0f, 3.5f, -4.5f, -5.5f, -1.5f, 4.2f, 7.2f, 9.5f, 11.8f, 12.0f};
-    private static final float[] CURVE_APPLE_SPAT  = {4.5f, 5.5f, 3.0f, 1.5f, 4.5f, 6.8f, 5.5f, 2.2f, 1.0f, 0.2f};
+    // Distinct audiophile voicing per Sound Lab engine — unmistakably different on BT earbuds, wired & speakers.
+    // Automatic negative headroom preamp in UniversalPlayer prevents any clipping/distortion!
+    private static final float[] CURVE_DOLBY_ATMOS = { 4.8f,  3.6f,  0.4f, -2.0f, -1.6f,  1.2f,  3.2f,  4.8f,  5.2f,  4.6f};
+    private static final float[] CURVE_DTS_X       = { 6.5f,  5.0f,  0.0f, -3.5f, -2.8f,  0.6f,  4.0f,  6.2f,  4.0f,  2.4f};
+    private static final float[] CURVE_ECLIPSA     = { 1.2f,  3.8f,  4.8f,  3.6f,  2.0f,  0.8f, -0.8f, -2.6f, -1.8f, -0.8f};
+    private static final float[] CURVE_AURO_3D     = {-2.4f, -0.8f,  1.6f,  3.6f,  5.2f,  5.8f,  4.2f,  2.2f,  3.2f,  4.0f};
+    private static final float[] CURVE_DTS_VIRTUAL = {-0.6f,  3.2f, -3.2f, -3.6f,  2.2f,  5.2f,  6.4f,  5.0f,  2.8f,  1.2f};
+    private static final float[] CURVE_SONY_360    = { 1.6f,  0.8f, -2.4f, -2.8f, -0.4f,  2.8f,  5.0f,  6.8f,  7.6f,  7.2f};
+    private static final float[] CURVE_APPLE_SPAT  = { 2.8f,  2.6f,  1.0f,  0.4f,  2.2f,  3.4f,  2.4f,  0.6f, -0.4f, -1.2f};
+
+    public boolean isTvEdition() {
+        try {
+            if ("tv".equalsIgnoreCase(context.getString(R.string.iplay_edition))) return true;
+        } catch (Throwable ignored) {}
+        try {
+            android.content.res.Configuration cfg = context.getResources().getConfiguration();
+            if ((cfg.uiMode & android.content.res.Configuration.UI_MODE_TYPE_MASK)
+                    == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION) {
+                return true;
+            }
+        } catch (Throwable ignored) {}
+        return false;
+    }
+
+    public String getRouteProfileOverride() {
+        return prefs.getString(KEY_ROUTE_PROFILE, ROUTE_AUTO);
+    }
+
+    public void setRouteProfileOverride(String mode) {
+        if (mode == null) mode = ROUTE_AUTO;
+        prefs.edit().putString(KEY_ROUTE_PROFILE, mode).apply();
+        applyCurrentSettings();
+    }
+
+    /** Resolves active acoustic tuning route: Phone Speaker, Wired Earbuds, BT Earbuds, or TV Speaker. */
+    public String getEffectiveRouteProfile() {
+        String ov = getRouteProfileOverride();
+        if (ROUTE_SPEAKER.equals(ov) || ROUTE_WIRED_HP.equals(ov)
+                || ROUTE_BT_EARBUDS.equals(ov) || ROUTE_TV_SPEAKER.equals(ov)) {
+            return ov;
+        }
+        OutputRouteInfo r = getActiveOutputRoute();
+        if (r.isBluetooth && r.isHeadphones) return ROUTE_BT_EARBUDS;
+        if (r.isHeadphones) return ROUTE_WIRED_HP;
+        if (isTvEdition()) return ROUTE_TV_SPEAKER;
+        return ROUTE_SPEAKER;
+    }
+
+    public String getEffectiveRouteProfileLabel() {
+        String rp = getEffectiveRouteProfile();
+        boolean auto = ROUTE_AUTO.equals(getRouteProfileOverride());
+        String name;
+        if (ROUTE_BT_EARBUDS.equals(rp)) name = "BT Earbuds";
+        else if (ROUTE_WIRED_HP.equals(rp)) name = "Wired Earbuds";
+        else if (ROUTE_TV_SPEAKER.equals(rp)) name = "TV Speakers";
+        else name = "Phone Speaker";
+        return auto ? ("Auto • " + name) : name;
+    }
+
+    /**
+     * Route-specific 10-band acoustic voicing (60, 170, 310, 600, 1k, 3k, 6k, 12k, 14k, 16k Hz).
+     * Separately tuned for Phone Speakers, Wired Headphones/Earbuds, Bluetooth TWS, and TV Speakers.
+     */
+    public static float[] getRoute10BandVoicingDb(String routeProfile) {
+        if (ROUTE_WIRED_HP.equals(routeProfile)) {
+            // Wired Earbuds / IEM: clean sub warmth, de-mudded 310 Hz, natural vocals & smooth air
+            return new float[]{ 2.0f,  1.2f, -0.8f, -0.2f,  0.6f,  1.0f,  1.2f,  1.6f,  1.8f,  1.4f};
+        }
+        if (ROUTE_BT_EARBUDS.equals(routeProfile)) {
+            // Bluetooth TWS/Earbuds: tame bloated codec mid-bass, crisp vocals, restore lost AAC/SBC air
+            return new float[]{ 1.0f, -0.6f, -1.0f,  0.2f,  1.2f,  1.8f,  1.6f,  2.2f,  2.6f,  2.2f};
+        }
+        if (ROUTE_TV_SPEAKER.equals(routeProfile)) {
+            // TV Cabinet Speakers: cut booming sub-60 Hz, warm mid-bass, strong dialog clarity
+            return new float[]{-3.2f,  1.0f,  0.8f,  1.2f,  2.2f,  2.6f,  1.4f,  0.6f,  0.4f,  0.0f};
+        }
+        // Phone Speaker: cut rattling sub-60 Hz, punchy 170 Hz warmth, clear vocals, smooth non-harsh highs
+        return new float[]{-2.8f,  1.6f,  0.8f,  0.6f,  1.6f,  1.8f,  1.2f,  0.8f,  0.4f,  0.0f};
+    }
+
+    /** Route-specific 5-band voicing delta (mB) for Android HAL Equalizer. */
+    private static int getRoute5BandVoicingMb(String routeProfile, int hz) {
+        if (ROUTE_WIRED_HP.equals(routeProfile)) {
+            if (hz <= 120) return 180;
+            if (hz <= 380) return -60;
+            if (hz <= 1500) return 60;
+            if (hz <= 5000) return 100;
+            return 150;
+        }
+        if (ROUTE_BT_EARBUDS.equals(routeProfile)) {
+            if (hz <= 120) return 80;
+            if (hz <= 380) return -90;
+            if (hz <= 1500) return 100;
+            if (hz <= 5000) return 160;
+            return 220;
+        }
+        if (ROUTE_TV_SPEAKER.equals(routeProfile)) {
+            if (hz <= 120) return -320;
+            if (hz <= 380) return 90;
+            if (hz <= 1500) return 180;
+            if (hz <= 5000) return 240;
+            return 60;
+        }
+        // Phone Speaker
+        if (hz <= 120) return -280;
+        if (hz <= 380) return 120;
+        if (hz <= 1500) return 140;
+        if (hz <= 5000) return 160;
+        return 60;
+    }
 
     /** Returns the distinct 10-band LibVLC acoustic signature curve (dB) for any engine (0..9). */
     public static float[] getEngine10BandCurveDb(String eng) {
@@ -618,33 +727,33 @@ public class DolbyAudioEngine {
         return CURVE_DOLBY_ATMOS;
     }
 
-    /** Per-mode 10-band acoustic offset (dB) so all 5 sub-modes inside every Sound Lab engine sound distinct. */
+    /** Per-mode 10-band acoustic offset (dB) scaled cleanly so sub-modes stay distinct without clipping. */
     public float[] getSelectedMode10BandDeltaDb() {
         String e = getSoundEngine();
         int m = getSelectedEngineModeIndex(e);
         if (m == 0) return new float[]{0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f};
         if (m == 1) {
             if (ENGINE_DTS_X.equals(e) || ENGINE_DTS_VIRTUAL.equals(e)) {
-                return new float[]{3.5f, 3.0f, 0.5f, -1.5f, -1.0f, 1.5f, 3.0f, 3.2f, 2.0f, 1.5f};
+                return new float[]{2.8f, 2.2f, 0.3f, -1.2f, -0.8f, 1.2f, 2.2f, 2.4f, 1.6f, 1.2f};
             }
             if (ENGINE_SONY_360.equals(e) || ENGINE_APPLE_SPATIAL.equals(e)) {
-                return new float[]{0.5f, 1.0f, 0.5f, 1.5f, 3.5f, 4.0f, 2.5f, 1.8f, 2.2f, 2.0f};
+                return new float[]{0.4f, 0.8f, 0.3f, 1.2f, 2.6f, 2.8f, 1.8f, 1.4f, 1.6f, 1.4f};
             }
-            return new float[]{1.8f, 1.5f, 0.8f, 0.5f, 1.2f, 2.4f, 2.8f, 2.4f, 2.6f, 2.2f};
+            return new float[]{1.4f, 1.2f, 0.6f, 0.4f, 1.0f, 1.8f, 2.2f, 1.8f, 1.8f, 1.6f};
         }
         if (m == 2) {
             if (ENGINE_DTS_X.equals(e) || ENGINE_SONY_360.equals(e)) {
-                return new float[]{2.5f, 2.2f, -1.2f, -1.5f, 0.5f, 2.2f, 3.2f, 4.0f, 3.5f, 3.0f};
+                return new float[]{1.8f, 1.6f, -1.0f, -1.2f, 0.4f, 1.6f, 2.4f, 2.8f, 2.4f, 2.2f};
             }
-            return new float[]{-1.2f, 0.5f, 1.5f, 2.0f, 1.8f, 2.2f, 1.8f, 1.2f, 1.5f, 1.8f};
+            return new float[]{-1.0f, 0.4f, 1.2f, 1.6f, 1.4f, 1.6f, 1.2f, 1.0f, 1.2f, 1.2f};
         }
         if (m == 3) {
             if (ENGINE_DTS_VIRTUAL.equals(e)) {
-                return new float[]{-2.0f, -1.0f, 0.5f, 2.0f, 3.8f, 4.5f, 4.0f, 2.5f, 1.5f, 0.8f};
+                return new float[]{-1.6f, -0.8f, 0.4f, 1.6f, 2.8f, 3.2f, 2.8f, 1.8f, 1.2f, 0.6f};
             }
-            return new float[]{-3.2f, -1.5f, 1.2f, 3.2f, 4.5f, 4.2f, 2.5f, 1.0f, 0.5f, 0f};
+            return new float[]{-2.4f, -1.2f, 1.0f, 2.2f, 3.2f, 2.8f, 1.8f, 0.8f, 0.4f, 0f};
         }
-        return new float[]{-3.8f, -2.0f, 0.8f, 2.5f, 3.2f, 2.8f, 1.5f, 0.2f, -0.5f, -0.8f};
+        return new float[]{-2.8f, -1.6f, 0.6f, 1.8f, 2.4f, 2.0f, 1.2f, 0.2f, -0.4f, -0.6f};
     }
 
     /** Normalized 8-band response profile (0..1) matching the true 10-band DSP signature for each engine + mode. */
@@ -678,7 +787,8 @@ public class DolbyAudioEngine {
         int sBucket = Math.round(eng.getSurroundStrength() / 200f);
         int hBucket = Math.round(eng.getHeightElevation() / 200f);
         int vBucket = eng.getVolumeBoostPct() > 105 ? 1 : 0;
-        return e + "|71=" + (a71 ? 1 : 0) + "|vm=" + vm + "|r=" + rev
+        String rp = eng.getEffectiveRouteProfile();
+        return e + "|rp=" + rp + "|71=" + (a71 ? 1 : 0) + "|vm=" + vm + "|r=" + rev
                 + "|mbc=" + (mbc ? 1 : 0) + "|n=" + (night ? 1 : 0)
                 + "|bt=" + (btTune ? 1 : 0) + "|w=" + wBucket + "|s=" + sBucket + "|h=" + hBucket + "|vb=" + vBucket;
     }
@@ -704,122 +814,136 @@ public class DolbyAudioEngine {
         OutputRouteInfo route = eng.getActiveOutputRoute();
         boolean btTune = route.isBluetooth && eng.isBluetoothAtmosBoostEnabled();
 
+        String rp = eng.getEffectiveRouteProfile();
+        boolean isEarRoute = ROUTE_WIRED_HP.equals(rp) || ROUTE_BT_EARBUDS.equals(rp);
+        boolean isTvRoute = ROUTE_TV_SPEAKER.equals(rp);
+        boolean isPhoneSpk = ROUTE_SPEAKER.equals(rp);
+        String prof = eng.getProfile();
+        boolean isCinemaProfile = PROFILE_MOVIE.equals(prof) || PROFILE_CINEMA71.equals(prof);
+
         java.util.ArrayList<String> chain = new java.util.ArrayList<>(4);
 
-        // 1) Spatial / Virtualizer stage (headphone binaural vs stereo_widen)
-        boolean useBinaural;
-        if (vMode == 1) {
-            useBinaural = true;
-        } else if (vMode == 2) {
-            useBinaural = false;
-        } else {
-            useBinaural = ENGINE_DOLBY_ATMOS.equals(e)
+        // 1) Spatial / Virtualizer stage:
+        //    - Binaural HRTF (`headphone`) ONLY on wired/Bluetooth earbuds (never on Phone/TV speakers,
+        //      where HRTF creates hollow, tinny, phase-cancelled audio!)
+        //    - Subtle stereo_widen on TV / headphones when requested; clean dry stereo on Phone Speaker.
+        boolean useBinaural = isEarRoute && (vMode == 1 || (vMode == 0
+                && (ENGINE_DOLBY_ATMOS.equals(e)
                     || ENGINE_SONY_360.equals(e)
                     || ENGINE_APPLE_SPATIAL.equals(e)
-                    || (ENGINE_ECLIPSA.equals(e) && (route.isHeadphones || btTune));
-        }
+                    || ENGINE_ECLIPSA.equals(e))));
 
-        if (surround >= 50 || width >= 50 || atmos71) {
+        if (isEarRoute && (surround >= 120 || width >= 150)) {
             float wFrac = width / 1000f;
             float sFrac = surround / 1000f;
             float hFrac = height / 1000f;
             if (useBinaural) {
-                int baseDim = ENGINE_SONY_360.equals(e) ? 14
-                        : (ENGINE_APPLE_SPATIAL.equals(e) ? 7
-                        : (ENGINE_ECLIPSA.equals(e) ? 8 : 10));
-                int dim = Math.max(5, Math.min(28,
-                        Math.round(baseDim + (wFrac * 6f) + (sFrac * 4f) + (atmos71 ? 2f : 0f))));
+                int baseDim = ENGINE_SONY_360.equals(e) ? 15
+                        : (ENGINE_APPLE_SPATIAL.equals(e) ? 5
+                        : (ENGINE_ECLIPSA.equals(e) ? 8 : 11));
+                int dim = Math.max(5, Math.min(22,
+                        Math.round(baseDim + (wFrac * 4f) + (sFrac * 3f))));
                 chain.add("headphone");
                 media.addOption(":headphone-dim=" + dim);
                 media.addOption(":headphone-compensate");
-                if (atmos71 && (ENGINE_DOLBY_ATMOS.equals(e) || ENGINE_DTS_X.equals(e) || ENGINE_SONY_360.equals(e))) {
+                if (atmos71 && isCinemaProfile && (ENGINE_DOLBY_ATMOS.equals(e) || ENGINE_DTS_X.equals(e))) {
                     media.addOption(":headphone-dolby");
                 }
             } else {
-                int delayMs = Math.max(8, Math.min(48,
-                        Math.round((ENGINE_AURO_3D.equals(e) ? 24f : 12f) + wFrac * 18f + hFrac * 8f)));
-                float fb = Math.max(0.10f, Math.min(0.45f,
-                        (ENGINE_AURO_3D.equals(e) ? 0.24f : 0.14f) + sFrac * 0.16f));
-                float cf = Math.max(0.12f, Math.min(0.55f,
-                        (ENGINE_DTS_VIRTUAL.equals(e) ? 0.26f : 0.16f) + wFrac * 0.22f));
-                float dry = Math.max(0.64f, Math.min(0.92f, 0.90f - sFrac * 0.18f));
+                int delayMs = Math.max(8, Math.min(28,
+                        Math.round((ENGINE_AURO_3D.equals(e) ? 16f : 10f) + wFrac * 10f + hFrac * 4f)));
+                float fb = Math.max(0.08f, Math.min(0.28f,
+                        (ENGINE_AURO_3D.equals(e) ? 0.18f : 0.10f) + sFrac * 0.10f));
+                float cf = Math.max(0.10f, Math.min(0.36f,
+                        (ENGINE_DTS_VIRTUAL.equals(e) ? 0.20f : 0.12f) + wFrac * 0.14f));
+                float dry = Math.max(0.76f, Math.min(0.94f, 0.92f - sFrac * 0.12f));
                 chain.add("stereo_widen");
                 media.addOption(":stereowiden-delay=" + delayMs);
                 media.addOption(String.format(java.util.Locale.US, ":stereowiden-feedback=%.2f", fb));
                 media.addOption(String.format(java.util.Locale.US, ":stereowiden-crossfeed=%.2f", cf));
                 media.addOption(String.format(java.util.Locale.US, ":stereowiden-dry-mix=%.2f", dry));
             }
+        } else if (isTvRoute && surround >= 300 && vMode != 1) {
+            float wFrac = width / 1000f;
+            float sFrac = surround / 1000f;
+            chain.add("stereo_widen");
+            media.addOption(":stereowiden-delay=" + Math.max(8, Math.min(20, Math.round(10f + wFrac * 8f))));
+            media.addOption(String.format(java.util.Locale.US, ":stereowiden-feedback=%.2f", 0.08f + sFrac * 0.08f));
+            media.addOption(String.format(java.util.Locale.US, ":stereowiden-crossfeed=%.2f", 0.12f + wFrac * 0.12f));
+            media.addOption(":stereowiden-dry-mix=0.88");
         }
+        // Note: Phone Speaker intentionally skips binaural/widen filter to keep vocals crisp & punchy!
 
-        // 2) 3D Room Acoustics / Reverb (`spatializer`)
+        // 2) 3D Room Acoustics / Reverb (`spatializer`) — dialed gently so music stays crisp, never bathtub-echoey
         if (reverb > 0 && reverb < REVERB_PRESETS.length) {
             float roomSize;
             float spWidth;
             float wetDb;
             float dryDb;
             float damp;
+            float spkAtten = isPhoneSpk ? -3.0f : (isTvRoute ? -2.0f : 0f);
             if (reverb == 1) {
-                roomSize = 0.36f + (height / 1000f) * 0.10f;
-                spWidth = 0.65f + (width / 1000f) * 0.20f;
-                wetDb = -10.5f;
-                dryDb = -0.8f;
-                damp = 0.48f;
+                roomSize = 0.34f + (height / 1000f) * 0.08f;
+                spWidth = 0.62f + (width / 1000f) * 0.16f;
+                wetDb = -13.5f + spkAtten;
+                dryDb = -0.4f;
+                damp = 0.55f;
             } else if (reverb == 2) {
-                roomSize = 0.64f + (height / 1000f) * 0.14f;
-                spWidth = 0.80f + (width / 1000f) * 0.15f;
-                wetDb = -7.2f;
-                dryDb = -1.6f;
-                damp = 0.34f;
+                roomSize = 0.58f + (height / 1000f) * 0.10f;
+                spWidth = 0.76f + (width / 1000f) * 0.14f;
+                wetDb = -10.8f + spkAtten;
+                dryDb = -0.8f;
+                damp = 0.42f;
             } else if (reverb == 3) {
-                roomSize = 0.84f + (height / 1000f) * 0.12f;
-                spWidth = 0.96f;
-                wetDb = -5.6f;
-                dryDb = -2.0f;
-                damp = 0.28f;
+                roomSize = 0.76f + (height / 1000f) * 0.10f;
+                spWidth = 0.90f;
+                wetDb = -9.2f + spkAtten;
+                dryDb = -1.0f;
+                damp = 0.36f;
             } else {
-                roomSize = 0.52f;
-                spWidth = 0.92f;
-                wetDb = -6.5f;
-                dryDb = -1.2f;
-                damp = 0.14f;
+                roomSize = 0.48f;
+                spWidth = 0.85f;
+                wetDb = -10.0f + spkAtten;
+                dryDb = -0.6f;
+                damp = 0.24f;
             }
             chain.add("spatializer");
-            media.addOption(String.format(java.util.Locale.US, ":spatializer-roomsize=%.2f", Math.min(1.1f, roomSize)));
-            media.addOption(String.format(java.util.Locale.US, ":spatializer-width=%.2f", Math.min(1.0f, spWidth)));
+            media.addOption(String.format(java.util.Locale.US, ":spatializer-roomsize=%.2f", Math.min(1.0f, roomSize)));
+            media.addOption(String.format(java.util.Locale.US, ":spatializer-width=%.2f", Math.min(0.95f, spWidth)));
             media.addOption(String.format(java.util.Locale.US, ":spatializer-wet=%.1f", wetDb));
             media.addOption(String.format(java.util.Locale.US, ":spatializer-dry=%.1f", dryDb));
             media.addOption(String.format(java.util.Locale.US, ":spatializer-damp=%.2f", damp));
         }
 
-        // 3) Digital Studio Mastering MBC / Night Mode / Safe Boost (`compressor`)
-        // Keep makeup gain conservative to prevent clipping/"fat" distorted sound on phone speakers.
+        // 3) Transparent protective limiter / leveling (`compressor`) — zero harsh pumping or distortion
         if (mbc || night || volBoost > 105) {
-            float extraGain = Math.min(3.0f, Math.max(0f, (volBoost - 100) * 0.03f));
+            float maxExtra = isPhoneSpk ? 1.5f : 2.2f;
+            float extraGain = Math.min(maxExtra, Math.max(0f, (volBoost - 100) * 0.03f));
             chain.add("compressor");
             if (night) {
                 media.addOption(":compressor-rms-peak=0.25");
-                media.addOption(":compressor-attack=8.0");
-                media.addOption(":compressor-release=120.0");
-                media.addOption(":compressor-threshold=-24.0");
-                media.addOption(":compressor-ratio=6.5");
+                media.addOption(":compressor-attack=10.0");
+                media.addOption(":compressor-release=140.0");
+                media.addOption(":compressor-threshold=-22.0");
+                media.addOption(":compressor-ratio=4.5");
                 media.addOption(":compressor-knee=4.0");
-                media.addOption(String.format(java.util.Locale.US, ":compressor-makeup-gain=%.1f", 2.0f + extraGain));
+                media.addOption(String.format(java.util.Locale.US, ":compressor-makeup-gain=%.1f", 1.2f + extraGain));
             } else if (mbc) {
-                media.addOption(":compressor-rms-peak=0.30");
-                media.addOption(":compressor-attack=14.0");
-                media.addOption(":compressor-release=160.0");
-                media.addOption(":compressor-threshold=-16.0");
-                media.addOption(":compressor-ratio=3.0");
-                media.addOption(":compressor-knee=3.5");
-                media.addOption(String.format(java.util.Locale.US, ":compressor-makeup-gain=%.1f", 0.8f + extraGain));
+                media.addOption(":compressor-rms-peak=0.25");
+                media.addOption(":compressor-attack=12.0");
+                media.addOption(":compressor-release=180.0");
+                media.addOption(":compressor-threshold=-10.0");
+                media.addOption(":compressor-ratio=2.4");
+                media.addOption(":compressor-knee=4.0");
+                media.addOption(String.format(java.util.Locale.US, ":compressor-makeup-gain=%.1f", extraGain));
             } else {
                 media.addOption(":compressor-rms-peak=0.20");
                 media.addOption(":compressor-attack=6.0");
-                media.addOption(":compressor-release=100.0");
-                media.addOption(":compressor-threshold=-10.0");
-                media.addOption(":compressor-ratio=3.2");
-                media.addOption(":compressor-knee=2.5");
-                media.addOption(String.format(java.util.Locale.US, ":compressor-makeup-gain=%.1f", Math.min(2.5f, extraGain)));
+                media.addOption(":compressor-release=120.0");
+                media.addOption(":compressor-threshold=-8.0");
+                media.addOption(":compressor-ratio=3.0");
+                media.addOption(":compressor-knee=3.0");
+                media.addOption(String.format(java.util.Locale.US, ":compressor-makeup-gain=%.1f", extraGain));
             }
         }
 
@@ -847,14 +971,8 @@ public class DolbyAudioEngine {
     }
 
     public float getEnginePreampOffsetDb() {
-        String eng = getSoundEngine();
-        if (ENGINE_DTS_X.equals(eng)) return 1.8f;
-        if (ENGINE_DTS_VIRTUAL.equals(eng)) return 2.2f;
-        if (ENGINE_SONY_360.equals(eng)) return 1.2f;
-        if (ENGINE_AURO_3D.equals(eng)) return 0.8f;
-        if (ENGINE_ECLIPSA.equals(eng)) return 0.5f;
-        if (ENGINE_APPLE_SPATIAL.equals(eng)) return 1.0f;
-        return 0.8f;
+        // Keep base preamp neutral/zero; real headroom attenuation is computed dynamically from peak band gain.
+        return 0f;
     }
 
     public int getSurroundStrength() { return prefs.getInt(KEY_SURROUND, 850); }
@@ -1368,6 +1486,16 @@ public class DolbyAudioEngine {
         loudnessEnhancer = null;
         presetReverb = null;
         dynamicsProcessing = null;
+        if (!shouldSkipHalVolumeControlEffects() && Build.VERSION.SDK_INT >= 28) {
+            try {
+                DynamicsProcessing.Config cfg = new DynamicsProcessing.Config.Builder(
+                        DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
+                        2, false, 0, false, 0, false, 0, true).build();
+                dynamicsProcessing = new DynamicsProcessing(EFFECT_PRIORITY, audioSessionId, cfg);
+            } catch (Throwable ignored) {
+                dynamicsProcessing = null;
+            }
+        }
         applyCurrentSettings();
     }
 
@@ -1398,7 +1526,11 @@ public class DolbyAudioEngine {
         int reverbIdx = getReverbIndex();
 
         OutputRouteInfo route = getActiveOutputRoute();
-        boolean isBt = route.isBluetooth;
+        String rp = getEffectiveRouteProfile();
+        boolean isBt = route.isBluetooth || ROUTE_BT_EARBUDS.equals(rp);
+        boolean isWiredHp = ROUTE_WIRED_HP.equals(rp);
+        boolean isTvSpk = ROUTE_TV_SPEAKER.equals(rp);
+        boolean isPhoneSpk = ROUTE_SPEAKER.equals(rp);
         boolean btTune = isBt && isBluetoothAtmosBoostEnabled();
         boolean atmos71 = isAtmos71Enabled();
         int vModeIdx = getVirtualModeIndex();
@@ -1410,21 +1542,21 @@ public class DolbyAudioEngine {
         float lfeScale = atmos71 ? (getSpeakerLevel(3) / 100f) : 1.0f;
         float centerScale = atmos71 ? (getSpeakerLevel(2) / 100f) : 1.0f;
 
-        // 1) Virtualizer: crisp 3D spatial width; disabled when system Master Mono is enabled
+        // 1) Virtualizer: route-aware 3D width (gentle on Phone/TV speakers to stop hollow comb-filtering)
         if (virtualizer != null) {
             try {
-                boolean virtOn = enabled && surround > 25 && !isMasterMonoEnabled();
+                boolean virtOn = enabled && surround > 40 && !isMasterMonoEnabled();
                 virtualizer.setEnabled(virtOn);
                 if (virtOn) {
                     int preferredMode;
-                    if (vModeIdx == 1) {
+                    if (vModeIdx == 1 && (isWiredHp || isBt)) {
                         preferredMode = Virtualizer.VIRTUALIZATION_MODE_BINAURAL;
                     } else if (vModeIdx == 2) {
                         preferredMode = Virtualizer.VIRTUALIZATION_MODE_TRANSAURAL;
                     } else {
-                        preferredMode = route.isHeadphones
+                        preferredMode = (isWiredHp || isBt)
                                 ? Virtualizer.VIRTUALIZATION_MODE_BINAURAL
-                                : Virtualizer.VIRTUALIZATION_MODE_AUTO;
+                                : Virtualizer.VIRTUALIZATION_MODE_TRANSAURAL;
                     }
                     int[] modeFallbacks = new int[]{
                             preferredMode,
@@ -1442,11 +1574,11 @@ public class DolbyAudioEngine {
                         } catch (Throwable ignored) {}
                     }
                     if (virtualizer.getStrengthSupported()) {
-                        float cap = isBt ? (btTune ? 460f : 380f) : (route.isHeadphones ? 760f : 700f);
+                        float cap = isBt ? (btTune ? 420f : 320f)
+                                : (isWiredHp ? 560f : (isTvSpk ? 340f : 220f));
                         float rawRatio = Math.max(0f, Math.min(1f, surround / 1000f));
                         if (PROFILE_VOICE.equals(profile)) cap *= 0.45f;
                         else if (!atmos71) cap *= 0.72f;
-                        // Keep stereo separation razor-sharp during 8D Orbit panning
                         if (spatial8dMode) cap *= 0.18f;
                         short s = (short) Math.max(0, Math.min(1000, Math.round(rawRatio * cap * surroundScale)));
                         virtualizer.setStrength(s);
@@ -1455,22 +1587,23 @@ public class DolbyAudioEngine {
             } catch (Throwable ignored) {}
         }
 
-        // 2) Hardware/HAL Equalizer ALWAYS drives audible Dolby EQ across Speaker, Wired & Bluetooth
+        // 2) Hardware/HAL Equalizer ALWAYS drives route-voiced, headroom-safe EQ
         if (equalizer != null) {
             try {
                 equalizer.setEnabled(enabled);
                 if (enabled) {
                     int effectiveDialogue = Math.round(dialogue * (0.25f + 0.75f * centerScale));
                     applyProfileEq(equalizer, profile, effectiveDialogue, clarity, night,
-                            isBt, btTune, atmos71, lfeScale, centerScale, surroundScale);
+                            isBt, btTune, atmos71, lfeScale, centerScale, surroundScale, rp);
                 }
             } catch (Throwable ignored) {}
         }
 
-        // 3) Tight punchy BassBoost (calibrated cleanly for Bluetooth & wired/speaker)
+        // 3) Tight punchy BassBoost (capped aggressively on Phone/TV speakers to stop rattle & distortion)
         if (bassBoost != null) {
             try {
-                float cap = isBt ? (btTune ? 440f : 360f) : 780f;
+                float cap = isBt ? (btTune ? 320f : 240f)
+                        : (isWiredHp ? 460f : (isTvSpk ? 180f : 150f));
                 int bassStrength = Math.round((bass / 1000f) * cap * lfeScale);
                 boolean bassOn = enabled && !night && !PROFILE_VOICE.equals(profile) && bassStrength > 25;
                 bassBoost.setEnabled(bassOn);
@@ -1520,56 +1653,68 @@ public class DolbyAudioEngine {
         }
 
         MusicPlaybackService svc = MusicPlaybackService.getInstance();
-        if (svc != null) {
-            if (svc.getAtmosEngine() != this) {
-                svc.refreshDolbyEffects();
-            } else {
-                svc.reapplySpeakerBalance();
+        if (svc != null && !inServiceSync) {
+            inServiceSync = true;
+            try {
+                if (svc.getAtmosEngine() != this) {
+                    svc.refreshDolbyEffects();
+                } else {
+                    svc.syncLiveSoundLabChange();
+                }
+            } finally {
+                inServiceSync = false;
             }
         }
     }
 
+    private volatile boolean inServiceSync = false;
+
     private void applyProfileEq(Equalizer eq, String profile, int dialogueBoost, int clarity,
                                 boolean night, boolean isBt, boolean btTune,
-                                boolean atmos71, float lfeScale, float centerScale, float surroundScale) {
+                                boolean atmos71, float lfeScale, float centerScale, float surroundScale,
+                                String routeProfile) {
         short bands = eq.getNumberOfBands();
         short[] range = eq.getBandLevelRange();
         short min = range[0];
         short max = range[1];
-        float btScale = isBt ? (btTune ? 0.90f : 0.80f) : 1.0f;
-        int midBoost = Math.round((dialogueBoost / 1000f) * 320f * btScale);
-        int trebleBoost = Math.round((clarity / 1000f) * 340f * btScale);
-        int lfeDelta = atmos71 ? Math.round((lfeScale - 0.75f) * 840f * btScale) : 0;
-        int centerDelta = atmos71 ? Math.round((centerScale - 0.75f) * 760f * btScale) : 0;
-        int surroundAirDelta = atmos71 ? Math.round((surroundScale - 0.75f) * 560f * btScale) : 0;
+        float routeScale = isBt ? (btTune ? 1.0f : 0.90f) : 1.0f;
+        int midDelta = Math.round(((dialogueBoost - 500) / 1000f) * 280f * routeScale);
+        int trebleDelta = Math.round(((clarity - 550) / 1000f) * 280f * routeScale);
+        int lfeDelta = atmos71 ? Math.round((lfeScale - 0.85f) * 420f * routeScale) : 0;
+        int centerDelta = atmos71 ? Math.round((centerScale - 0.85f) * 380f * routeScale) : 0;
+        int surroundAirDelta = atmos71 ? Math.round((surroundScale - 0.85f) * 300f * routeScale) : 0;
 
+        int[] targets = new int[bands];
+        int peakMb = 0;
         for (short b = 0; b < bands; b++) {
             int centerHz = eq.getCenterFreq(b) / 1000;
             int targetMb;
             if (PROFILE_CUSTOM.equals(profile)) {
-                targetMb = getCustomBandLevel(b);
+                targetMb = getCustomBandLevel(b) + getRoute5BandVoicingMb(routeProfile, centerHz);
             } else {
                 if (PROFILE_MOVIE.equals(profile) || PROFILE_CINEMA71.equals(profile)) {
                     boolean c71 = PROFILE_CINEMA71.equals(profile);
-                    if (centerHz <= 120) targetMb = Math.round((c71 ? 520 : 420) * btScale);
-                    else if (centerHz <= 400) targetMb = 120;
-                    else if (centerHz <= 2500) targetMb = Math.round((c71 ? 300 : 240) * btScale) + midBoost;
-                    else targetMb = Math.round((c71 ? 500 : 420) * btScale) + trebleBoost;
+                    if (centerHz <= 120) targetMb = Math.round((c71 ? 220 : 160) * routeScale);
+                    else if (centerHz <= 400) targetMb = -40;
+                    else if (centerHz <= 2500) targetMb = Math.round((c71 ? 120 : 100) * routeScale) + midDelta;
+                    else targetMb = Math.round((c71 ? 200 : 160) * routeScale) + trebleDelta;
                 } else if (PROFILE_MUSIC.equals(profile)) {
-                    if (centerHz <= 120) targetMb = Math.round(540 * btScale);
-                    else if (centerHz <= 500) targetMb = 80;
-                    else if (centerHz <= 2500) targetMb = 180 + (midBoost / 2);
-                    else targetMb = Math.round(480 * btScale) + trebleBoost;
+                    if (centerHz <= 120) targetMb = Math.round(180 * routeScale);
+                    else if (centerHz <= 500) targetMb = -60;
+                    else if (centerHz <= 2500) targetMb = 60 + (midDelta / 2);
+                    else targetMb = Math.round(200 * routeScale) + trebleDelta;
                 } else if (PROFILE_VOICE.equals(profile)) {
                     if (centerHz <= 150) targetMb = -260;
-                    else if (centerHz <= 600) targetMb = 140;
-                    else if (centerHz <= 4000) targetMb = 440 + midBoost;
-                    else targetMb = 200 + (trebleBoost / 2);
+                    else if (centerHz <= 600) targetMb = 60;
+                    else if (centerHz <= 4000) targetMb = 280 + midDelta;
+                    else targetMb = 100 + (trebleDelta / 2);
                 } else {
-                    if (centerHz <= 120) targetMb = Math.round(420 * btScale);
-                    else if (centerHz <= 1000) targetMb = 160 + (midBoost / 2);
-                    else targetMb = Math.round(400 * btScale) + trebleBoost;
+                    if (centerHz <= 120) targetMb = Math.round(140 * routeScale);
+                    else if (centerHz <= 1000) targetMb = 40 + (midDelta / 2);
+                    else targetMb = Math.round(160 * routeScale) + trebleDelta;
                 }
+                targetMb += getRoute5BandVoicingMb(routeProfile, centerHz);
+                targetMb += Math.round(getEngineBandDeltaDb(centerHz) * 65f * routeScale);
             }
             if (atmos71) {
                 if (centerHz <= 180) targetMb += lfeDelta;
@@ -1577,11 +1722,16 @@ public class DolbyAudioEngine {
                 else if (centerHz > 3500) targetMb += surroundAirDelta;
             }
             if (night) {
-                if (centerHz <= 150) targetMb -= 260;
-                else if (centerHz >= 600 && centerHz <= 3500) targetMb += 200;
+                if (centerHz <= 150) targetMb -= 220;
+                else if (centerHz >= 600 && centerHz <= 3500) targetMb += 140;
             }
-            targetMb += Math.round(getEngineBandDeltaDb(centerHz) * 100f * btScale);
-            short clamped = (short) Math.max(min, Math.min(max, targetMb));
+            targets[b] = targetMb;
+            if (targetMb > peakMb) peakMb = targetMb;
+        }
+        // Negative headroom shift prevents clipping regardless of profile/engine/slider stacking!
+        int headroomShift = peakMb > 220 ? (peakMb - 220) : 0;
+        for (short b = 0; b < bands; b++) {
+            short clamped = (short) Math.max(min, Math.min(max, targets[b] - headroomShift));
             eq.setBandLevel(b, clamped);
         }
     }

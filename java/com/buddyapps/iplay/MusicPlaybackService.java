@@ -298,6 +298,7 @@ public class MusicPlaybackService extends Service {
             if (isPrepared && mediaPlayer != null && atmosEngine != null) {
                 atmosEngine.reattachSession();
                 atmosEngine.applySpeakerBalance(mediaPlayer);
+                mediaPlayer.ensureSoundLabDspActive(atmosEngine, true);
                 updateNotificationAndSession();
             }
             if (uiListener != null) {
@@ -1194,6 +1195,15 @@ public class MusicPlaybackService extends Service {
         if (atmosEngine != null && isPrepared && mediaPlayer != null) {
             atmosEngine.applySpeakerBalance(mediaPlayer);
         }
+    }
+
+    /** Ensures live Sound Lab engine/mode switches always hot-swap LibVLC DSP filters & EQ on BT/wired/speaker. */
+    public void syncLiveSoundLabChange() {
+        if (atmosEngine != null && isPrepared && mediaPlayer != null) {
+            mediaPlayer.ensureSoundLabDspActive(atmosEngine, true);
+            atmosEngine.applySpeakerBalance(mediaPlayer);
+        }
+        updateNotificationAndSession();
     }
 
     private void updateNotificationAndSession() {

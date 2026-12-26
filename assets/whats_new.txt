@@ -1,4 +1,3 @@
-• Floating Quick Tools Popover & Compact Controls: Secondary video tools now open in a sleek floating panel anchored to a single bottom-bar trigger, keeping the video frame clean and bottom action buttons compact and centered.
-• Unified Blurred Artwork Backdrop: Audio player now renders a seamless soft-blurred album art backdrop across both Portrait and Landscape orientations with an optional low-end device toggle in Settings.
-• Folders Redesign & Open Network Stream: Calmer muted-slate controls, unified segmented sort bar (Latest / Name A–Z / Most Items), and a new Open Stream dialog with clipboard paste directly inside Folders.
-• High-Contrast Switches & Tablet Grids: Crisp bordered toggle switches across Light, Dark, and AMOLED themes, plus full 5-column and 6-column grid support on tablets.
+• Sound Lab & Output Route Tuning: Dedicated zero-clipping profiles for Phone Speaker, Wired Earbuds, Bluetooth Earbuds, and TV Speakers, with full Sound Lab engine differentiation and live DSP Test Sound playback.
+• Optional 3-Deck CoverFlow Artwork: Rounded 3-card CoverFlow carousel with center-only reflection, strict queue boundaries, tap-to-switch, and interactive horizontal drag gestures.
+• Smart Menu Auto-Hide & Sticky Controls: Video controls pause auto-hide while menus or Quick Tools are open, with a new Keep Player Controls Visible toggle in Settings.

@@ -1484,73 +1484,84 @@ public class UniversalPlayer {
             org.videolan.libvlc.MediaPlayer.Equalizer eq = org.videolan.libvlc.MediaPlayer.Equalizer.create();
             if (eq == null) return;
             DolbyAudioEngine.OutputRouteInfo route = eng.getActiveOutputRoute();
-            boolean isBt = route.isBluetooth;
+            String routeProfile = eng.getEffectiveRouteProfile();
+            boolean isBt = route.isBluetooth || DolbyAudioEngine.ROUTE_BT_EARBUDS.equals(routeProfile);
             boolean btTune = isBt && eng.isBluetoothAtmosBoostEnabled();
-            float btScale = isBt ? (btTune ? 0.90f : 0.74f) : 1.0f;
+            float btScale = isBt ? (btTune ? 1.0f : 0.90f) : 1.0f;
 
             String prof = eng.getProfile();
             String soundEngine = eng.getSoundEngine();
             float[] baseCurve = DolbyAudioEngine.getEngine10BandCurveDb(soundEngine);
+            float[] routeVoice = DolbyAudioEngine.getRoute10BandVoicingDb(routeProfile);
             float[] modeDelta = eng.getSelectedMode10BandDeltaDb();
             boolean atmos71 = eng.isAtmos71Enabled();
             float lfeScale = eng.getEffectiveLfeScale();
             float centerScale = eng.getEffectiveCenterScale();
             float surroundScale = eng.getEffectiveSurroundScale();
 
-            // Relative user slider deltas around nominal defaults so each Sound Lab engine retains its true signature
-            float bassDelta = ((eng.getBassStrength() - 550) / 1000f) * 8.5f * btScale;
-            float midDelta = ((eng.getDialogueBoost() - 550) / 1000f) * 7.5f * btScale;
-            float highDelta = ((eng.getCrystalClarity() - 650) / 1000f) * 8.0f * btScale;
-            float lfeDeltaDb = (lfeScale - 0.85f) * 8.0f * btScale;
-            float centerDeltaDb = (centerScale - 0.85f) * 7.0f * btScale;
+            // Clean musical slider deltas centered around nominal defaults (prevents bass/treble clipping)
+            float bassDelta = ((eng.getBassStrength() - 500) / 1000f) * 4.5f * btScale;
+            float midDelta = ((eng.getDialogueBoost() - 500) / 1000f) * 3.8f * btScale;
+            float highDelta = ((eng.getCrystalClarity() - 550) / 1000f) * 4.0f * btScale;
+            float lfeDeltaDb = (lfeScale - 0.85f) * 3.5f * btScale;
+            float centerDeltaDb = (centerScale - 0.85f) * 3.0f * btScale;
             float heightScale = eng.getHeightElevation() / 1000f;
-            float widthScale = eng.getStageWidth() / 1000f;
-            float surroundAirDeltaDb = ((surroundScale - 0.80f) * 5.0f
-                    + (heightScale - 0.70f) * 4.2f
-                    + (atmos71 ? 1.2f : -1.4f)) * btScale;
+            float surroundAirDeltaDb = ((surroundScale - 0.80f) * 2.2f
+                    + (heightScale - 0.65f) * 1.6f) * btScale;
             boolean night = eng.isNightMode();
             int volBoost = eng.getVolumeBoostPct();
-            float preampDb = Math.max(-4f, Math.min(9f,
-                    (volBoost - 100) * 0.14f + (night ? 2.5f : 0f)
-                            + (widthScale - 0.75f) * 1.6f + eng.getEnginePreampOffsetDb()));
-            eq.setPreAmp(preampDb);
+            boolean isPhoneSpk = DolbyAudioEngine.ROUTE_SPEAKER.equals(routeProfile);
 
             int bands = org.videolan.libvlc.MediaPlayer.Equalizer.getBandCount();
+            float[] bandDb = new float[bands];
+            float maxBandDb = 0f;
             for (int b = 0; b < bands; b++) {
                 float hz = org.videolan.libvlc.MediaPlayer.Equalizer.getBandFrequency(b);
+                float rVoice = routeVoice[Math.min(b, routeVoice.length - 1)];
                 float db;
                 if (DolbyAudioEngine.PROFILE_CUSTOM.equals(prof)) {
                     int idx = Math.min(4, (b * 5) / Math.max(1, bands));
-                    db = (eng.getCustomBandLevel(idx) / 100f) + (lfeDeltaDb * (hz <= 190f ? 0.5f : 0f));
+                    db = (eng.getCustomBandLevel(idx) / 100f) + rVoice * 0.65f
+                            + (lfeDeltaDb * (hz <= 190f ? 0.4f : 0f));
                 } else {
                     float engineBase = (baseCurve[Math.min(b, baseCurve.length - 1)]
-                            + modeDelta[Math.min(b, modeDelta.length - 1)]) * btScale;
+                            + modeDelta[Math.min(b, modeDelta.length - 1)]) * (isPhoneSpk ? 0.65f : btScale);
                     float modeTint = 0f;
                     if (DolbyAudioEngine.PROFILE_VOICE.equals(prof)) {
-                        modeTint = (hz <= 200f) ? -5.0f : (hz <= 3500f ? 3.8f : 0.8f);
+                        modeTint = (hz <= 200f) ? -3.0f : (hz <= 3500f ? 2.2f : 0.4f);
                     } else if (DolbyAudioEngine.PROFILE_CONCERT.equals(prof)) {
-                        modeTint = (hz >= 500f && hz <= 2500f) ? 2.2f : (hz > 4000f ? 2.6f : -0.6f);
+                        modeTint = (hz >= 500f && hz <= 2500f) ? 1.2f : (hz > 4000f ? 1.4f : -0.4f);
                     } else if (DolbyAudioEngine.PROFILE_GAMING.equals(prof)) {
-                        modeTint = (hz >= 1000f && hz <= 6000f) ? 2.8f : (hz <= 180f ? 1.2f : 0f);
+                        modeTint = (hz >= 1000f && hz <= 6000f) ? 1.6f : (hz <= 180f ? 0.8f : 0f);
                     } else if (DolbyAudioEngine.PROFILE_CINEMA71.equals(prof)) {
-                        modeTint = (hz <= 180f) ? 2.4f : (hz >= 3500f ? 2.2f : 0.4f);
+                        modeTint = (hz <= 180f) ? 1.4f : (hz >= 3500f ? 1.2f : 0.2f);
                     } else if (DolbyAudioEngine.PROFILE_MUSIC.equals(prof)) {
-                        modeTint = (hz <= 180f) ? 1.8f : (hz >= 4000f ? 2.0f : -0.6f);
+                        modeTint = (hz <= 180f) ? 0.8f : (hz >= 4000f ? 1.0f : -0.4f);
                     } else if (DolbyAudioEngine.PROFILE_MOVIE.equals(prof)) {
-                        modeTint = (hz <= 180f) ? 1.5f : ((hz >= 800f && hz <= 3000f) ? 1.4f : 1.0f);
+                        modeTint = (hz <= 180f) ? 0.8f : ((hz >= 800f && hz <= 3000f) ? 0.8f : 0.4f);
                     } else if (DolbyAudioEngine.PROFILE_DYNAMIC.equals(prof)) {
-                        modeTint = (hz <= 180f || hz >= 6000f) ? 1.2f : 0.6f;
+                        modeTint = (hz <= 180f || hz >= 6000f) ? 0.8f : 0.3f;
                     }
-                    db = engineBase + modeTint;
-                    if (hz <= 190f) db += bassDelta + lfeDeltaDb;
+                    db = engineBase + rVoice + modeTint;
+                    if (hz <= 190f) db += (isPhoneSpk ? bassDelta * 0.45f : bassDelta) + lfeDeltaDb;
                     else if (hz <= 3800f) db += midDelta + centerDeltaDb;
                     else db += highDelta + surroundAirDeltaDb;
                 }
                 if (night) {
-                    if (hz <= 190f) db -= 4.5f;
-                    else if (hz >= 600f && hz <= 3500f) db += 2.5f;
+                    if (hz <= 190f) db -= 3.2f;
+                    else if (hz >= 600f && hz <= 3500f) db += 1.5f;
                 }
-                eq.setAmp(b, Math.max(-14f, Math.min(14f, db)));
+                db = Math.max(-10f, Math.min(10f, db));
+                bandDb[b] = db;
+                if (db > maxBandDb) maxBandDb = db;
+            }
+            // AUTOMATIC NEGATIVE HEADROOM PREAMP — preserves full contrast between all 7 engines with ZERO clipping!
+            float boostHeadroom = Math.min(2.5f, Math.max(0f, (volBoost - 100) * 0.05f));
+            float preampDb = Math.max(-10.5f, Math.min(1.5f,
+                    -Math.max(0f, maxBandDb - 0.5f) + boostHeadroom + (night ? 0.5f : 0f)));
+            eq.setPreAmp(preampDb);
+            for (int b = 0; b < bands; b++) {
+                eq.setAmp(b, bandDb[b]);
             }
             this.currentVlcEq = eq;
             vlcMp.setEqualizer(eq);

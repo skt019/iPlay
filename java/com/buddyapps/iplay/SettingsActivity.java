@@ -527,6 +527,11 @@ public class SettingsActivity extends Activity {
                     settings.isBlurredAudioBackdropEnabled(), new SwitchCb() {
                         @Override public void onToggle(boolean on) { settings.setBlurredAudioBackdropEnabled(on); }
                     });
+            addSwitchRow("3-Deck CoverFlow Artwork",
+                    "Optional 3-card CoverFlow carousel with rounded corners and center reflection in Music Player",
+                    settings.isCoverFlowEnabled(), new SwitchCb() {
+                        @Override public void onToggle(boolean on) { settings.setCoverFlowEnabled(on); }
+                    });
             addSwitchRow("Icon-Only Player Controls",
                     "Minimal symbol-only quick controls in video player with long-press tooltips",
                     settings.isIconOnlyControls(), new SwitchCb() {
@@ -619,6 +624,11 @@ public class SettingsActivity extends Activity {
                     settings.isAutoSubtitleEnabled(), new SwitchCb() {
                         @Override public void onToggle(boolean on) { settings.setAutoSubtitleEnabled(on); }
                     });
+            addSwitchRow("Keep Player Controls Visible",
+                    "Pin video controls on screen instead of auto-hiding (tap video to toggle manually)",
+                    settings.isStickyPlayerControls(), new SwitchCb() {
+                        @Override public void onToggle(boolean on) { settings.setStickyPlayerControls(on); }
+                    });
             final String[] aspectLabels = {"Fit (bars)", "Stretch", "16:9", "4:3", "Fill Screen (crop)"};
             int curAspect = Math.max(0, Math.min(aspectLabels.length - 1, settings.getDefaultAspect()));
             addChoiceRow("Default Aspect Ratio", aspectLabels[curAspect], aspectLabels, new ChoiceCb() {
@@ -693,6 +703,11 @@ public class SettingsActivity extends Activity {
                     "Swipe horizontally on Music Player screen to switch Next / Previous song",
                     settings.isMusicSwipeTrackEnabled(), new SwitchCb() {
                         @Override public void onToggle(boolean on) { settings.setMusicSwipeTrackEnabled(on); }
+                    });
+            addSwitchRow("CoverFlow Drag-to-Switch",
+                    "Drag horizontally on the 3-deck CoverFlow carousel to preview and switch tracks",
+                    settings.isCoverFlowDragEnabled(), new SwitchCb() {
+                        @Override public void onToggle(boolean on) { settings.setCoverFlowDragEnabled(on); }
                     });
             addSwitchRow("Double-Tap to Seek",
                     "Double-tap left or right side of video to skip backward or forward",

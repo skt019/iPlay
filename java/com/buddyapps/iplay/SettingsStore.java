@@ -762,6 +762,30 @@ public class SettingsStore {
         prefs.edit().putBoolean("blurred_audio_backdrop", on).apply();
     }
 
+    /** #50: Keep video player controls pinned on screen until tapped away. */
+    public boolean isStickyPlayerControls() {
+        return prefs.getBoolean("sticky_player_controls", false);
+    }
+    public void setStickyPlayerControls(boolean on) {
+        prefs.edit().putBoolean("sticky_player_controls", on).apply();
+    }
+
+    /** #51: Optional 3-deck CoverFlow artwork carousel in Music Player (opt-in). */
+    public boolean isCoverFlowEnabled() {
+        return prefs.getBoolean("coverflow_carousel", false);
+    }
+    public void setCoverFlowEnabled(boolean on) {
+        prefs.edit().putBoolean("coverflow_carousel", on).apply();
+    }
+
+    /** #51: Interactive horizontal drag-to-switch on CoverFlow deck. */
+    public boolean isCoverFlowDragEnabled() {
+        return prefs.getBoolean("coverflow_drag_enabled", true);
+    }
+    public void setCoverFlowDragEnabled(boolean on) {
+        prefs.edit().putBoolean("coverflow_drag_enabled", on).apply();
+    }
+
     private void writeStringList(String key, java.util.List<String> list) {
         org.json.JSONArray arr = new org.json.JSONArray();
         for (String s : list) arr.put(s);

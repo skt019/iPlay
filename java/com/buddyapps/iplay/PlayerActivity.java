@@ -244,6 +244,17 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private View quickToolsBackdrop;
     private TextView quickToolsTriggerBtn;
     private boolean quickToolsOpen = false;
+    private boolean overflowMenuOpen = false;
+    private FrameLayout coverFlowContainer;
+    private FrameLayout cfLeftCard;
+    private FrameLayout cfRightCard;
+    private FrameLayout cfCenterCard;
+    private ImageView cfLeftIv;
+    private ImageView cfRightIv;
+    private ImageView cfCenterIv;
+    private ImageView cfCenterReflectionIv;
+    private Bitmap cfCurrentArtBmp = null;
+    private int cfTouchSlop = 18;
     private Bitmap lastBlurredSrc = null;
     private Bitmap lastBlurredBmp = null;
     private LinearLayout topBarTitleBox;
@@ -413,7 +424,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private final Runnable hideControlsRunnable = new Runnable() {
         @Override
         public void run() {
-            if (isCurrentAudio()) return;
+            if (isCurrentAudio() || overflowMenuOpen || quickToolsOpen
+                    || (settings != null && settings.isStickyPlayerControls())) return;
             if (isPrepared && mediaPlayer != null && mediaPlayer.isPlaying()
                     && overlayContainer.getVisibility() != View.VISIBLE) {
                 setControlsVisible(false);
@@ -574,6 +586,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             if (artBitmap != null && !artBitmap.isRecycled()) {
                 if (musicArtIv != null) musicArtIv.setImageBitmap(artBitmap);
                 if (musicCenterArtIv != null) musicCenterArtIv.setImageBitmap(artBitmap);
+                cfCurrentArtBmp = artBitmap;
+                refreshCoverFlowDecks();
                 applyAdaptiveMusicBackdrop(artBitmap);
             } else if (artUrl != null && !artUrl.isEmpty() && currentIndex >= 0 && currentIndex < queueUris.size()) {
                 VideoItem dummy = new VideoItem();
@@ -585,6 +599,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                         new ThumbnailLoader.ArtLoadedCallback() {
                             @Override public void onArtLoaded(Bitmap bitmap) {
                                 if (!isFinishing() && !isDestroyed() && isCurrentAudio()) {
+                                    cfCurrentArtBmp = bitmap;
+                                    refreshCoverFlowDecks();
                                     applyAdaptiveMusicBackdrop(bitmap);
                                 }
                             }
@@ -1560,6 +1576,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             }
         });
         musicStageFrame.addView(musicCenterArtCard);
+
+        // #51: Optional 3-Deck CoverFlow Artwork Carousel (rounded corners + center-only floor reflection)
+        buildCoverFlowCarousel(coverArt);
+        musicStageFrame.addView(coverFlowContainer);
 
         // Tall adaptive dark fade scrim melting Hero Artwork seamlessly into Info Deck (high contrast over bright covers)
         musicBottomScrim = new View(this);
@@ -2829,6 +2849,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     }
 
     private void showPlayerMoreMenu(View anchor) {
+        overflowMenuOpen = true;
+        handler.removeCallbacks(hideControlsRunnable);
         PopupMenu menu = new PopupMenu(this, anchor);
         if (!isCurrentAudio()) {
             menu.getMenu().add(0, 1, 0, "⟳  Rotate Screen");
@@ -2856,6 +2878,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             menu.getMenu().add(0, 15, 4, "🌊  Visualizer Studio (" + VIS_MODE_NAMES.length + " Modes)");
             menu.getMenu().add(0, 21, 5, settings.isSpatial8dEnabled() ? "🌌  8D Spatial Orbit (ON)" : "🌌  8D Spatial Orbit");
             menu.getMenu().add(0, 23, 6, settings.isMusicSwipeTrackEnabled() ? "↔  Swipe Left/Right Track (ON)" : "↔  Swipe Left/Right Track (OFF)");
+            menu.getMenu().add(0, 29, 6, settings.isCoverFlowEnabled() ? "🗂  3-Deck CoverFlow (ON)" : "🗂  3-Deck CoverFlow (OFF)");
         }
         String boostMenuLbl = "🔊  Volume Booster (" + activeAtmosEngine().getVolumeBoostPct() + "%)";
         menu.getMenu().add(0, 26, 7, boostMenuLbl);
@@ -2915,8 +2938,22 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     boolean nextSwipe = !settings.isMusicSwipeTrackEnabled();
                     settings.setMusicSwipeTrackEnabled(nextSwipe);
                     showHud(nextSwipe ? "↔ Music Swipe Left/Right ON" : "↔ Music Swipe Left/Right OFF");
+                } else if (id == 29) {
+                    boolean nextCf = !settings.isCoverFlowEnabled();
+                    settings.setCoverFlowEnabled(nextCf);
+                    updateCoverFlowVisibility();
+                    refreshCoverFlowDecks();
+                    showHud(nextCf ? "🗂 3-Deck CoverFlow ON" : "Classic Single Cover");
                 }
                 return true;
+            }
+        });
+        menu.setOnDismissListener(new PopupMenu.OnDismissListener() {
+            @Override public void onDismiss(PopupMenu m) {
+                overflowMenuOpen = false;
+                if (controlsVisible && !isCurrentAudio()) {
+                    scheduleHideControls();
+                }
             }
         });
         menu.show();
@@ -5465,6 +5502,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 if (svcBmp != null && !svcBmp.isRecycled()) {
                     if (musicArtIv != null) musicArtIv.setImageBitmap(svcBmp);
                     if (musicCenterArtIv != null) musicCenterArtIv.setImageBitmap(svcBmp);
+                    cfCurrentArtBmp = svcBmp;
                     applyAdaptiveMusicBackdrop(svcBmp);
                 } else {
                     VideoItem dummy = new VideoItem();
@@ -5474,15 +5512,20 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     dummy.artUrl = (svc != null && !svc.getCurrentArtUrl().isEmpty())
                             ? svc.getCurrentArtUrl()
                             : ((currentIndex < queueArtUrls.size()) ? queueArtUrls.get(currentIndex) : "");
+                    cfCurrentArtBmp = null;
                     applyAdaptiveMusicBackdrop(null);
                     ThumbnailLoader.loadFullArt(this, dummy, musicArtIv, musicCenterArtIv, new ThumbnailLoader.ArtLoadedCallback() {
                         @Override public void onArtLoaded(Bitmap bitmap) {
                             if (!isFinishing() && !isDestroyed() && isCurrentAudio()) {
+                                cfCurrentArtBmp = bitmap;
+                                refreshCoverFlowDecks();
                                 applyAdaptiveMusicBackdrop(bitmap);
                             }
                         }
                     });
                 }
+                updateCoverFlowVisibility();
+                refreshCoverFlowDecks();
                 probeMusicCodecBadgeAsync(queueUris.get(currentIndex));
             }
         }
@@ -7994,9 +8037,280 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
     private void scheduleHideControls() {
         handler.removeCallbacks(hideControlsRunnable);
-        if (!isCurrentAudio()) {
+        if (!isCurrentAudio() && !overflowMenuOpen && !quickToolsOpen
+                && (settings == null || !settings.isStickyPlayerControls())) {
             handler.postDelayed(hideControlsRunnable, settings.getControlsHideSec() * 1000L);
         }
+    }
+
+    // ===== #51: Optional 3-Deck CoverFlow Artwork Carousel =====
+    private void applyRoundedOutline(View v, final float radiusPx) {
+        if (v == null || Build.VERSION.SDK_INT < 21) return;
+        v.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, android.graphics.Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radiusPx);
+            }
+        });
+        v.setClipToOutline(true);
+    }
+
+    private void buildCoverFlowCarousel(Bitmap fallbackArt) {
+        cfTouchSlop = android.view.ViewConfiguration.get(this).getScaledTouchSlop();
+        float radiusPx = UiHelper.dp(this, 20);
+        int centerSize = UiHelper.dp(this, 224);
+        int sideSize = UiHelper.dp(this, 168);
+        int reflHeight = UiHelper.dp(this, 64);
+
+        final float[] cfDrag = new float[3]; // [downX, downY, activeFlag]
+        coverFlowContainer = new FrameLayout(this) {
+            @Override
+            public boolean onInterceptTouchEvent(MotionEvent ev) {
+                if (settings == null || !settings.isCoverFlowDragEnabled()) return false;
+                int a = ev.getActionMasked();
+                if (a == MotionEvent.ACTION_DOWN) {
+                    cfDrag[0] = ev.getRawX();
+                    cfDrag[1] = ev.getRawY();
+                    cfDrag[2] = 0f;
+                    return false;
+                } else if (a == MotionEvent.ACTION_MOVE) {
+                    float dx = Math.abs(ev.getRawX() - cfDrag[0]);
+                    float dy = Math.abs(ev.getRawY() - cfDrag[1]);
+                    if (dx > cfTouchSlop && dx > dy * 1.2f) {
+                        cfDrag[2] = 1f;
+                        if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                        return true;
+                    }
+                }
+                return false;
+            }
+        };
+        coverFlowContainer.setClipChildren(false);
+        coverFlowContainer.setClipToPadding(false);
+        coverFlowContainer.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // Left side deck (NO floor reflection!)
+        cfLeftCard = new FrameLayout(this);
+        FrameLayout.LayoutParams lLp = new FrameLayout.LayoutParams(sideSize, sideSize, Gravity.CENTER);
+        lLp.bottomMargin = UiHelper.dp(this, 28);
+        cfLeftCard.setLayoutParams(lLp);
+        cfLeftCard.setTranslationX(-UiHelper.dp(this, 118));
+        cfLeftCard.setScaleX(0.86f);
+        cfLeftCard.setScaleY(0.86f);
+        cfLeftCard.setRotationY(16f);
+        cfLeftCard.setAlpha(0.76f);
+        cfLeftCard.setElevation(UiHelper.dp(this, 4));
+        applyRoundedOutline(cfLeftCard, radiusPx);
+        cfLeftIv = new ImageView(this);
+        cfLeftIv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        if (fallbackArt != null) cfLeftIv.setImageBitmap(fallbackArt);
+        cfLeftCard.addView(cfLeftIv, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        cfLeftCard.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (currentIndex > 0) {
+                    v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                    playPrev();
+                }
+            }
+        });
+        coverFlowContainer.addView(cfLeftCard);
+
+        // Right side deck (NO floor reflection!)
+        cfRightCard = new FrameLayout(this);
+        FrameLayout.LayoutParams rLp = new FrameLayout.LayoutParams(sideSize, sideSize, Gravity.CENTER);
+        rLp.bottomMargin = UiHelper.dp(this, 28);
+        cfRightCard.setLayoutParams(rLp);
+        cfRightCard.setTranslationX(UiHelper.dp(this, 118));
+        cfRightCard.setScaleX(0.86f);
+        cfRightCard.setScaleY(0.86f);
+        cfRightCard.setRotationY(-16f);
+        cfRightCard.setAlpha(0.76f);
+        cfRightCard.setElevation(UiHelper.dp(this, 4));
+        applyRoundedOutline(cfRightCard, radiusPx);
+        cfRightIv = new ImageView(this);
+        cfRightIv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        if (fallbackArt != null) cfRightIv.setImageBitmap(fallbackArt);
+        cfRightCard.addView(cfRightIv, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        cfRightCard.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (currentIndex < queueUris.size() - 1) {
+                    v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                    playNext(true);
+                }
+            }
+        });
+        coverFlowContainer.addView(cfRightCard);
+
+        // Center-ONLY downward floor reflection (rounded corners matching active center deck)
+        FrameLayout reflWrap = new FrameLayout(this);
+        FrameLayout.LayoutParams rfLp = new FrameLayout.LayoutParams(centerSize, reflHeight, Gravity.CENTER);
+        rfLp.topMargin = centerSize / 2 + reflHeight / 2 - UiHelper.dp(this, 22);
+        reflWrap.setLayoutParams(rfLp);
+        applyRoundedOutline(reflWrap, radiusPx);
+        cfCenterReflectionIv = new ImageView(this);
+        cfCenterReflectionIv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        cfCenterReflectionIv.setScaleY(-1f);
+        cfCenterReflectionIv.setAlpha(0.26f);
+        if (fallbackArt != null) cfCenterReflectionIv.setImageBitmap(fallbackArt);
+        reflWrap.addView(cfCenterReflectionIv, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, centerSize, Gravity.BOTTOM));
+        View reflFade = new View(this);
+        reflFade.setBackground(new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.argb(40, 0, 0, 0), Color.argb(235, 10, 8, 12), Color.rgb(10, 8, 12)}));
+        reflWrap.addView(reflFade, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        coverFlowContainer.addView(reflWrap);
+
+        // Active Center Deck
+        cfCenterCard = new FrameLayout(this);
+        FrameLayout.LayoutParams cLp = new FrameLayout.LayoutParams(centerSize, centerSize, Gravity.CENTER);
+        cLp.bottomMargin = UiHelper.dp(this, 28);
+        cfCenterCard.setLayoutParams(cLp);
+        cfCenterCard.setElevation(UiHelper.dp(this, 12));
+        applyRoundedOutline(cfCenterCard, radiusPx);
+        cfCenterIv = new ImageView(this);
+        cfCenterIv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        if (fallbackArt != null) cfCenterIv.setImageBitmap(fallbackArt);
+        cfCenterCard.addView(cfCenterIv, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        cfCenterCard.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                if (musicCenterArtCard != null) musicCenterArtCard.performClick();
+            }
+        });
+        coverFlowContainer.addView(cfCenterCard);
+
+        // Interactive horizontal drag-to-switch (touch slop + nested scroll safe + boundary rubber-banding)
+        coverFlowContainer.setOnTouchListener(new View.OnTouchListener() {
+            @Override
+            public boolean onTouch(View v, MotionEvent ev) {
+                if (settings == null || !settings.isCoverFlowDragEnabled()) return false;
+                int action = ev.getActionMasked();
+                if (action == MotionEvent.ACTION_DOWN) {
+                    cfDrag[0] = ev.getRawX();
+                    cfDrag[1] = ev.getRawY();
+                    cfDrag[2] = 0f;
+                    return false;
+                } else if (action == MotionEvent.ACTION_MOVE) {
+                    float dx = ev.getRawX() - cfDrag[0];
+                    float dy = ev.getRawY() - cfDrag[1];
+                    if (cfDrag[2] == 0f) {
+                        if (Math.abs(dy) > cfTouchSlop && Math.abs(dy) > Math.abs(dx)) {
+                            return false;
+                        }
+                        if (Math.abs(dx) > cfTouchSlop && Math.abs(dx) > Math.abs(dy) * 1.2f) {
+                            cfDrag[2] = 1f;
+                            if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(true);
+                        }
+                    }
+                    if (cfDrag[2] == 1f) {
+                        boolean atStart = (currentIndex <= 0 && dx > 0f);
+                        boolean atEnd = (currentIndex >= queueUris.size() - 1 && dx < 0f);
+                        float effDx = (atStart || atEnd) ? dx * 0.28f : dx;
+                        float frac = Math.max(-1f, Math.min(1f, effDx / Math.max(1f, v.getWidth() * 0.6f)));
+                        if (cfCenterCard != null) {
+                            cfCenterCard.setTranslationX(effDx * 0.72f);
+                            cfCenterCard.setScaleX(1f - Math.abs(frac) * 0.14f);
+                            cfCenterCard.setScaleY(1f - Math.abs(frac) * 0.14f);
+                            cfCenterCard.setRotationY(-frac * 14f);
+                        }
+                        float sideBase = UiHelper.dp(PlayerActivity.this, 118);
+                        if (cfLeftCard != null && cfLeftCard.getVisibility() == View.VISIBLE) {
+                            cfLeftCard.setTranslationX(-sideBase + effDx * 0.45f);
+                            cfLeftCard.setScaleX(0.86f + Math.max(0f, frac) * 0.12f);
+                            cfLeftCard.setScaleY(0.86f + Math.max(0f, frac) * 0.12f);
+                        }
+                        if (cfRightCard != null && cfRightCard.getVisibility() == View.VISIBLE) {
+                            cfRightCard.setTranslationX(sideBase + effDx * 0.45f);
+                            cfRightCard.setScaleX(0.86f + Math.max(0f, -frac) * 0.12f);
+                            cfRightCard.setScaleY(0.86f + Math.max(0f, -frac) * 0.12f);
+                        }
+                        return true;
+                    }
+                } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                    if (cfDrag[2] == 1f) {
+                        float dx = ev.getRawX() - cfDrag[0];
+                        float thresh = Math.max(UiHelper.dp(PlayerActivity.this, 68), v.getWidth() * 0.22f);
+                        cfDrag[2] = 0f;
+                        resetCoverFlowTransforms(true);
+                        if (action == MotionEvent.ACTION_UP) {
+                            if (dx > thresh && currentIndex > 0) {
+                                playPrev();
+                            } else if (dx < -thresh && currentIndex < queueUris.size() - 1) {
+                                playNext(true);
+                            }
+                        }
+                        return true;
+                    }
+                }
+                return false;
+            }
+        });
+        coverFlowContainer.setVisibility(View.GONE);
+    }
+
+    private void resetCoverFlowTransforms(boolean animate) {
+        float sideBase = UiHelper.dp(this, 118);
+        if (cfCenterCard != null) {
+            if (animate) cfCenterCard.animate().translationX(0f).scaleX(1f).scaleY(1f).rotationY(0f).setDuration(180).start();
+            else { cfCenterCard.setTranslationX(0f); cfCenterCard.setScaleX(1f); cfCenterCard.setScaleY(1f); cfCenterCard.setRotationY(0f); }
+        }
+        if (cfLeftCard != null) {
+            if (animate) cfLeftCard.animate().translationX(-sideBase).scaleX(0.86f).scaleY(0.86f).rotationY(16f).setDuration(180).start();
+            else { cfLeftCard.setTranslationX(-sideBase); cfLeftCard.setScaleX(0.86f); cfLeftCard.setScaleY(0.86f); cfLeftCard.setRotationY(16f); }
+        }
+        if (cfRightCard != null) {
+            if (animate) cfRightCard.animate().translationX(sideBase).scaleX(0.86f).scaleY(0.86f).rotationY(-16f).setDuration(180).start();
+            else { cfRightCard.setTranslationX(sideBase); cfRightCard.setScaleX(0.86f); cfRightCard.setScaleY(0.86f); cfRightCard.setRotationY(-16f); }
+        }
+    }
+
+    private void updateCoverFlowVisibility() {
+        boolean cfOn = isCurrentAudio() && settings != null && settings.isCoverFlowEnabled();
+        if (coverFlowContainer != null) coverFlowContainer.setVisibility(cfOn ? View.VISIBLE : View.GONE);
+        if (musicCenterArtCard != null) musicCenterArtCard.setVisibility(cfOn ? View.GONE : View.VISIBLE);
+        if (musicBottomScrim != null && cfOn) musicBottomScrim.setVisibility(View.GONE);
+    }
+
+    private void loadNeighborCover(int qIdx, final ImageView target) {
+        if (target == null || qIdx < 0 || qIdx >= queueUris.size()) return;
+        Bitmap fallback = loadAssetBitmap(SettingsStore.STUDIO_COVERS[settings.getStudioCoverIndex()], 2);
+        if (fallback != null) target.setImageBitmap(fallback);
+        VideoItem item = new VideoItem();
+        item.isAudio = true;
+        item.uriString = queueUris.get(qIdx);
+        item.albumId = qIdx < queueAlbumIds.size() ? queueAlbumIds.get(qIdx) : 0L;
+        item.artUrl = qIdx < queueArtUrls.size() ? queueArtUrls.get(qIdx) : "";
+        ThumbnailLoader.loadFullArt(this, item, null, target, null);
+    }
+
+    private void refreshCoverFlowDecks() {
+        if (coverFlowContainer == null || settings == null || !settings.isCoverFlowEnabled()) return;
+        int qSize = queueUris.size();
+        // Strict queue boundary clamping: ZERO phantom covers at index 0 or last index!
+        boolean hasPrev = currentIndex > 0 && qSize > 1;
+        boolean hasNext = currentIndex >= 0 && currentIndex < qSize - 1 && qSize > 1;
+        if (cfLeftCard != null) {
+            cfLeftCard.setVisibility(hasPrev ? View.VISIBLE : View.INVISIBLE);
+            if (hasPrev) loadNeighborCover(currentIndex - 1, cfLeftIv);
+        }
+        if (cfRightCard != null) {
+            cfRightCard.setVisibility(hasNext ? View.VISIBLE : View.INVISIBLE);
+            if (hasNext) loadNeighborCover(currentIndex + 1, cfRightIv);
+        }
+        Bitmap centerBmp = (cfCurrentArtBmp != null && !cfCurrentArtBmp.isRecycled())
+                ? cfCurrentArtBmp
+                : loadAssetBitmap(SettingsStore.STUDIO_COVERS[settings.getStudioCoverIndex()], 2);
+        if (centerBmp != null) {
+            if (cfCenterIv != null) cfCenterIv.setImageBitmap(centerBmp);
+            if (cfCenterReflectionIv != null) cfCenterReflectionIv.setImageBitmap(centerBmp);
+        }
+        resetCoverFlowTransforms(false);
     }
 
     private void updateProgress() {

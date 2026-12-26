@@ -598,7 +598,7 @@ public class DolbyDialogHelper {
         btnRow.addView(resetBtn);
 
         final Button[] testBtnHolder = new Button[1];
-        final android.media.MediaPlayer[] testMpHolder = new android.media.MediaPlayer[1];
+        final UniversalPlayer[] testMpHolder = new UniversalPlayer[1];
 
         Button testBtn = new Button(activity);
         testBtn.setText("🎧 7.1 Test");
@@ -617,38 +617,13 @@ public class DolbyDialogHelper {
             @Override
             public void onClick(View v) {
                 if (testMpHolder[0] != null) {
-                    try { testMpHolder[0].stop(); } catch (Throwable ignored) {}
                     try { testMpHolder[0].release(); } catch (Throwable ignored) {}
                     testMpHolder[0] = null;
                     if (audioSessionId > 0) engine.attachToSession(audioSessionId);
                     testBtnHolder[0].setText("🎧 7.1 Test");
                     return;
                 }
-                try {
-                    final android.media.MediaPlayer mp = new android.media.MediaPlayer();
-                    mp.setAudioAttributes(DolbyAudioEngine.buildMediaAudioAttributes(true));
-                    DolbyAudioEngine.setMediaDataSource(
-                            activity, mp, DolbyAudioEngine.ASSET_PREFIX + "ambient/dolby_71_test.wav");
-                    mp.setOnPreparedListener(new android.media.MediaPlayer.OnPreparedListener() {
-                        @Override public void onPrepared(android.media.MediaPlayer prepared) {
-                            engine.attachToSession(prepared.getAudioSessionId());
-                            prepared.start();
-                            testBtnHolder[0].setText("⏹ Stop Test");
-                        }
-                    });
-                    mp.setOnCompletionListener(new android.media.MediaPlayer.OnCompletionListener() {
-                        @Override public void onCompletion(android.media.MediaPlayer finished) {
-                            try { finished.release(); } catch (Throwable ignored) {}
-                            testMpHolder[0] = null;
-                            if (audioSessionId > 0) engine.attachToSession(audioSessionId);
-                            if (testBtnHolder[0] != null) testBtnHolder[0].setText("🎧 7.1 Test");
-                        }
-                    });
-                    mp.prepareAsync();
-                    testMpHolder[0] = mp;
-                } catch (Throwable t) {
-                    Toast.makeText(activity, "Could not start 7.1 test", Toast.LENGTH_SHORT).show();
-                }
+                startSoundLabTestAudio(activity, engine, audioSessionId, testMpHolder, testBtnHolder, "🎧 7.1 Test", "⏹ Stop Test");
             }
         });
         btnRow.addView(testBtn);
@@ -676,7 +651,6 @@ public class DolbyDialogHelper {
             @Override public void onViewAttachedToWindow(View v) {}
             @Override public void onViewDetachedFromWindow(View v) {
                 if (testMpHolder[0] != null) {
-                    try { testMpHolder[0].stop(); } catch (Throwable ignored) {}
                     try { testMpHolder[0].release(); } catch (Throwable ignored) {}
                     testMpHolder[0] = null;
                     if (audioSessionId > 0) engine.attachToSession(audioSessionId);
@@ -939,6 +913,66 @@ public class DolbyDialogHelper {
         }
         hpScroll.addView(hpRow);
         hpCard.addView(hpScroll);
+
+        // Acoustic Output Route selector (Auto / Phone Speaker / Wired Earbuds / BT Earbuds / TV Speakers)
+        TextView rpLbl = new TextView(activity);
+        rpLbl.setText("OUTPUT ACOUSTIC TUNING  •  " + engine.getEffectiveRouteProfileLabel());
+        rpLbl.setTextColor(UiHelper.TEXT_SECONDARY);
+        rpLbl.setTextSize(9.2f);
+        rpLbl.setTypeface(null, Typeface.BOLD);
+        LinearLayout.LayoutParams rplLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rplLp.topMargin = UiHelper.dp(activity, 8);
+        rplLp.bottomMargin = UiHelper.dp(activity, 5);
+        rpLbl.setLayoutParams(rplLp);
+        hpCard.addView(rpLbl);
+
+        android.widget.HorizontalScrollView rpScroll = new android.widget.HorizontalScrollView(activity);
+        rpScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout rpRow = new LinearLayout(activity);
+        rpRow.setOrientation(LinearLayout.HORIZONTAL);
+        final String[] rpKeys = engine.isTvEdition()
+                ? new String[]{DolbyAudioEngine.ROUTE_AUTO, DolbyAudioEngine.ROUTE_TV_SPEAKER, DolbyAudioEngine.ROUTE_WIRED_HP, DolbyAudioEngine.ROUTE_BT_EARBUDS, DolbyAudioEngine.ROUTE_SPEAKER}
+                : new String[]{DolbyAudioEngine.ROUTE_AUTO, DolbyAudioEngine.ROUTE_SPEAKER, DolbyAudioEngine.ROUTE_WIRED_HP, DolbyAudioEngine.ROUTE_BT_EARBUDS, DolbyAudioEngine.ROUTE_TV_SPEAKER};
+        final String[] rpNames = engine.isTvEdition()
+                ? new String[]{"Auto", "TV Speakers", "Wired Earbuds", "BT Earbuds", "Phone"}
+                : new String[]{"Auto", "Phone Speaker", "Wired Earbuds", "BT Earbuds", "TV"};
+        final TextView[] rpPills = new TextView[rpKeys.length];
+        for (int r = 0; r < rpKeys.length; r++) {
+            final int rIdx = r;
+            boolean sel = rpKeys[r].equals(engine.getRouteProfileOverride());
+            TextView rPill = UiHelper.makePill(activity, rpNames[r], sel);
+            rPill.setTextSize(10f);
+            rPill.setPadding(UiHelper.dp(activity, 10), UiHelper.dp(activity, 4),
+                    UiHelper.dp(activity, 10), UiHelper.dp(activity, 4));
+            LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (r > 0) rLp.leftMargin = UiHelper.dp(activity, 5);
+            rPill.setLayoutParams(rLp);
+            UiHelper.attachTvFocusHighlight(rPill, 14);
+            rpPills[r] = rPill;
+            rPill.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    engine.setRouteProfileOverride(rpKeys[rIdx]);
+                    for (int k = 0; k < rpPills.length; k++) {
+                        boolean isSel = (k == rIdx);
+                        rpPills[k].setTextColor(isSel ? Color.WHITE : UiHelper.TEXT_PRIMARY);
+                        rpPills[k].setBackground(isSel
+                                ? UiHelper.roundRectPx(activity, UiHelper.ACCENT, 14)
+                                : UiHelper.borderedRectPx(activity, UiHelper.BG_CARD, UiHelper.BORDER_SUBTLE, 1, 14));
+                    }
+                    rpLbl.setText("OUTPUT ACOUSTIC TUNING  •  " + engine.getEffectiveRouteProfileLabel());
+                    if (syncRef[0] != null) syncRef[0].run();
+                    if (onChanged != null) onChanged.run();
+                    Toast.makeText(activity,
+                            "Tuned for " + engine.getEffectiveRouteProfileLabel(),
+                            Toast.LENGTH_SHORT).show();
+                }
+            });
+            rpRow.addView(rPill);
+        }
+        rpScroll.addView(rpRow);
+        hpCard.addView(rpScroll);
         box.addView(hpCard);
 
         final String[] engines = DolbyAudioEngine.SOUND_LAB_ENGINES;
@@ -1679,12 +1713,11 @@ public class DolbyDialogHelper {
 
         // Bottom Actions: Test Sound + Reset + Full 5-Band EQ + Done
         final Button[] testBtnHolder = new Button[1];
-        final android.media.MediaPlayer[] testMpHolder = new android.media.MediaPlayer[1];
+        final UniversalPlayer[] testMpHolder = new UniversalPlayer[1];
         sv.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override public void onViewAttachedToWindow(View v) {}
             @Override public void onViewDetachedFromWindow(View v) {
                 if (testMpHolder[0] != null) {
-                    try { testMpHolder[0].stop(); } catch (Throwable ignored) {}
                     try { testMpHolder[0].release(); } catch (Throwable ignored) {}
                     testMpHolder[0] = null;
                     if (sessionId > 0) engine.attachToSession(sessionId);
@@ -1713,7 +1746,6 @@ public class DolbyDialogHelper {
         testBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (testMpHolder[0] != null) {
-                    try { testMpHolder[0].stop(); } catch (Throwable ignored) {}
                     try { testMpHolder[0].release(); } catch (Throwable ignored) {}
                     testMpHolder[0] = null;
                     if (sessionId > 0) engine.attachToSession(sessionId);
@@ -1721,31 +1753,7 @@ public class DolbyDialogHelper {
                     return;
                 }
                 ensureThisEngineActive.run();
-                try {
-                    final android.media.MediaPlayer mp = new android.media.MediaPlayer();
-                    mp.setAudioAttributes(DolbyAudioEngine.buildMediaAudioAttributes(true));
-                    DolbyAudioEngine.setMediaDataSource(
-                            activity, mp, DolbyAudioEngine.ASSET_PREFIX + "ambient/dolby_71_test.wav");
-                    mp.setOnPreparedListener(new android.media.MediaPlayer.OnPreparedListener() {
-                        @Override public void onPrepared(android.media.MediaPlayer prepared) {
-                            engine.attachToSession(prepared.getAudioSessionId());
-                            prepared.start();
-                            testBtnHolder[0].setText("⏹ Stop");
-                        }
-                    });
-                    mp.setOnCompletionListener(new android.media.MediaPlayer.OnCompletionListener() {
-                        @Override public void onCompletion(android.media.MediaPlayer finished) {
-                            try { finished.release(); } catch (Throwable ignored) {}
-                            testMpHolder[0] = null;
-                            if (sessionId > 0) engine.attachToSession(sessionId);
-                            if (testBtnHolder[0] != null) testBtnHolder[0].setText("🎧 Test");
-                        }
-                    });
-                    mp.prepareAsync();
-                    testMpHolder[0] = mp;
-                } catch (Throwable t) {
-                    Toast.makeText(activity, "Could not start 7.1 test", Toast.LENGTH_SHORT).show();
-                }
+                startSoundLabTestAudio(activity, engine, sessionId, testMpHolder, testBtnHolder, "🎧 Test", "⏹ Stop");
             }
         });
         btnRow.addView(testBtn);
@@ -1787,6 +1795,71 @@ public class DolbyDialogHelper {
         dlg.show();
         if (dlg.getWindow() != null) {
             dlg.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        }
+    }
+
+    /**
+     * Plays the bundled 7.1 calibration WAV through UniversalPlayer (LibVLC C++ DSP pipeline)
+     * so every Sound Lab engine & BT/Earbuds/Speaker route profile is audibly heard on Test Sound!
+     */
+    private static void startSoundLabTestAudio(
+            final Activity activity,
+            final DolbyAudioEngine engine,
+            final int restoreSessionId,
+            final UniversalPlayer[] mpHolder,
+            final Button[] btnHolder,
+            final String idleLabel,
+            final String stopLabel) {
+        try {
+            java.io.File out = new java.io.File(activity.getCacheDir(), "dolby_71_test.wav");
+            if (!out.isFile() || out.length() < 4096) {
+                java.io.File tmp = new java.io.File(out.getAbsolutePath() + ".tmp");
+                try (java.io.InputStream in = activity.getAssets().open("ambient/dolby_71_test.wav");
+                     java.io.FileOutputStream fos = new java.io.FileOutputStream(tmp)) {
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = in.read(buf)) != -1) fos.write(buf, 0, n);
+                }
+                if (!tmp.renameTo(out)) {
+                    tmp.delete();
+                }
+            }
+            final String playUri = out.isFile()
+                    ? android.net.Uri.fromFile(out).toString()
+                    : (DolbyAudioEngine.ASSET_PREFIX + "ambient/dolby_71_test.wav");
+            final UniversalPlayer up = new UniversalPlayer(activity.getApplicationContext(), true);
+            up.setCallbacks(new UniversalPlayer.Callbacks() {
+                @Override public void onPrepared(UniversalPlayer p) {
+                    if (mpHolder[0] != p) return;
+                    p.ensureSoundLabDspActive(engine, false);
+                    engine.applySpeakerBalance(p);
+                    int sid = p.getAudioSessionId();
+                    if (sid > 0) engine.attachToSession(sid);
+                    p.start();
+                    if (btnHolder[0] != null) btnHolder[0].setText(stopLabel);
+                }
+                @Override public void onVideoSizeChanged(UniversalPlayer p, int w, int h) {}
+                @Override public void onCompletion(UniversalPlayer p) {
+                    if (mpHolder[0] != p) return;
+                    try { p.release(); } catch (Throwable ignored) {}
+                    mpHolder[0] = null;
+                    if (restoreSessionId > 0) engine.attachToSession(restoreSessionId);
+                    if (btnHolder[0] != null) btnHolder[0].setText(idleLabel);
+                }
+                @Override public void onError(UniversalPlayer p, String msg) {
+                    if (mpHolder[0] != p) return;
+                    try { p.release(); } catch (Throwable ignored) {}
+                    mpHolder[0] = null;
+                    if (restoreSessionId > 0) engine.attachToSession(restoreSessionId);
+                    if (btnHolder[0] != null) btnHolder[0].setText(idleLabel);
+                    Toast.makeText(activity, "Could not start 7.1 test", Toast.LENGTH_SHORT).show();
+                }
+                @Override public void onPlayStateChanged(boolean playing) {}
+            });
+            mpHolder[0] = up;
+            up.openAndPrepareAsync(playUri);
+        } catch (Throwable t) {
+            Toast.makeText(activity, "Could not start 7.1 test", Toast.LENGTH_SHORT).show();
         }
     }
 
