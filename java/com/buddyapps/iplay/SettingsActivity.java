@@ -261,83 +261,6 @@ public class SettingsActivity extends Activity {
         contentList.addView(card);
     }
 
-    private void addSettingsHeroBanner(int iptvCount, String cacheStr) {
-        LinearLayout hero = new LinearLayout(this);
-        hero.setOrientation(LinearLayout.VERTICAL);
-        hero.setBackground(UiHelper.borderedRectPx(
-                this, UiHelper.BG_CARD, UiHelper.BORDER_SUBTLE, 1, 16));
-        hero.setPadding(UiHelper.dp(this, 14), UiHelper.dp(this, 13),
-                UiHelper.dp(this, 14), UiHelper.dp(this, 12));
-        LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        hLp.bottomMargin = UiHelper.dp(this, 8);
-        hero.setLayoutParams(hLp);
-
-        LinearLayout top = new LinearLayout(this);
-        top.setOrientation(LinearLayout.HORIZONTAL);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        android.widget.ImageView logo = UiHelper.makeAppLogoView(this, 38);
-        LinearLayout.LayoutParams lLp = (LinearLayout.LayoutParams) logo.getLayoutParams();
-        lLp.rightMargin = UiHelper.dp(this, 11);
-        logo.setLayoutParams(lLp);
-        top.addView(logo);
-
-        LinearLayout tc = new LinearLayout(this);
-        tc.setOrientation(LinearLayout.VERTICAL);
-        tc.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView nameTv = new TextView(this);
-        nameTv.setText(UpdateChecker.getEditionName(this) + " Control Center");
-        nameTv.setTextColor(UiHelper.TEXT_PRIMARY);
-        nameTv.setTextSize(15.5f);
-        nameTv.setTypeface(null, Typeface.BOLD);
-        tc.addView(nameTv);
-        TextView subTv = new TextView(this);
-        subTv.setText("v" + UpdateChecker.getInstalledVersionName(this)
-                + " • " + settings.getTheme() + " • " + settings.getAppLanguageLabel());
-        subTv.setTextColor(UiHelper.TEXT_SECONDARY);
-        subTv.setTextSize(11f);
-        tc.addView(subTv);
-        top.addView(tc);
-        hero.addView(top);
-
-        LinearLayout stats = new LinearLayout(this);
-        stats.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        stLp.topMargin = UiHelper.dp(this, 10);
-        stats.setLayoutParams(stLp);
-
-        addHeroStatPill(stats, "📺 " + iptvCount + " Ch", "#0EA5E9", CAT_IPTV, false);
-        addHeroStatPill(stats, "⚡ " + (settings.getStreamBufferMs() / 1000) + "s Buf", "#00E5FF", CAT_PLAYBACK_CACHE, true);
-        addHeroStatPill(stats, "🎛 " + (atmosEngine.isAtmosEnabled() ? "DSP ON" : "DSP OFF"), "#8B5CF6", CAT_SOUND_LAB, true);
-        addHeroStatPill(stats, "💾 " + cacheStr, "#10B981", CAT_STORAGE_BATTERY, true);
-        hero.addView(stats);
-        contentList.addView(hero);
-    }
-
-    private void addHeroStatPill(LinearLayout row, String label, String hex, final int targetCat, boolean gap) {
-        TextView p = new TextView(this);
-        p.setText(label);
-        p.setTextColor(Color.parseColor(hex));
-        p.setTextSize(9.5f);
-        p.setTypeface(null, Typeface.BOLD);
-        p.setSingleLine(true);
-        p.setGravity(Gravity.CENTER);
-        p.setBackground(UiHelper.borderedRectPx(
-                this, UiHelper.withAlpha(Color.parseColor(hex), 28),
-                UiHelper.withAlpha(Color.parseColor(hex), 100), 1, 10));
-        p.setPadding(UiHelper.dp(this, 4), UiHelper.dp(this, 6),
-                UiHelper.dp(this, 4), UiHelper.dp(this, 6));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        if (gap) lp.leftMargin = UiHelper.dp(this, 5);
-        p.setLayoutParams(lp);
-        UiHelper.attachTvFocusHighlight(p, 10);
-        p.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { openCategory(targetCat); }
-        });
-        row.addView(p);
-    }
-
     private void populateSettings() {
         contentList.removeAllViews();
         if (titleTv != null) titleTv.setText(AppLang.tr(this, getCategoryTitle(currentCategory)));
@@ -364,9 +287,7 @@ public class SettingsActivity extends Activity {
             String updSummary = "Installed v" + UpdateChecker.getInstalledVersionName(this)
                     + " • " + (settings.isAutoUpdateEnabled() ? "Auto Check ON" : "Manual Check") + " • What's New";
 
-            // Flagship Control Center Hero Banner + logically grouped glass hub cards
-            addSettingsHeroBanner(iptvStore.getTotalChannelCount(), formatCacheSize());
-
+            // Clean top: straight to the setting groups (no Control Center banner on open)
             addSectionHeader("Media & Audio");
             addCategoryHubCard(CAT_SOUND_LAB, "🎛", "SOUND LAB", soundSummary, "#06B6D4", "#6366F1");
             addCategoryHubCard(CAT_UI_THEMES, "🎨", "UI & THEMES", uiSummary, "#F59E0B", "#EC4899");
@@ -873,7 +794,7 @@ public class SettingsActivity extends Activity {
             int iptvCount = iptvStore.getTotalChannelCount();
             int srcCount = iptvStore.getSourceUrls().size();
             addActionRow("📂 Import M3U / JSON File",
-                    "Load any local .m3u, .m3u8, or .json playlist file directly from your phone",
+                    "Pick any local .m3u / .m3u8 / .json file — choose Replace List or Add to Existing",
                     new Runnable() {
                         @Override public void run() { openLocalM3uPicker(); }
                     });
@@ -1276,10 +1197,63 @@ public class SettingsActivity extends Activity {
             Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.setType("*/*");
-            startActivityForResult(intent, REQ_IMPORT_M3U);
+            intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
+                    "application/vnd.apple.mpegurl", "audio/x-mpegurl", "audio/mpegurl",
+                    "application/x-mpegURL", "application/json", "text/plain", "*/*"});
+            try {
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+            } catch (Throwable ignored) {}
+            startActivityForResult(Intent.createChooser(intent, "Choose M3U / JSON playlist"), REQ_IMPORT_M3U);
         } catch (Throwable t) {
             Toast.makeText(this, "No file picker available", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    private void showImportChoiceDialog(final String text, final Uri fileUri) {
+        if (text == null || text.trim().isEmpty()) {
+            Toast.makeText(this, "File is empty or unreadable", Toast.LENGTH_LONG).show();
+            return;
+        }
+        int preview = IptvStore.parseM3uText(text.replace("\uFEFF", ""), true).size();
+        if (preview == 0) {
+            Toast.makeText(this, "No channels found. Use a valid .m3u / .m3u8 / .json playlist", Toast.LENGTH_LONG).show();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Import " + preview + " channels")
+                .setMessage("Replace the current channel list with this file (recommended), or add its channels to the existing list?")
+                .setPositiveButton("Replace List", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        applyImportedPlaylist(text, fileUri, true);
+                    }
+                })
+                .setNeutralButton("Add to Existing", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        applyImportedPlaylist(text, fileUri, false);
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void applyImportedPlaylist(final String text, final Uri fileUri, final boolean replace) {
+        Toast.makeText(this, "Importing playlist…", Toast.LENGTH_SHORT).show();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final int added = iptvStore.importPlaylistText(text, replace);
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing() || isDestroyed()) return;
+                        populateSettings();
+                        Toast.makeText(SettingsActivity.this,
+                                added > 0 ? ("Imported " + added + " channels — open IPTV to watch")
+                                        : "Channels already present in your list",
+                                Toast.LENGTH_LONG).show();
+                    }
+                });
+            }
+        }).start();
     }
 
     private void showAddCustomChannelDialog() {
@@ -1992,29 +1966,21 @@ public class SettingsActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQ_IMPORT_M3U && resultCode == RESULT_OK && data != null && data.getData() != null) {
             final Uri fileUri = data.getData();
-            Toast.makeText(this, "Importing playlist file…", Toast.LENGTH_SHORT).show();
-            new Thread(new Runnable() {
-                @Override public void run() {
-                    StringBuilder sb = new StringBuilder();
-                    try (java.io.InputStream is = getContentResolver().openInputStream(fileUri);
-                         java.io.BufferedReader br = new java.io.BufferedReader(
-                                 new java.io.InputStreamReader(is, "UTF-8"))) {
-                        String ln;
-                        while ((ln = br.readLine()) != null) sb.append(ln).append("\n");
-                    } catch (Throwable ignored) {}
-                    final int added = iptvStore.importPlaylistText(sb.toString(), false);
-                    runOnUiThread(new Runnable() {
-                        @Override public void run() {
-                            if (isFinishing() || isDestroyed()) return;
-                            populateSettings();
-                            Toast.makeText(SettingsActivity.this,
-                                    added > 0 ? ("Imported " + added + " channels!")
-                                            : "No valid M3U/JSON channels found in file",
-                                    Toast.LENGTH_LONG).show();
-                        }
-                    });
-                }
-            }).start();
+            try {
+                getContentResolver().takePersistableUriPermission(
+                        fileUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (Throwable ignored) {}
+            StringBuilder sb = new StringBuilder();
+            try (java.io.InputStream is = getContentResolver().openInputStream(fileUri);
+                 java.io.BufferedReader br = new java.io.BufferedReader(
+                         new java.io.InputStreamReader(is, "UTF-8"))) {
+                String ln;
+                while ((ln = br.readLine()) != null) sb.append(ln).append('\n');
+            } catch (Throwable t) {
+                Toast.makeText(this, "Could not read selected file", Toast.LENGTH_LONG).show();
+                return;
+            }
+            showImportChoiceDialog(sb.toString(), fileUri);
             return;
         }
         if (requestCode == REQ_DELETE_MEDIA) {

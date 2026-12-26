@@ -347,11 +347,18 @@ public class IptvStore {
 
     public int importPlaylistText(String text, boolean replaceExisting) {
         if (text == null || text.trim().isEmpty()) return 0;
+        // Strip UTF-8 BOM and normalise line breaks before parsing
+        String cleanText = text.replace("\uFEFF", "").replace("\r\n", "\n").replace("\r", "\n");
         // Automatically register any x-tvg-url / url-tvg EPG links found in M3U header
-        registerEmbeddedEpgUrls(text);
-        List<Channel> parsed = parseM3uText(text, false);
+        registerEmbeddedEpgUrls(cleanText);
+        List<Channel> parsed = parseM3uText(cleanText, true);
         if (parsed.isEmpty()) return 0;
-        List<Channel> target = replaceExisting ? new ArrayList<Channel>() : loadAllRawChannels();
+        List<Channel> target;
+        if (replaceExisting) {
+            target = new ArrayList<>(getCustomChannels());
+        } else {
+            target = loadAllRawChannels();
+        }
         Set<String> seen = new HashSet<>();
         for (Channel c : target) {
             if (c != null && c.url != null) seen.add(c.url);
@@ -360,10 +367,15 @@ public class IptvStore {
         int added = 0;
         for (Channel ch : parsed) {
             if (ch == null || ch.url == null || ch.url.trim().isEmpty()) continue;
+            ch.verifiedLive = 1; // User-imported channels stay visible even with "Working Streams Only"
             deleted.remove(ch.url);
             if (seen.add(ch.url)) {
                 target.add(0, ch);
                 added++;
+            } else if (replaceExisting) {
+                // Same URL already present: move to front so imported order wins
+                target.remove(ch);
+                target.add(0, ch);
             }
         }
         prefs.edit()
@@ -1473,6 +1485,8 @@ public class IptvStore {
                     int comma = findExtInfTitleComma(ln);
                     curName = (comma >= 0 && comma + 1 < ln.length())
                             ? ln.substring(comma + 1).trim() : "Live Channel";
+                } else if (ln.startsWith("#EXTGRP:")) {
+                    curGroup = normalizeGroup(ln.substring("#EXTGRP:".length()).trim());
                 } else if (ln.startsWith("#EXTVLCOPT:http-user-agent=")) {
                     curUa = cleanHeaderVal(ln, "#EXTVLCOPT:http-user-agent=");
                 } else if (ln.startsWith("#EXTVLCOPT:http-referrer=")) {
@@ -1483,7 +1497,7 @@ public class IptvStore {
                             || loUrl.startsWith("rtsp://") || loUrl.startsWith("rtmp://")
                             || loUrl.startsWith("udp://")) {
                         Channel ch = new Channel();
-                        ch.name = (curName != null && !curName.isEmpty()) ? curName : "Live Channel";
+                        ch.name = (curName != null && !curName.isEmpty()) ? curName : nameFromUrl(ln);
                         ch.group = curGroup;
                         ch.logo = curLogo;
                         ch.tvgId = curTvgId;

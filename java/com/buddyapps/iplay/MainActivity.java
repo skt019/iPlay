@@ -81,6 +81,7 @@ public class MainActivity extends Activity {
     private static final int REQ_PICK_VIDEO_FILE = 2004;
     private static final int REQ_PICK_SAF_FOLDER = 2005;
     private static final int REQ_VOICE_CONTROL = 2006;
+    private static final int REQ_IMPORT_IPTV_FILE = 2007;
 
     private static final int TAB_RECENT = 0;
     private static final int TAB_FOLDERS = 1;
@@ -2138,33 +2139,67 @@ public class MainActivity extends Activity {
                                 openPlayer(list, 0);
                             }
                         });
-                HorizontalScrollView chipScroll = new HorizontalScrollView(this);
-                chipScroll.setHorizontalScrollBarEnabled(false);
-                LinearLayout.LayoutParams csLp = new LinearLayout.LayoutParams(
+                // Quick Music launcher: Recent | Album | All Songs | More, then IPTV & Radio FM below
+                LinearLayout musicRows = new LinearLayout(this);
+                musicRows.setOrientation(LinearLayout.VERTICAL);
+                LinearLayout.LayoutParams mrLp2 = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                csLp.topMargin = UiHelper.dp(this, 8);
-                chipScroll.setLayoutParams(csLp);
-                LinearLayout chips = new LinearLayout(this);
-                chips.setOrientation(LinearLayout.HORIZONTAL);
-                String[] mLabels = {"All Songs", "Artists", "Albums", "Recent", "Downloads", "Folders", "★ Favourites"};
-                for (int i = 0; i < mLabels.length; i++) {
-                    final int idx = i;
-                    TextView p = UiHelper.makePill(this, mLabels[i], musicFilter == idx);
+                mrLp2.topMargin = UiHelper.dp(this, 8);
+                musicRows.setLayoutParams(mrLp2);
+
+                LinearLayout row1 = new LinearLayout(this);
+                row1.setOrientation(LinearLayout.HORIZONTAL);
+                row1.setGravity(Gravity.CENTER_VERTICAL);
+                String[] quickLabels = {"Recent", "Album", "All Songs", "More ▾"};
+                final int[] quickFilters = {MUSIC_RECENT, MUSIC_ALBUMS, MUSIC_ALL, -1};
+                for (int i = 0; i < quickLabels.length; i++) {
+                    final int filterId = quickFilters[i];
+                    boolean selected = filterId >= 0 ? musicFilter == filterId
+                            : (musicFilter == MUSIC_ARTISTS || musicFilter == MUSIC_DOWNLOADS
+                            || musicFilter == MUSIC_FOLDERS || musicFilter == MUSIC_FAVS);
+                    TextView p = UiHelper.makePill(this, quickLabels[i], selected);
                     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    if (i > 0) lp.leftMargin = UiHelper.dp(this, 6);
+                            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                    if (i > 0) lp.leftMargin = UiHelper.dp(this, 5);
                     p.setLayoutParams(lp);
                     p.setOnClickListener(new View.OnClickListener() {
                         @Override public void onClick(View v) {
-                            musicFilter = idx;
-                            rebuildSubHeader();
-                            rebuildVisibleRows();
+                            if (filterId < 0) {
+                                showMusicMoreOptionsDialog();
+                            } else {
+                                musicFilter = filterId;
+                                rebuildSubHeader();
+                                rebuildVisibleRows();
+                            }
                         }
                     });
-                    chips.addView(p);
+                    row1.addView(p);
                 }
-                chipScroll.addView(chips);
-                subHeaderBox.addView(chipScroll);
+                musicRows.addView(row1);
+
+                LinearLayout row2 = new LinearLayout(this);
+                row2.setOrientation(LinearLayout.HORIZONTAL);
+                row2.setGravity(Gravity.CENTER_VERTICAL);
+                LinearLayout.LayoutParams r2Lp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                r2Lp.topMargin = UiHelper.dp(this, 5);
+                row2.setLayoutParams(r2Lp);
+                String[] nextLabels = {"📺 IPTV", "📻 Radio FM"};
+                final int[] nextTabs = {TAB_IPTV, TAB_RADIO};
+                for (int i = 0; i < nextLabels.length; i++) {
+                    final int targetTab = nextTabs[i];
+                    TextView p = UiHelper.makePill(this, nextLabels[i], false);
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                    if (i > 0) lp.leftMargin = UiHelper.dp(this, 5);
+                    p.setLayoutParams(lp);
+                    p.setOnClickListener(new View.OnClickListener() {
+                        @Override public void onClick(View v) { switchTab(targetTab); }
+                    });
+                    row2.addView(p);
+                }
+                musicRows.addView(row2);
+                subHeaderBox.addView(musicRows);
                 if (musicFilter != MUSIC_FOLDERS) {
                     String title;
                     if (musicFilter == MUSIC_DOWNLOADS) title = "Downloaded Music";
@@ -2414,6 +2449,24 @@ public class MainActivity extends Activity {
             });
             segWrap.addView(guideTab);
             modeRow.addView(segWrap);
+
+            TextView importFileBtn = new TextView(this);
+            importFileBtn.setText("📂");
+            importFileBtn.setTextSize(13f);
+            importFileBtn.setGravity(Gravity.CENTER);
+            importFileBtn.setBackground(UiHelper.borderedRectPx(
+                    this, UiHelper.BG_ELEVATED, UiHelper.withAlpha(Color.parseColor("#10B981"), 130), 1, 14));
+            LinearLayout.LayoutParams ifLp = new LinearLayout.LayoutParams(
+                    UiHelper.dp(this, 29), UiHelper.dp(this, 28));
+            ifLp.leftMargin = UiHelper.dp(this, 5);
+            importFileBtn.setLayoutParams(ifLp);
+            importFileBtn.setContentDescription("Import M3U or JSON file into IPTV");
+            UiHelper.attachTvFocusHighlight(importFileBtn, 14);
+            UiHelper.attachPressScale(importFileBtn);
+            importFileBtn.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { openIptvFilePicker(); }
+            });
+            modeRow.addView(importFileBtn);
 
             ImageView gearBtn = new ImageView(this);
             gearBtn.setScaleType(ImageView.ScaleType.CENTER);
@@ -3349,6 +3402,22 @@ public class MainActivity extends Activity {
         }
         sortSubfolderMedia(out);
         return out;
+    }
+
+    private void showMusicMoreOptionsDialog() {
+        final String[] opts = {"Artists", "Downloads", "Music Folders", "★ Favourites"};
+        final int[] ids = {MUSIC_ARTISTS, MUSIC_DOWNLOADS, MUSIC_FOLDERS, MUSIC_FAVS};
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("More Music Options")
+                .setItems(opts, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        musicFilter = ids[which];
+                        rebuildSubHeader();
+                        rebuildVisibleRows();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     private List<VideoItem> getFilteredMusicItems() {
@@ -4974,7 +5043,79 @@ public class MainActivity extends Activity {
             MediaRepository.markLibraryDirty();
             Toast.makeText(this, "Folder added — scanning .rmvb & video files…", Toast.LENGTH_SHORT).show();
             reloadLibraryAsync(false);
+        } else if (requestCode == REQ_IMPORT_IPTV_FILE && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            Uri fileUri = data.getData();
+            try {
+                getContentResolver().takePersistableUriPermission(fileUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (Throwable ignored) {}
+            StringBuilder sb = new StringBuilder();
+            try (java.io.InputStream is = getContentResolver().openInputStream(fileUri);
+                 java.io.BufferedReader br = new java.io.BufferedReader(
+                         new java.io.InputStreamReader(is, "UTF-8"))) {
+                String ln;
+                while ((ln = br.readLine()) != null) sb.append(ln).append('\n');
+            } catch (Throwable t) {
+                Toast.makeText(this, "Could not read selected playlist file", Toast.LENGTH_LONG).show();
+                return;
+            }
+            showIptvImportChoiceDialog(sb.toString());
         }
+    }
+
+    private void openIptvFilePicker() {
+        try {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("*/*");
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+            startActivityForResult(Intent.createChooser(intent, "Choose M3U / JSON playlist"), REQ_IMPORT_IPTV_FILE);
+        } catch (Throwable t) {
+            Toast.makeText(this, "No file picker available", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void showIptvImportChoiceDialog(final String text) {
+        final String clean = text == null ? "" : text.replace("\uFEFF", "");
+        final int count = IptvStore.parseM3uText(clean, true).size();
+        if (count == 0) {
+            Toast.makeText(this, "No channels found — use a valid .m3u / .m3u8 / .json file", Toast.LENGTH_LONG).show();
+            return;
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Import " + count + " channels")
+                .setMessage("Replace the current channel list with this file, or add its channels to the existing list?")
+                .setPositiveButton("Replace List", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        applyIptvImport(clean, true);
+                    }
+                })
+                .setNeutralButton("Add to Existing", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        applyIptvImport(clean, false);
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void applyIptvImport(final String text, final boolean replace) {
+        Toast.makeText(this, "Importing " + (replace ? "playlist" : "channels") + "…", Toast.LENGTH_SHORT).show();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final int added = iptvStore.importPlaylistText(text, replace);
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing() || isDestroyed()) return;
+                        rebuildSubHeader();
+                        rebuildVisibleRows();
+                        Toast.makeText(MainActivity.this,
+                                added > 0 ? ("Imported " + added + " channels — ready to watch")
+                                        : "Channels already in your list",
+                                Toast.LENGTH_LONG).show();
+                    }
+                });
+            }
+        }).start();
     }
 
     private void startVoiceControl() {

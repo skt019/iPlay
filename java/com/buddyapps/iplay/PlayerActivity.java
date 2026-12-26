@@ -2581,6 +2581,13 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         });
         btnRow.addView(subBtn);
 
+        TextView advBtn = makePremiumBottomAction(GLYPH_MORE, "Adv", Color.parseColor("#60A5FA"));
+        advBtn.setContentDescription("Open 5-row advanced player functions next to CC");
+        advBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showAdvancedToolsSheet(); }
+        });
+        btnRow.addView(advBtn);
+
         speedBtn = makePremiumBottomAction(GLYPH_SPEED, SPEEDS[speedIndex] + "x", Color.parseColor("#FB923C"));
         speedBtn.setContentDescription("Change playback speed");
         speedBtn.setOnClickListener(new View.OnClickListener() {
@@ -4790,6 +4797,160 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                         .show();
             }
         }
+    }
+
+    /** 5-row advanced function panel docked right beside CC in the bottom bar. */
+    private void showAdvancedToolsSheet() {
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        int pad = UiHelper.dp(this, 12);
+        root.setPadding(pad, pad, pad, pad);
+        root.setBackground(UiHelper.borderedRectPx(
+                this, UiHelper.BG_MODAL, UiHelper.withAlpha(UiHelper.ACCENT, 130), 1, 18));
+
+        String[][] rows = {
+                {"Fit/Crop", "Zoom", "Mirror", "Rotate", "Lock", "PiP"},
+                {"Speed", "A-B Loop", "Frame Step", "Bookmarks", "Intro Skip", "Sleep"},
+                {"Audio", "Voice Clear", "CC", "+Subtitle", "Sub Sync", "Audio Only"},
+                {"Enhance HD", "Quality", "Snapshot", "Stats", "Blackout", "Sound Lab"},
+                {"Cast", "Party", "Queue", "Channels", "Quick Tools", "Aspect"}
+        };
+        View.OnClickListener[] actions = {
+                new View.OnClickListener() { @Override public void onClick(View v) { showAspectDialog(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { showZoomMirrorDialog(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) {
+                    videoMirrored = !videoMirrored; applyVideoTransform();
+                    showHud(videoMirrored ? "🪞 Mirror ON" : "Mirror Normal");
+                } },
+                new View.OnClickListener() { @Override public void onClick(View v) { cycleOrientation(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { setScreenLocked(true); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { enterVideoPipMode(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { showVideoSpeedSheet(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { handleAbLoopTap(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { showJumpAndFrameDialog(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { showBookmarksDialog(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) {
+                    if (quickIntroSkipChipTv != null) quickIntroSkipChipTv.performClick();
+                    else showHud("⏭ Intro skip not available for this stream");
+                } },
+                new View.OnClickListener() { @Override public void onClick(View v) { showSleepTimerDialog(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { showAudioAndSubtitleDialog(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { toggleVoiceClearPreset(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { showSubtitleTrackDialog(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { openSubtitlePicker(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { showSyncDelayDialog(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { switchVideoToAudioOnly(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { showVideoEnhanceOverlay(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { showVideoQualityDialog(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { captureVideoFrame(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { showVideoMediaStatsDialog(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { enableBlackoutMode(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { showVolumeBoosterDialog(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { setQuickToolsOpen(true); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { showPartyDialog(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { showQueueOverlay(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { showLiveChannelBrowserDialog(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { setQuickToolsOpen(true); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { cycleAspect(); } }
+        };
+        int idx = 0;
+        String[] rowTitles = {"Display & View", "Playback Tools", "Audio & Subtitles", "Picture & Sound", "Share & More"};
+        for (int r = 0; r < rows.length; r++) {
+            TextView h = new TextView(this);
+            h.setText((r + 1) + ". " + rowTitles[r]);
+            h.setTextColor(UiHelper.ACCENT);
+            h.setTextSize(10.5f);
+            h.setTypeface(null, Typeface.BOLD);
+            h.setPadding(UiHelper.dp(this, 2), UiHelper.dp(this, r == 0 ? 0 : 9), 0, UiHelper.dp(this, 5));
+            root.addView(h);
+
+            HorizontalScrollView hs = new HorizontalScrollView(this);
+            hs.setHorizontalScrollBarEnabled(false);
+            LinearLayout strip = new LinearLayout(this);
+            strip.setOrientation(LinearLayout.HORIZONTAL);
+            for (String label : rows[r]) {
+                strip.addView(makeKmpChip(label, actions[idx++]));
+            }
+            hs.addView(strip);
+            root.addView(hs);
+        }
+        scroll.addView(root);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("⚙ Advanced Player Functions")
+                .setView(scroll)
+                .setPositiveButton("Done", null)
+                .show();
+    }
+
+    /** Watch Party room controls (Wi-Fi LAN + 6-digit online room) via PartySyncManager. */
+    private void showPartyDialog() {
+        final PartySyncManager mgr = new PartySyncManager(this);
+        final List<VideoItem> fallback = new ArrayList<>();
+        for (int i = 0; i < queueUris.size(); i++) {
+            VideoItem vi = new VideoItem();
+            vi.uriString = queueUris.get(i);
+            vi.title = i < queueTitles.size() ? queueTitles.get(i) : ("Track " + (i + 1));
+            vi.displayName = vi.title;
+            vi.isAudio = i < queueIsAudio.size() && queueIsAudio.get(i);
+            fallback.add(vi);
+        }
+        final int startIdx = Math.max(0, Math.min(currentIndex, fallback.size() - 1));
+        mgr.setListener(new PartySyncManager.Listener() {
+            @Override public void onStateChanged() {}
+            @Override public void onHostsDiscovered(List<PartySyncManager.DiscoveredHost> hosts) {
+                if (!hosts.isEmpty()) {
+                    showHud("🎉 Found " + hosts.size() + " nearby party host(s)");
+                }
+            }
+            @Override public void onLog(String msg) { showHud(msg); }
+        });
+        String status = "Status: " + mgr.getStatusText()
+                + (mgr.isOnlineMode() && !mgr.getOnlineRoomCode().isEmpty()
+                ? ("\nRoom Code: " + mgr.getOnlineRoomCode()) : "");
+        final String[] items = {"🎉 Host Party on Wi-Fi", "🌐 Host Online Room (6-digit code)",
+                "🔍 Find Nearby Hosts", "🔑 Join by Room Code", "⏹ Stop Party"};
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Watch Party")
+                .setMessage(status)
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        switch (which) {
+                            case 0: mgr.startWifiHost(fallback, startIdx); showHud("🎉 Wi-Fi Party started"); break;
+                            case 1: mgr.startOnlineHost(fallback, startIdx); showHud("🌐 Online Party room created"); break;
+                            case 2: mgr.startDiscovery(); showHud("🔍 Scanning for nearby parties…"); break;
+                            case 3: showPartyJoinCodeDialog(mgr); break;
+                            case 4: mgr.stopAll(); PartySyncManager.setHostPlaybackDelegate(null);
+                                showHud("Party stopped"); break;
+                        }
+                    }
+                })
+                .setPositiveButton("Close", null)
+                .show();
+    }
+
+    private void showPartyJoinCodeDialog(final PartySyncManager mgr) {
+        final EditText codeEt = new EditText(this);
+        codeEt.setHint("6-digit room code");
+        codeEt.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        codeEt.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(6)});
+        int p = UiHelper.dp(this, 16);
+        codeEt.setPadding(p, UiHelper.dp(this, 8), p, UiHelper.dp(this, 8));
+        codeEt.setTextColor(UiHelper.TEXT_PRIMARY);
+        codeEt.setHintTextColor(UiHelper.TEXT_SECONDARY);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Join Online Party")
+                .setView(codeEt)
+                .setPositiveButton("Join", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        String code = codeEt.getText().toString().trim();
+                        if (code.isEmpty()) return;
+                        mgr.joinOnlineRoom(code);
+                        showHud("🔑 Joining room " + code + "…");
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     private void showVideoSpeedSheet() {

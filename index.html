@@ -50,8 +50,8 @@
           "https://skt019.github.io/iPlay/screenshots/09-iptv-live-hub.png",
           "https://skt019.github.io/iPlay/screenshots/10-music-dolby-studio.png"
         ],
-        "downloadUrl": "https://github.com/skt019/iPlay/releases/latest/download/iPlay-v12.0.0.apk",
-        "softwareVersion": "12.0.0",
+        "downloadUrl": "https://github.com/skt019/iPlay/releases/latest/download/iPlay-v12.0.1.apk",
+        "softwareVersion": "12.0.1",
         "license": "https://github.com/skt019/iPlay/blob/main/LICENSE",
         "url": "https://skt019.github.io/iPlay/",
         "sameAs": [
@@ -176,9 +176,11 @@
       margin-left: 4px;
     }
     .nav-download { position: relative; margin-left: 4px; }
-    .nav-download summary {
+    .nav-download-btn {
       list-style: none;
       cursor: pointer;
+      border: 0;
+      font-family: inherit;
       color: #071019;
       background: linear-gradient(135deg, #86dcff, #9ea2ff);
       box-shadow: 0 8px 26px rgba(81,200,255,.16);
@@ -191,23 +193,24 @@
       gap: 6px;
       transition: .2s ease;
     }
-    .nav-download summary::-webkit-details-marker { display: none; }
-    .nav-download summary:hover { transform: translateY(-1px); }
+    .nav-download-btn:hover { transform: translateY(-1px); }
     .nav-download-menu {
       position: absolute;
       right: 0;
       top: calc(100% + 8px);
-      min-width: 230px;
+      min-width: 240px;
       padding: 8px;
       border: 1px solid var(--line);
       border-radius: 14px;
-      background: rgba(11, 15, 24, .96);
+      background: rgba(11, 15, 24, .98);
       backdrop-filter: blur(16px);
       box-shadow: 0 18px 46px rgba(0,0,0,.55);
-      display: grid;
+      display: none;
+      grid-template-columns: 1fr;
       gap: 4px;
-      z-index: 40;
+      z-index: 999;
     }
+    .nav-download.open .nav-download-menu { display: grid; }
     .nav-download-menu a {
       display: flex;
       align-items: center;
@@ -760,38 +763,34 @@
       <a class="brand" href="#">
         <img src="icon.png" alt="iPlay" />
         <span class="brand-name">iPlay</span>
-        <span class="version">v12.0.0</span>
+        <span class="version">v12.0.1</span>
       </a>
       <div class="nav-links">
         <a href="#features">Features</a>
         <a href="#showcase">Showcase</a>
         <a href="#release">What’s New</a>
-        <details class="nav-download" id="navDownloadMenu">
-          <summary>Download ▾</summary>
-          <div class="nav-download-menu">
-            <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v12.0.0.apk">
+        <div class="nav-download" id="navDownloadMenu">
+          <button type="button" class="nav-download-btn" id="navDownloadBtn" aria-expanded="false" aria-haspopup="true">Download ▾</button>
+          <div class="nav-download-menu" id="navDownloadOptions">
+            <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v12.0.1.apk">
               <img src="assets/platforms/android.svg" alt="" />
-              <span>iPlay Pro<small>Phone &amp; Tablet APK · v12.0.0</small></span>
+              <span>iPlay Pro<small>Phone &amp; Tablet APK · v12.0.1</small></span>
             </a>
-            <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v12.0.0.apk">
+            <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v12.0.1.apk">
               <img src="assets/platforms/android-tv.svg" alt="" />
-              <span>iPlay TV (Beta)<small>Android TV Edition · v12.0.0</small></span>
-            </a>
-            <a href="https://apkpure.net/iplay/com.buddyapps.iplay" target="_blank" rel="noopener">
-              <span aria-hidden="true" style="font-size:16px;line-height:1">📦</span>
-              <span>APKPure<small>Get iPlay on APKPure</small></span>
+              <span>iPlay TV<small>Android TV Edition · v12.0.1</small></span>
             </a>
             <a href="https://github.com/skt019/iPlay-Lite/releases/latest/download/iPlay-Lite-v1.0.7.apk">
               <img src="assets/platforms/android.svg" alt="" />
-              <span>iPlay Lite<small>1.1 MB 100% Offline · v1.0.7</small></span>
+              <span>iPlay Lite<small>1.1 MB · 100% Offline · v1.0.7</small></span>
             </a>
           </div>
-        </details>
+        </div>
       </div>
     </nav>
 
     <div class="release-bar">
-      <div><strong>Latest releases:</strong> Choose <strong>iPlay Pro</strong>, <strong>iPlay TV (Beta)</strong> (<code>v12.0.0</code> — Cinema UI, Encrypted Vault &amp; Sound Lab), or <strong>iPlay Lite</strong> (<code>v1.0.7</code>).</div>
+      <div><strong>Latest releases:</strong> Choose <strong>iPlay Pro</strong>, <strong>iPlay TV (Beta)</strong> (<code>v12.0.1</code> — Cinema UI, Encrypted Vault &amp; Sound Lab), or <strong>iPlay Lite</strong> (<code>v1.0.7</code>).</div>
       <a href="#downloads">Download Options ↓</a>
     </div>
 
@@ -803,11 +802,11 @@
           <strong>iPlay Pro</strong> is the full-freedom AMOLED phone studio, <strong>iPlay TV</strong> brings Leanback &amp; D-pad playback for Android TV, and <strong>iPlay Lite</strong> gives you a 1.1 MB 100% offline player with 5-Band EQ &amp; 3D.
         </p>
         <div class="cta-row">
-          <a class="btn primary" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v12.0.0.apk">
+          <a class="btn primary" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v12.0.1.apk">
             <img class="btn-icon" src="assets/platforms/android.svg" alt="" />
             iPlay Pro
           </a>
-          <a class="btn tv-btn" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v12.0.0.apk">
+          <a class="btn tv-btn" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v12.0.1.apk">
             <img class="btn-icon" src="assets/platforms/android-tv.svg" alt="" />
             iPlay TV (Beta)
           </a>
@@ -849,12 +848,12 @@
         <details class="platform-card reveal" open>
           <summary>
             <span class="platform-logo"><img src="assets/platforms/android.svg" alt="" /></span>
-            <span class="platform-copy"><strong>iPlay Pro</strong><span>Phone &amp; Tablet · v12.0.0</span></span>
+            <span class="platform-copy"><strong>iPlay Pro</strong><span>Phone &amp; Tablet · v12.0.1</span></span>
             <span class="platform-chevron" aria-hidden="true">⌄</span>
           </summary>
           <div class="platform-details">
-            <p><span class="platform-state" style="color:var(--green)">Available · v12.0.0</span><br />Full-freedom multi-ABI APK (LibVLC, 7 Spatial Sound Lab engines + Headphone IEM tuning, IPTV Broadcast Studio with JSON/M3U &amp; Radio). Auto-updates strictly to <strong>iPlay Pro</strong> APK via <code>skt019/iPlay</code>.</p>
-            <a class="platform-action" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v12.0.0.apk">Download iPlay Pro</a>
+            <p><span class="platform-state" style="color:var(--green)">Available · v12.0.1</span><br />Full-freedom multi-ABI APK (LibVLC, 7 Spatial Sound Lab engines + Headphone IEM tuning, IPTV Broadcast Studio with JSON/M3U &amp; Radio). Auto-updates strictly to <strong>iPlay Pro</strong> APK via <code>skt019/iPlay</code>.</p>
+            <a class="platform-action" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v12.0.1.apk">Download iPlay Pro</a>
             <a class="platform-action" href="https://apkpure.net/iplay/com.buddyapps.iplay" target="_blank" rel="noopener" style="margin-left:8px">APKPure</a>
             <a class="platform-action" href="https://github.com/skt019/iPlay" target="_blank" rel="noopener">GitHub Repo</a>
           </div>
@@ -862,12 +861,12 @@
         <details class="platform-card reveal" open>
           <summary>
             <span class="platform-logo"><img src="assets/platforms/android-tv.svg" alt="" /></span>
-            <span class="platform-copy"><strong>iPlay TV (Beta)</strong><span>Android TV &amp; Remote · v12.0.0</span></span>
+            <span class="platform-copy"><strong>iPlay TV (Beta)</strong><span>Android TV &amp; Remote · v12.0.1</span></span>
             <span class="platform-chevron" aria-hidden="true">⌄</span>
           </summary>
           <div class="platform-details">
-            <p><span class="platform-state" style="color:#f59e0b">Beta · v12.0.0</span><br />Dedicated Leanback TV APK (ARM32/ARM64/x86/x86_64) with reworked D-pad focus rings &amp; non-trapping Settings/OSD controls (real TV hardware testing ongoing). Auto-updates strictly to <strong>iPlay TV</strong> APK.</p>
-            <a class="platform-action" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v12.0.0.apk">Download iPlay TV</a>
+            <p><span class="platform-state" style="color:#f59e0b">Beta · v12.0.1</span><br />Dedicated Leanback TV APK (ARM32/ARM64/x86/x86_64) with reworked D-pad focus rings &amp; non-trapping Settings/OSD controls (real TV hardware testing ongoing). Auto-updates strictly to <strong>iPlay TV</strong> APK.</p>
+            <a class="platform-action" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v12.0.1.apk">Download iPlay TV</a>
             <a class="platform-action" href="https://github.com/skt019/iPlay/releases/latest" target="_blank" rel="noopener">TV Releases</a>
           </div>
         </details>
@@ -954,14 +953,14 @@
             <li><strong>Sound Lab, CoverFlow &amp; Engine Upgrades:</strong> Includes all v11.7.0 Sound Lab DSP Test Sound &amp; route tuning, 3-Deck CoverFlow carousel, smart menu auto-hide pause, smooth audio fade-in, cache limit eviction, and next-channel warm-up prefetch.</li>
           </ul>
           <div style="margin-top:20px">
-            <a class="platform-action" href="https://github.com/skt019/iPlay/releases/tag/v12.0.0">Pro &amp; TV release notes</a>
+            <a class="platform-action" href="https://github.com/skt019/iPlay/releases/tag/v12.0.1">Pro &amp; TV release notes</a>
             <a class="platform-action" href="https://github.com/skt019/iPlay-Lite/releases/tag/v1.0.7" style="margin-left:8px">Lite release notes</a>
           </div>
         </article>
         <article class="panel reveal">
           <div class="kicker">Share iPlay</div>
           <h3>Send it to a friend</h3>
-          <div class="copy-box" id="shareText">iPlay Pro &amp; iPlay TV (Beta) v12.0.0 · iPlay Lite v1.0.7
+          <div class="copy-box" id="shareText">iPlay Pro &amp; iPlay TV (Beta) v12.0.1 · iPlay Lite v1.0.7
 No Track · No Ads · Open Source
 iPlay Pro: Phone/Tablet Studio + IPTV + 7.1 Sound Lab
 iPlay TV: Android TV Leanback &amp; D-Pad Edition
@@ -1027,12 +1026,32 @@ https://skt019.github.io/iPlay/</div>
         }
       });
       var navDl = document.getElementById('navDownloadMenu');
-      if (navDl) {
-        document.addEventListener('click', function (e) {
-          if (navDl.hasAttribute('open') && !navDl.contains(e.target)) {
-            navDl.removeAttribute('open');
-          }
+      var navDlBtn = document.getElementById('navDownloadBtn');
+      var navDlOpts = document.getElementById('navDownloadOptions');
+      function closeNavDownload() {
+        if (!navDl) return;
+        navDl.classList.remove('open');
+        if (navDlBtn) navDlBtn.setAttribute('aria-expanded', 'false');
+      }
+      if (navDl && navDlBtn) {
+        navDlBtn.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          var willOpen = !navDl.classList.contains('open');
+          navDl.classList.toggle('open', willOpen);
+          navDlBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
         });
+        document.addEventListener('click', function (e) {
+          if (navDl.classList.contains('open') && !navDl.contains(e.target)) closeNavDownload();
+        });
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') closeNavDownload();
+        });
+        if (navDlOpts) {
+          navDlOpts.querySelectorAll('a').forEach(function (a) {
+            a.addEventListener('click', closeNavDownload);
+          });
+        }
       }
     })();
   </script>
