@@ -213,18 +213,32 @@ public final class PrismCatalogSync {
     }
 
     private static JsonReader openJsonReader(String endpoint) throws Exception {
-        HttpURLConnection conn = (HttpURLConnection) new URL(API_BASE + "/" + endpoint + ".json").openConnection();
+        final HttpURLConnection conn = (HttpURLConnection) new URL(API_BASE + "/" + endpoint + ".json").openConnection();
         conn.setConnectTimeout(14_000);
         conn.setReadTimeout(22_000);
         conn.setRequestProperty("User-Agent", IptvStore.DEFAULT_STREAM_UA);
         conn.setRequestProperty("Accept", "application/json");
-        int code = conn.getResponseCode();
-        if (code < 200 || code >= 300) {
-            conn.disconnect();
-            throw new IllegalStateException("iptv-org API HTTP " + code);
+        try {
+            int code = conn.getResponseCode();
+            if (code < 200 || code >= 300) {
+                conn.disconnect();
+                throw new IllegalStateException("iptv-org API HTTP " + code);
+            }
+            InputStream raw = new BufferedInputStream(conn.getInputStream(), 64 * 1024);
+            InputStream closingStream = new java.io.FilterInputStream(raw) {
+                @Override public void close() throws java.io.IOException {
+                    try {
+                        super.close();
+                    } finally {
+                        try { conn.disconnect(); } catch (Throwable ignored) {}
+                    }
+                }
+            };
+            return new JsonReader(new InputStreamReader(closingStream, StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            try { conn.disconnect(); } catch (Throwable ignored) {}
+            throw e;
         }
-        InputStream in = new BufferedInputStream(conn.getInputStream(), 64 * 1024);
-        return new JsonReader(new InputStreamReader(in, StandardCharsets.UTF_8));
     }
 
     private static Map<String, RawFeed> parseFeeds() throws Exception {

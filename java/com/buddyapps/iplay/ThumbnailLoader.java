@@ -96,6 +96,29 @@ public class ThumbnailLoader {
         flinging = f;
     }
 
+    public static void clearCaches() {
+        CACHE.evictAll();
+        COLLAGE_CACHE.evictAll();
+        PREVIEW_FRAMES_CACHE.evictAll();
+        NO_ART.clear();
+        NO_COLLAGE.clear();
+        NO_PREVIEW_FRAMES.clear();
+        META_FAILED.clear();
+    }
+
+    public static void trimMemory(int level) {
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
+                || level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+            CACHE.evictAll();
+            COLLAGE_CACHE.evictAll();
+            PREVIEW_FRAMES_CACHE.evictAll();
+        } else if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            CACHE.trimToSize(MAX_CACHE_KB / 2);
+            COLLAGE_CACHE.trimToSize(COLLAGE_CACHE_KB / 2);
+            PREVIEW_FRAMES_CACHE.trimToSize(PREVIEW_CACHE_KB / 2);
+        }
+    }
+
     public static void load(final Context context, final VideoItem item, final ImageView target) {
         load(context, item, target, null);
     }
@@ -142,8 +165,10 @@ public class ThumbnailLoader {
         applyCachedVideoMeta(context, item);
         if (item.durationMs > 0L && item.width > 0 && item.height > 0) return;
         final String key = metaCacheKey(item);
-        if (META_PROBED.contains(key) || META_FAILED.contains(key)) return;
-        META_PROBED.add(key);
+        if (META_FAILED.contains(key)) return;
+        if (!META_PROBED.add(key)) return;
+        if (META_PROBED.size() > 4000) META_PROBED.clear();
+        if (META_FAILED.size() > 2000) META_FAILED.clear();
         final Context appCtx = context.getApplicationContext();
         META_EXECUTOR.execute(new Runnable() {
             @Override public void run() {
@@ -536,6 +561,7 @@ public class ThumbnailLoader {
             final ImageView secondaryTarget,
             final boolean fullRes,
             final ArtLoadedCallback callback) {
+        if (context == null || item == null || item.uriString == null || target == null) return;
         final String key = (fullRes ? "full:" : "") + item.uriString;
         target.setTag(key);
         if (secondaryTarget != null) secondaryTarget.setTag(key);
@@ -564,14 +590,19 @@ public class ThumbnailLoader {
         }
         if ((!fullRes && (paused || flinging)) || NO_ART.contains(key)) return;
 
+        final Context appCtx = context.getApplicationContext();
+        final java.lang.ref.WeakReference<ImageView> targetRef = new java.lang.ref.WeakReference<>(target);
+        final java.lang.ref.WeakReference<ImageView> secRef = secondaryTarget != null
+                ? new java.lang.ref.WeakReference<>(secondaryTarget) : null;
         EXECUTOR.execute(new Runnable() {
             @Override
             public void run() {
                 try {
-                    if ((!fullRes && (paused || flinging)) || !key.equals(target.getTag())) return;
+                    ImageView tCheck = targetRef.get();
+                    if ((!fullRes && (paused || flinging)) || tCheck == null) return;
                     Bitmap bmp = item.isAudio
-                            ? fetchAlbumArt(context.getApplicationContext(), item, fullRes ? 720 : 240)
-                            : fetchVideoBitmap(context.getApplicationContext(), item);
+                            ? fetchAlbumArt(appCtx, item, fullRes ? 720 : 240)
+                            : fetchVideoBitmap(appCtx, item);
                     if (bmp != null && !bmp.isRecycled()) {
                         CACHE.put(key, bmp);
                         final Bitmap finalBmp = bmp;
@@ -579,12 +610,14 @@ public class ThumbnailLoader {
                             @Override
                             public void run() {
                                 if (!finalBmp.isRecycled()) {
-                                    if (key.equals(target.getTag())) {
-                                        target.setImageBitmap(finalBmp);
+                                    ImageView t = targetRef.get();
+                                    if (t != null && key.equals(t.getTag())) {
+                                        t.setImageBitmap(finalBmp);
                                         if (callback != null) callback.onArtLoaded(finalBmp);
                                     }
-                                    if (secondaryTarget != null && key.equals(secondaryTarget.getTag())) {
-                                        secondaryTarget.setImageBitmap(finalBmp);
+                                    ImageView st = secRef != null ? secRef.get() : null;
+                                    if (st != null && key.equals(st.getTag())) {
+                                        st.setImageBitmap(finalBmp);
                                     }
                                 }
                             }
@@ -595,7 +628,8 @@ public class ThumbnailLoader {
                     } else if (callback != null) {
                         MAIN.post(new Runnable() {
                             @Override public void run() {
-                                if (key.equals(target.getTag())) callback.onArtLoaded(null);
+                                ImageView t = targetRef.get();
+                                if (t != null && key.equals(t.getTag())) callback.onArtLoaded(null);
                             }
                         });
                     }
@@ -638,6 +672,7 @@ public class ThumbnailLoader {
             BitmapFactory.Options bounds = new BitmapFactory.Options();
             bounds.inJustDecodeBounds = true;
             BitmapFactory.decodeByteArray(data, 0, data.length, bounds);
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
             BitmapFactory.Options opts = new BitmapFactory.Options();
             opts.inSampleSize = calcSampleSize(bounds.outWidth, bounds.outHeight, maxDim);
             opts.inPreferredConfig = maxDim <= 360 ? Bitmap.Config.RGB_565 : Bitmap.Config.ARGB_8888;
@@ -659,7 +694,7 @@ public class ThumbnailLoader {
             while ((n = is.read(buf)) > 0) {
                 bos.write(buf, 0, n);
                 total += n;
-                if (total > 12 * 1024 * 1024) break;
+                if (total > 12 * 1024 * 1024) return null;
             }
             return decodeBoundedBytes(bos.toByteArray(), maxDim);
         } catch (Throwable ignored) {
@@ -674,36 +709,45 @@ public class ThumbnailLoader {
     private static Bitmap fetchAlbumArt(Context context, VideoItem item, int targetDim) {
         ContentResolver cr = context.getContentResolver();
         if (item.artUrl != null && !item.artUrl.trim().isEmpty()) {
-            HttpURLConnection conn = null;
-            InputStream in = null;
-            try {
-                conn = (HttpURLConnection) new URL(item.artUrl).openConnection();
-                conn.setConnectTimeout(5000);
-                conn.setReadTimeout(7000);
-                conn.setRequestProperty("User-Agent", "iPlay-Android/10.07");
-                if (conn.getResponseCode() >= 200 && conn.getResponseCode() < 300) {
-                    in = conn.getInputStream();
-                    ByteArrayOutputStream bos = new ByteArrayOutputStream();
-                    byte[] buf = new byte[8192];
-                    int n;
-                    int total = 0;
-                    while ((n = in.read(buf)) > 0) {
-                        bos.write(buf, 0, n);
-                        total += n;
-                        if (total > 8 * 1024 * 1024) break;
+            String lo = item.artUrl.trim().toLowerCase(java.util.Locale.US);
+            if (lo.startsWith("http://") || lo.startsWith("https://")) {
+                HttpURLConnection conn = null;
+                InputStream in = null;
+                try {
+                    conn = (HttpURLConnection) new URL(item.artUrl.trim()).openConnection();
+                    conn.setConnectTimeout(5000);
+                    conn.setReadTimeout(7000);
+                    conn.setRequestProperty("User-Agent", "iPlay-Android/11.6");
+                    int code = conn.getResponseCode();
+                    if (code >= 200 && code < 300) {
+                        in = conn.getInputStream();
+                        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                        byte[] buf = new byte[8192];
+                        int n;
+                        int total = 0;
+                        while ((n = in.read(buf)) > 0) {
+                            bos.write(buf, 0, n);
+                            total += n;
+                            if (total > 8 * 1024 * 1024) return null;
+                        }
+                        Bitmap b = decodeBoundedBytes(bos.toByteArray(), targetDim);
+                        if (b != null) return b;
                     }
-                    Bitmap b = decodeBoundedBytes(bos.toByteArray(), targetDim);
-                    if (b != null) return b;
+                } catch (Throwable ignored) {
+                } finally {
+                    if (in != null) try { in.close(); } catch (Throwable ignored) {}
+                    if (conn != null) conn.disconnect();
                 }
-            } catch (Throwable ignored) {
-            } finally {
-                if (in != null) try { in.close(); } catch (Throwable ignored) {}
-                if (conn != null) conn.disconnect();
             }
         }
         MediaMetadataRetriever mmr = new MediaMetadataRetriever();
         try {
-            mmr.setDataSource(context, item.getUri());
+            Uri uri = item.getUri();
+            if ("file".equalsIgnoreCase(uri.getScheme()) && item.path != null && !item.path.isEmpty()) {
+                mmr.setDataSource(item.path);
+            } else {
+                mmr.setDataSource(context, uri);
+            }
             byte[] pic = mmr.getEmbeddedPicture();
             if (pic != null && pic.length > 0) {
                 Bitmap b = decodeBoundedBytes(pic, targetDim);

@@ -166,11 +166,14 @@ public final class RadioMetadataHelper {
             conn.setReadTimeout(5000);
             conn.setRequestProperty("User-Agent", "iPlay-Android/10.08");
             if (conn.getResponseCode() == 200) {
-                BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
                 StringBuilder sb = new StringBuilder();
-                String ln;
-                while ((ln = br.readLine()) != null) sb.append(ln);
-                br.close();
+                try (BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                    String ln;
+                    while ((ln = br.readLine()) != null) {
+                        sb.append(ln);
+                        if (sb.length() > 128 * 1024) break;
+                    }
+                }
                 JSONObject root = new JSONObject(sb.toString());
                 JSONArray results = root.optJSONArray("results");
                 if (results != null && results.length() > 0) {
@@ -196,6 +199,8 @@ public final class RadioMetadataHelper {
     public static Bitmap fetchBitmapBounded(String urlStr, int maxPx) {
         if (urlStr == null || urlStr.trim().isEmpty()) return null;
         String cleanUrl = urlStr.trim();
+        String lo = cleanUrl.toLowerCase(java.util.Locale.US);
+        if (!lo.startsWith("http://") && !lo.startsWith("https://")) return null;
         String cacheKey = maxPx + "|" + cleanUrl;
         Bitmap cached = BITMAP_CACHE.get(cacheKey);
         if (cached != null && !cached.isRecycled()) return cached;
@@ -207,7 +212,7 @@ public final class RadioMetadataHelper {
             conn.setInstanceFollowRedirects(true);
             conn.setConnectTimeout(4500);
             conn.setReadTimeout(6000);
-            conn.setRequestProperty("User-Agent", "iPlay-Android/10.08");
+            conn.setRequestProperty("User-Agent", "iPlay-Android/11.6");
             if (conn.getResponseCode() != 200) return null;
             is = conn.getInputStream();
             ByteArrayOutputStream bos = new ByteArrayOutputStream(16384);
@@ -217,15 +222,16 @@ public final class RadioMetadataHelper {
             while ((n = is.read(buf)) > 0) {
                 bos.write(buf, 0, n);
                 total += n;
-                if (total > 4 * 1024 * 1024) break;
+                if (total > 4 * 1024 * 1024) return null;
             }
             byte[] data = bos.toByteArray();
             if (data.length == 0) return null;
             BitmapFactory.Options bounds = new BitmapFactory.Options();
             bounds.inJustDecodeBounds = true;
             BitmapFactory.decodeByteArray(data, 0, data.length, bounds);
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
             int sample = 1;
-            while (bounds.outWidth / (sample * 2) >= maxPx && bounds.outHeight / (sample * 2) >= maxPx) {
+            while (bounds.outWidth / (sample * 2) >= maxPx || bounds.outHeight / (sample * 2) >= maxPx) {
                 sample *= 2;
             }
             BitmapFactory.Options opts = new BitmapFactory.Options();

@@ -156,18 +156,17 @@ public class SettingsActivity extends Activity {
 
         TextView proTag = new TextView(this);
         boolean isTvEdition = UpdateChecker.isTvDevice(this);
-        proTag.setText(isTvEdition ? "TV BETA" : "PRO");
-        proTag.setTextSize(9.2f);
+        proTag.setText(isTvEdition ? "TV" : "PRO");
+        proTag.setTextSize(8.5f);
         proTag.setTypeface(null, Typeface.BOLD);
-        proTag.setTextColor(UiHelper.contrastTextOn(UiHelper.blendColor(
-                isTvEdition ? Color.parseColor("#F59E0B") : UiHelper.ACCENT,
-                isTvEdition ? Color.parseColor("#EA580C") : UiHelper.PURPLE, 0.5f)));
-        proTag.setBackground(UiHelper.makeGradientPill(
+        proTag.setLetterSpacing(0.08f);
+        proTag.setTextColor(isTvEdition ? UiHelper.AMBER : UiHelper.TEXT_PRIMARY);
+        proTag.setBackground(UiHelper.borderedRectPx(
                 this,
-                isTvEdition ? Color.parseColor("#F59E0B") : UiHelper.ACCENT,
-                isTvEdition ? Color.parseColor("#EA580C") : UiHelper.PURPLE,
-                UiHelper.withAlpha(android.graphics.Color.WHITE, 95), 9));
-        proTag.setPadding(UiHelper.dp(this, 7), UiHelper.dp(this, 2), UiHelper.dp(this, 7), UiHelper.dp(this, 2));
+                isTvEdition ? UiHelper.withAlpha(UiHelper.AMBER, 28) : UiHelper.BG_ELEVATED,
+                isTvEdition ? UiHelper.withAlpha(UiHelper.AMBER, 95) : UiHelper.BORDER_SUBTLE,
+                1, 6));
+        proTag.setPadding(UiHelper.dp(this, 6), UiHelper.dp(this, 1), UiHelper.dp(this, 6), UiHelper.dp(this, 1));
         LinearLayout.LayoutParams ptLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         ptLp.leftMargin = UiHelper.dp(this, 7);
@@ -197,28 +196,26 @@ public class SettingsActivity extends Activity {
 
     private void addCategoryHubCard(final int catId, String emoji, String title, String summary, String c1, String c2) {
         LinearLayout card = makeRowCard();
-        int padV = UiHelper.dp(this, 13);
+        int padV = UiHelper.dp(this, 12);
         int padH = UiHelper.dp(this, 13);
         card.setPadding(padH, padV, padH, padV);
-        card.setBackground(UiHelper.makeGradientCard(
-                this,
-                UiHelper.blendColor(UiHelper.BG_CARD, Color.parseColor(c1), UiHelper.isLightTheme(this) ? 0.06f : 0.10f),
-                UiHelper.BG_CARD,
-                UiHelper.withAlpha(Color.parseColor(c1), UiHelper.isLightTheme(this) ? 80 : 95),
-                1, 16));
-        card.setElevation(UiHelper.dp(this, 2));
+        card.setBackground(UiHelper.borderedRectPx(
+                this, UiHelper.BG_CARD, UiHelper.BORDER_SUBTLE, 1, 14));
+        card.setElevation(0f);
 
         LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
-                UiHelper.dp(this, 44), UiHelper.dp(this, 44));
+                UiHelper.dp(this, 40), UiHelper.dp(this, 40));
         bLp.rightMargin = UiHelper.dp(this, 13);
+        int tint = Color.parseColor(c1);
         TextView badge = new TextView(this);
         badge.setText(emoji);
-        badge.setTextSize(19);
-        badge.setTextColor(android.graphics.Color.WHITE);
+        badge.setTextSize(17);
+        badge.setTextColor(UiHelper.TEXT_PRIMARY);
         badge.setGravity(Gravity.CENTER);
-        badge.setBackground(UiHelper.makeGradientPill(
-                this, android.graphics.Color.parseColor(c1), android.graphics.Color.parseColor(c2),
-                UiHelper.withAlpha(android.graphics.Color.WHITE, 110), 14));
+        badge.setBackground(UiHelper.borderedRectPx(
+                this,
+                UiHelper.blendColor(UiHelper.BG_ELEVATED, tint, UiHelper.isLightTheme(this) ? 0.10f : 0.16f),
+                UiHelper.withAlpha(tint, 70), 1, 12));
         badge.setLayoutParams(bLp);
         card.addView(badge);
 
@@ -229,7 +226,7 @@ public class SettingsActivity extends Activity {
         TextView tTv = new TextView(this);
         tTv.setText(AppLang.tr(this, title));
         tTv.setTextColor(UiHelper.TEXT_PRIMARY);
-        tTv.setTextSize(14f);
+        tTv.setTextSize(13.5f);
         tTv.setTypeface(null, Typeface.BOLD);
         col.addView(tTv);
 
@@ -248,14 +245,11 @@ public class SettingsActivity extends Activity {
 
         TextView arrow = new TextView(this);
         arrow.setText("›");
-        arrow.setTextColor(Color.parseColor(c1));
-        arrow.setTextSize(18);
-        arrow.setTypeface(null, Typeface.BOLD);
+        arrow.setTextColor(UiHelper.TEXT_SECONDARY);
+        arrow.setTextSize(20);
         arrow.setGravity(Gravity.CENTER);
-        arrow.setBackground(UiHelper.roundRectPx(
-                this, UiHelper.withAlpha(Color.parseColor(c1), 32), 14));
         LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(
-                UiHelper.dp(this, 26), UiHelper.dp(this, 26));
+                UiHelper.dp(this, 22), UiHelper.dp(this, 26));
         aLp.leftMargin = UiHelper.dp(this, 8);
         arrow.setLayoutParams(aLp);
         card.addView(arrow);
@@ -263,19 +257,15 @@ public class SettingsActivity extends Activity {
         card.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openCategory(catId); }
         });
+        UiHelper.attachTvFocusHighlight(card, 14);
         contentList.addView(card);
     }
 
     private void addSettingsHeroBanner(int iptvCount, String cacheStr) {
         LinearLayout hero = new LinearLayout(this);
         hero.setOrientation(LinearLayout.VERTICAL);
-        boolean isLight = UiHelper.isLightTheme(this);
-        hero.setBackground(UiHelper.makeGradientCard(
-                this,
-                isLight ? Color.parseColor("#E0F2FE") : Color.parseColor("#0B1626"),
-                isLight ? Color.parseColor("#F3E8FF") : Color.parseColor("#18102B"),
-                UiHelper.withAlpha(Color.parseColor("#00E5FF"), isLight ? 130 : 115),
-                1, 18));
+        hero.setBackground(UiHelper.borderedRectPx(
+                this, UiHelper.BG_CARD, UiHelper.BORDER_SUBTLE, 1, 16));
         hero.setPadding(UiHelper.dp(this, 14), UiHelper.dp(this, 13),
                 UiHelper.dp(this, 14), UiHelper.dp(this, 12));
         LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(
@@ -1111,6 +1101,7 @@ public class SettingsActivity extends Activity {
         java.io.File[] files = dir.listFiles();
         if (files != null) {
             for (java.io.File f : files) {
+                if (f.getName().startsWith("asset_")) continue;
                 if (f.isDirectory()) deleteDirContents(f);
                 f.delete();
             }
@@ -1118,11 +1109,25 @@ public class SettingsActivity extends Activity {
     }
 
     private void clearAppCache() {
-        String before = formatCacheSize();
-        deleteDirContents(getCacheDir());
-        deleteDirContents(getExternalCacheDir());
-        populateSettings();
-        Toast.makeText(this, "Cleared cache (" + before + ")", Toast.LENGTH_SHORT).show();
+        final String before = formatCacheSize();
+        ThumbnailLoader.clearCaches();
+        IptvLogoLoader.clearCaches();
+        final java.io.File intCache = getCacheDir();
+        final java.io.File extCache = getExternalCacheDir();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                deleteDirContents(intCache);
+                deleteDirContents(extCache);
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing() || isDestroyed()) return;
+                        populateSettings();
+                        Toast.makeText(SettingsActivity.this,
+                                "Cleared cache (" + before + ")", Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }
+        }, "iPlayCacheClear").start();
     }
 
     private void showLibraryOverviewDialog() {
@@ -1335,18 +1340,18 @@ public class SettingsActivity extends Activity {
     }
 
     private void renderPlaybackCacheSettings() {
-        final int cyan = Color.parseColor("#00E5FF");
-        final int purple = Color.parseColor("#8A2BE2");
-        final int cardBg = Color.argb(220, 22, 27, 38); // #161B26 glass
-        final int borderDim = Color.argb(72, 0, 229, 255);
-        final int textSec = Color.parseColor("#9CA3AF");
+        final boolean light = UiHelper.isLightTheme(this);
+        final int cyan = UiHelper.ACCENT;
+        final int purple = UiHelper.PURPLE;
+        final int cardBg = UiHelper.BG_CARD;
+        final int borderDim = UiHelper.blendColor(UiHelper.BORDER_SUBTLE, UiHelper.ACCENT, 0.32f);
+        final int textSec = UiHelper.TEXT_SECONDARY;
 
         // Header banner
         LinearLayout hdr = new LinearLayout(this);
         hdr.setOrientation(LinearLayout.VERTICAL);
-        hdr.setBackground(UiHelper.makeGradientCard(
-                this, Color.parseColor("#0B1626"), Color.parseColor("#16112A"),
-                Color.argb(110, 0, 229, 255), 1, 16));
+        hdr.setBackground(UiHelper.borderedRectPx(
+                this, UiHelper.BG_CARD, UiHelper.BORDER_SUBTLE, 1, 14));
         hdr.setPadding(UiHelper.dp(this, 14), UiHelper.dp(this, 12),
                 UiHelper.dp(this, 14), UiHelper.dp(this, 12));
         LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(
@@ -1355,7 +1360,7 @@ public class SettingsActivity extends Activity {
         hdr.setLayoutParams(hLp);
         TextView hTitle = new TextView(this);
         hTitle.setText("⚡ PLAYBACK & CACHE SETTINGS");
-        hTitle.setTextColor(Color.WHITE);
+        hTitle.setTextColor(UiHelper.TEXT_PRIMARY);
         hTitle.setTextSize(15f);
         hTitle.setTypeface(null, Typeface.BOLD);
         hdr.addView(hTitle);
@@ -1387,10 +1392,10 @@ public class SettingsActivity extends Activity {
                     boolean sel = (cur == bufVals[i]);
                     bufPills[i].setBackground(UiHelper.borderedRectPx(
                             SettingsActivity.this,
-                            sel ? Color.argb(42, 0, 229, 255) : Color.argb(14, 255, 255, 255),
-                            sel ? cyan : Color.argb(38, 255, 255, 255),
+                            sel ? UiHelper.withAlpha(cyan, light ? 36 : 48) : UiHelper.BG_ELEVATED,
+                            sel ? cyan : UiHelper.BORDER_SUBTLE,
                             sel ? 2 : 1, 10));
-                    bufTitleTvs[i].setTextColor(sel ? cyan : Color.WHITE);
+                    bufTitleTvs[i].setTextColor(sel ? cyan : UiHelper.TEXT_PRIMARY);
                 }
             }
         };
@@ -2040,19 +2045,19 @@ public class SettingsActivity extends Activity {
         row.setLayoutParams(lp);
 
         View bar = new View(this);
-        bar.setBackground(UiHelper.makeGradientPill(
-                this, UiHelper.ACCENT, UiHelper.PURPLE, android.graphics.Color.TRANSPARENT, 4));
+        bar.setBackground(UiHelper.roundRectPx(this, UiHelper.withAlpha(UiHelper.TEXT_SECONDARY, 160), 2));
         LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
-                UiHelper.dp(this, 4), UiHelper.dp(this, 14));
+                UiHelper.dp(this, 3), UiHelper.dp(this, 12));
         bLp.rightMargin = UiHelper.dp(this, 8);
         bar.setLayoutParams(bLp);
         row.addView(bar);
 
         TextView tv = new TextView(this);
         tv.setText(AppLang.tr(this, title).toUpperCase());
-        tv.setTextSize(11);
+        tv.setTextSize(10.5f);
+        tv.setLetterSpacing(0.06f);
         tv.setTypeface(null, Typeface.BOLD);
-        tv.setTextColor(UiHelper.ACCENT);
+        tv.setTextColor(UiHelper.TEXT_SECONDARY);
         row.addView(tv);
         contentList.addView(row);
     }
@@ -2110,6 +2115,7 @@ public class SettingsActivity extends Activity {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.bottomMargin = UiHelper.dp(this, 6);
             card.setLayoutParams(lp);
+            UiHelper.attachTvFocusHighlight(card, 14);
 
             TextView badge = new TextView(this);
             badge.setText(spec.icon);
@@ -2194,16 +2200,16 @@ public class SettingsActivity extends Activity {
         LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
                 UiHelper.dp(this, 36), UiHelper.dp(this, 36));
         bLp.rightMargin = UiHelper.dp(this, 12);
-        android.graphics.drawable.Drawable bg = UiHelper.makeGradientPill(
+        int tint = android.graphics.Color.parseColor(c1);
+        android.graphics.drawable.Drawable bg = UiHelper.borderedRectPx(
                 this,
-                android.graphics.Color.parseColor(c1),
-                android.graphics.Color.parseColor(c2),
-                UiHelper.withAlpha(android.graphics.Color.WHITE, 95), 11);
+                UiHelper.blendColor(UiHelper.BG_ELEVATED, tint, UiHelper.isLightTheme(this) ? 0.08f : 0.14f),
+                UiHelper.withAlpha(tint, 58), 1, 10);
 
         if (sym == null) {
             android.widget.ImageView gearIv = new android.widget.ImageView(this);
             gearIv.setScaleType(android.widget.ImageView.ScaleType.CENTER);
-            gearIv.setImageDrawable(UiHelper.makeSettingsGearDrawable(this, 19, android.graphics.Color.WHITE));
+            gearIv.setImageDrawable(UiHelper.makeSettingsGearDrawable(this, 18, UiHelper.TEXT_PRIMARY));
             gearIv.setBackground(bg);
             gearIv.setLayoutParams(bLp);
             card.addView(gearIv);
@@ -2213,7 +2219,7 @@ public class SettingsActivity extends Activity {
         TextView badge = new TextView(this);
         badge.setText(sym);
         badge.setTextSize(15);
-        badge.setTextColor(android.graphics.Color.WHITE);
+        badge.setTextColor(UiHelper.TEXT_PRIMARY);
         badge.setGravity(Gravity.CENTER);
         badge.setBackground(bg);
         badge.setLayoutParams(bLp);
@@ -2289,12 +2295,19 @@ public class SettingsActivity extends Activity {
         card.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                final String[] display = new String[options.length];
+                String curTxt = vTv.getText() != null ? vTv.getText().toString() : "";
+                for (int i = 0; i < options.length; i++) {
+                    String tr = AppLang.tr(SettingsActivity.this, options[i]);
+                    boolean sel = options[i].equals(currentVal) || tr.equals(curTxt);
+                    display[i] = tr + (sel ? "  ✓" : "");
+                }
                 new AlertDialog.Builder(SettingsActivity.this)
                         .setTitle(AppLang.tr(SettingsActivity.this, title))
-                        .setItems(options, new DialogInterface.OnClickListener() {
+                        .setItems(display, new DialogInterface.OnClickListener() {
                             @Override
                             public void onClick(DialogInterface dialog, int which) {
-                                vTv.setText(options[which]);
+                                vTv.setText(AppLang.tr(SettingsActivity.this, options[which]));
                                 cb.onPicked(which, options[which]);
                             }
                         })
@@ -2322,7 +2335,7 @@ public class SettingsActivity extends Activity {
                                 AppLang.tr(SettingsActivity.this, "Language updated")
                                         + " • " + SettingsStore.LANG_LABELS[which],
                                 Toast.LENGTH_SHORT).show();
-                        populateSettings();
+                        recreate();
                     }
                 })
                 .show();

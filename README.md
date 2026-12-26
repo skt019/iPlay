@@ -27,7 +27,7 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 
 ## Contents
 
-- [Latest Release — v10.10.6](#latest-release--v10106)
+- [Latest Release — v12.0.0](#latest-release--v1200)
 - [Three Editions — iPlay Pro, iPlay TV & iPlay Lite](#android-download)
 - [Why Choose iPlay Pro?](#why-choose-iplay-pro)
 - [App Highlights](#app-highlights)
@@ -37,12 +37,14 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 
 ---
 
-## Latest Release — v10.10.6
+## Latest Release — v12.0.0
 
-**iPlay v10.10.6** fixes DTS:X Pro visualizer lock (#40), selection/Play All (#35), and improves responsive tablet/phone grids (#41), plus full-screen auto-fit playback and smoother streaming:
+**iPlay v12.0.0** delivers a major calm cinema UI redesign (Netflix / YouTube / MX Player / VLC style), encrypted Private Vault, hardened TLS Watch Party sync, and every v11.7.0 Sound Lab &amp; CoverFlow enhancement:
 
-- **IPTV Sports & Cricket Refresh:** Added 69 live HTTP-200 verified open-source streams from `iptv-org` (Cricket Gold, Willow Sports, DD Sports, Star Sports Khel, Kabaddi 24x7, Tennis Channel 2, Eurosport, beIN Sports, FIFA+ & Red Bull TV) plus automatic live source `iptv-org/iptv/categories/sports.m3u`.
-- **Multi-Select Actions (#35):** Added `Play`, `+ List`, and `★ Fav` to the selection bar; `Play All` & `Shuffle` respect selected items.
+- **Cinema UI Redesign &amp; Precision Gear Icon:** Matte obsidian surfaces, toned-down theme accents, high-contrast monochrome active pills, sleek floating mini-player, and a redesigned symmetrical 6-tooth outline Settings cogwheel icon.
+- **Encrypted Private Vault:** Android Keystore AES-256-GCM chunked encryption at rest with transparent playback/restore decryption, PBKDF2-HMAC-SHA256 PIN hashing, exponential lockout, and canonical path validation.
+- **Hardened Watch Party Sync:** TLS MQTT (port 8883 with fallback), safe `JSONObject` serialization, thread-safe socket writes, deterministic broker routing, and retained-message cleanup on close.
+- **Sound Lab, CoverFlow &amp; Wired Settings:** Includes v11.7.0 live DSP Test Sound &amp; output route tuning, 3-Deck CoverFlow carousel, smart menu auto-hide pause, smooth audio fade-in, oldest-first disk cache eviction, and next-channel warm-up prefetch.
 - **Glass Queue (#36), Blur Art & Dynamic Accent (#37), Icon-Only Controls (#38):** Toggleable UI upgrades in Settings → UI & Themes with clean fallbacks.
 - **Android TV D-Pad Focus Fixes (#39):** Clear focus highlight rings and clean remote navigation across Folders/lists, Settings rows, and playback OSD.
 
@@ -50,7 +52,7 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 
 <div align="center">
 
-<a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.10.6.apk"><img src="assets/badges/badge_apk.svg" alt="Direct APK" height="54" /></a>
+<a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v12.0.0.apk"><img src="assets/badges/badge_apk.svg" alt="Direct APK" height="54" /></a>
 <a href="https://github.com/skt019/iPlay/releases/latest"><img src="assets/badges/badge_github.svg" alt="GitHub Releases" height="54" /></a>
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.buddyapps.iplay%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fskt019%2FiPlay%22%2C%22author%22%3A%22skt019%22%2C%22name%22%3A%22iPlay%22%7D"><img src="assets/badges/badge_obtainium.png" alt="Obtainium" height="54" /></a>
 <a href="https://orionstore.pages.dev/"><img src="assets/badges/badge_orion.svg" alt="Orion Store" height="54" /></a>
@@ -62,19 +64,19 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 Tap an option below to download **iPlay Pro**, **iPlay TV**, or **iPlay Lite**:
 
 <details>
-<summary><img src="assets/platforms/android.svg" alt="" width="24" /> <strong> iPlay Pro — Phone &amp; Tablet (v10.10.6)</strong></summary>
+<summary><img src="assets/platforms/android.svg" alt="" width="24" /> <strong> iPlay Pro — Phone &amp; Tablet (v12.0.0)</strong></summary>
 
 Full-freedom universal multi-ABI APK for Android 7.0+ (`minSdkVersion 24`, `targetSdkVersion 36`). Auto-updates strictly to `iPlay Pro`.
 
-[Download iPlay Pro](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v10.10.6.apk) · [All releases](https://github.com/skt019/iPlay/releases) · [APKPure](https://apkpure.net/iplay/com.buddyapps.iplay)
+[Download iPlay Pro](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v12.0.0.apk) · [All releases](https://github.com/skt019/iPlay/releases) · [APKPure](https://apkpure.net/iplay/com.buddyapps.iplay)
 </details>
 
 <details>
-<summary><img src="assets/platforms/android-tv.svg" alt="" width="24" /> <strong> iPlay TV — Android TV (v10.10.6)</strong></summary>
+<summary><img src="assets/platforms/android-tv.svg" alt="" width="24" /> <strong> iPlay TV — Android TV (v12.0.0)</strong></summary>
 
 Dedicated Leanback & D-pad APK (`armeabi-v7a` + `arm64-v8a` + `x86` + `x86_64`) for Android TV 7.0+. Auto-updates strictly to `iPlay TV`.
 
-[Download iPlay TV](https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v10.10.6.apk) · [All releases](https://github.com/skt019/iPlay/releases)
+[Download iPlay TV](https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v12.0.0.apk) · [All releases](https://github.com/skt019/iPlay/releases)
 </details>
 
 <details>
@@ -88,10 +90,10 @@ Ultra-light offline Video &amp; Music player (`com.buddyapps.iplaylite`) with Si
 
 | Platform | Status |
 | :--- | :--- |
-| iPlay Pro (Phone APK) | Live — v10.10.6 |
-| iPlay TV (Android TV APK) | Live — v10.10.6 |
+| iPlay Pro (Phone APK) | Live — v12.0.0 |
+| iPlay TV (Android TV APK) | Live — v12.0.0 |
 | iPlay Lite (Offline APK) | Live — v1.0.7 ([skt019/iPlay-Lite](https://github.com/skt019/iPlay-Lite)) |
-| GitHub Releases | Live — v10.10.6 |
+| GitHub Releases | Live — v12.0.0 |
 | Official Website | [Live — skt019.github.io/iPlay](https://skt019.github.io/iPlay/) |
 | Obtainium | Live |
 | Aptoide Connect | Submitted — Pending review |

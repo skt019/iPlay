@@ -767,7 +767,18 @@ public class DolbyAudioEngine {
                 ? live.getSelectedMode10BandDeltaDb() : null;
         float[] out = new float[8];
         for (int i = 0; i < 8; i++) {
-            float v = curve[i] + (modeDelta != null ? modeDelta[i] : 0f);
+            float v;
+            if (i == 6) {
+                float d6 = modeDelta != null ? modeDelta[6] : 0f;
+                float d7 = modeDelta != null ? modeDelta[7] : 0f;
+                v = ((curve[6] + d6) + (curve[7] + d7)) * 0.5f;
+            } else if (i == 7) {
+                float d8 = modeDelta != null ? modeDelta[8] : 0f;
+                float d9 = modeDelta != null ? modeDelta[9] : 0f;
+                v = ((curve[8] + d8) + (curve[9] + d9)) * 0.5f;
+            } else {
+                v = curve[i] + (modeDelta != null ? modeDelta[i] : 0f);
+            }
             out[i] = Math.max(0.10f, Math.min(0.96f, 0.42f + v * 0.044f));
         }
         return out;
@@ -966,8 +977,9 @@ public class DolbyAudioEngine {
         if (hz <= 1400f) return c[4];
         if (hz <= 3200f) return c[5];
         if (hz <= 6500f) return c[6];
-        if (hz <= 12500f) return c[7];
-        return c[8];
+        if (hz <= 10500f) return c[7];
+        if (hz <= 14500f) return c[8];
+        return c[9];
     }
 
     public float getEnginePreampOffsetDb() {

@@ -1,3 +1,6 @@
-• Sound Lab & Output Route Tuning: Dedicated zero-clipping profiles for Phone Speaker, Wired Earbuds, Bluetooth Earbuds, and TV Speakers, with full Sound Lab engine differentiation and live DSP Test Sound playback.
-• Optional 3-Deck CoverFlow Artwork: Rounded 3-card CoverFlow carousel with center-only reflection, strict queue boundaries, tap-to-switch, and interactive horizontal drag gestures.
-• Smart Menu Auto-Hide & Sticky Controls: Video controls pause auto-hide while menus or Quick Tools are open, with a new Keep Player Controls Visible toggle in Settings.
+• Cinema UI Redesign (Netflix / YouTube / MX Player / VLC Look): Calmer matte obsidian surfaces, toned-down theme accents, high-contrast monochrome active pills, sleek floating mini-player, and flatter hairline-bordered cards across Home, Folders, IPTV, Player, and Settings.
+• Precision Outline Settings Icon: Redesigned symmetrical 6-tooth outline cogwheel vector icon across the top bar, IPTV header, and Settings rows.
+• Encrypted Private Vault & Security Hardening: Android Keystore AES-256-GCM chunked encryption at rest for Vault videos (transparent playback & restore decryption with legacy fallback), PBKDF2-HMAC-SHA256 PIN hashing with exponential lockout, and canonical path validation.
+• Hardened Watch Party Sync: TLS MQTT (port 8883 with fallback), safe JSONObject serialization, thread-safe socket writes, deterministic broker routing, and retained-message cleanup on close.
+• All v11.7.0 Features Included: Sound Lab live DSP Test Sound & route tuning (Phone Speaker, Wired/BT Earbuds, TV), 3-Deck CoverFlow artwork carousel, smart menu auto-hide pause, and sticky controls toggle.
+• Wired Settings & Engine Reliability: Smooth audio fade-in, oldest-first disk cache eviction, next-IPTV-channel warm-up prefetch, plus stability fixes across LibVLC, EPG, M3U parsing, Radio recording, Cast HTTP range handling, and memory trimming.

@@ -111,7 +111,9 @@ public class SettingsStore {
 
     private final SharedPreferences prefs;
     private final SharedPreferences posPrefs;
-    private final java.util.concurrent.ConcurrentHashMap<String, Integer> posCache =
+    private static final java.util.concurrent.ConcurrentHashMap<String, Integer> posCache =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.concurrent.ConcurrentHashMap<String, Integer> durCache =
             new java.util.concurrent.ConcurrentHashMap<>();
 
     public SettingsStore(Context ctx) {
@@ -122,10 +124,11 @@ public class SettingsStore {
 
     public String getTheme() { return prefs.getString("theme", THEME_MIDNIGHT); }
     public void setTheme(String t) {
+        SharedPreferences.Editor ed = prefs.edit();
         if (t != null && !THEME_DARK_BLACK_AMOLED.equals(t) && !THEME_AMOLED.equals(t)) {
-            prefs.edit().putString("last_non_amoled_theme", t).apply();
+            ed.putString("last_non_amoled_theme", t);
         }
-        prefs.edit().putString("theme", t).apply();
+        ed.putString("theme", t).apply();
     }
     public String getLastNonAmoledTheme() {
         return prefs.getString("last_non_amoled_theme", THEME_MIDNIGHT);
@@ -142,8 +145,9 @@ public class SettingsStore {
 
     public boolean isBackgroundAudio() { return prefs.getBoolean("background_audio", true); }
     public void setBackgroundAudio(boolean b) {
-        prefs.edit().putBoolean("background_audio", b).apply();
-        if (b) prefs.edit().putBoolean("zero_bg_battery", false).apply();
+        SharedPreferences.Editor ed = prefs.edit().putBoolean("background_audio", b);
+        if (b) ed.putBoolean("zero_bg_battery", false);
+        ed.apply();
     }
 
     public boolean isPauseOnBluetoothDisconnect() { return prefs.getBoolean("pause_bt_disconnect", true); }
@@ -153,8 +157,9 @@ public class SettingsStore {
 
     public boolean isZeroBackgroundBattery() { return prefs.getBoolean("zero_bg_battery", false); }
     public void setZeroBackgroundBattery(boolean b) {
-        prefs.edit().putBoolean("zero_bg_battery", b).apply();
-        if (b) prefs.edit().putBoolean("background_audio", false).apply();
+        SharedPreferences.Editor ed = prefs.edit().putBoolean("zero_bg_battery", b);
+        if (b) ed.putBoolean("background_audio", false);
+        ed.apply();
     }
 
     public boolean isSwipeGestures() { return prefs.getBoolean("swipe_gestures", true); }
@@ -399,9 +404,11 @@ public class SettingsStore {
     }
 
     public void resetBottomNav() {
-        prefs.edit().remove("bottom_nav_order").apply();
-        prefs.edit().putBoolean("bottom_nav_show_iptv", true).apply();
-        prefs.edit().putBoolean("bottom_nav_show_radio", true).apply();
+        prefs.edit()
+                .remove("bottom_nav_order")
+                .putBoolean("bottom_nav_show_iptv", true)
+                .putBoolean("bottom_nav_show_radio", true)
+                .apply();
     }
 
     public boolean isIptvTabVisible() {
@@ -490,9 +497,11 @@ public class SettingsStore {
         if (uri == null || durMs <= 0) return;
         if (posMs >= durMs - 3000) {
             posCache.put(uri, 0);
+            durCache.put(uri, durMs);
             posPrefs.edit().remove(uri).apply();
         } else if (posMs > 2000) {
             posCache.put(uri, posMs);
+            durCache.put(uri, durMs);
             try {
                 JSONObject o = new JSONObject();
                 o.put("pos", posMs);
@@ -507,14 +516,33 @@ public class SettingsStore {
         Integer cached = posCache.get(uri);
         if (cached != null) return cached;
         int parsed = 0;
+        int parsedDur = 0;
         String raw = posPrefs.getString(uri, null);
         if (raw != null) {
             try {
-                parsed = new JSONObject(raw).optInt("pos", 0);
+                JSONObject o = new JSONObject(raw);
+                parsed = o.optInt("pos", 0);
+                parsedDur = o.optInt("dur", 0);
             } catch (JSONException ignored) {}
         }
         posCache.put(uri, parsed);
+        if (parsedDur > 0) durCache.put(uri, parsedDur);
         return parsed;
+    }
+
+    public int getSavedDuration(String uri) {
+        if (uri == null) return 0;
+        Integer cached = durCache.get(uri);
+        if (cached != null) return cached;
+        int parsedDur = 0;
+        String raw = posPrefs.getString(uri, null);
+        if (raw != null) {
+            try {
+                parsedDur = new JSONObject(raw).optInt("dur", 0);
+            } catch (JSONException ignored) {}
+        }
+        if (parsedDur > 0) durCache.put(uri, parsedDur);
+        return parsedDur;
     }
 
     public static final class AudioSessionState {
@@ -595,6 +623,7 @@ public class SettingsStore {
 
     public void clearSavedPositions() {
         posCache.clear();
+        durCache.clear();
         posPrefs.edit().clear().apply();
     }
 

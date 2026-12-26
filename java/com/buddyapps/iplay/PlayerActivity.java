@@ -2247,7 +2247,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         quickToolsPopover = new LinearLayout(this);
         quickToolsPopover.setOrientation(LinearLayout.VERTICAL);
         quickToolsPopover.setBackground(UiHelper.borderedRectPx(
-                this, Color.argb(228, 12, 18, 30), Color.argb(66, 255, 255, 255), 1, 18));
+                this, Color.argb(236, 14, 15, 20), Color.argb(46, 255, 255, 255), 1, 14));
         quickToolsPopover.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 8),
                 UiHelper.dp(this, 10), UiHelper.dp(this, 10));
         quickToolsPopover.setElevation(UiHelper.dp(this, 10));
@@ -3155,7 +3155,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         items.add("➕ Save Bookmark at Current Time");
         for (String bm : bms) {
             int bar = bm.indexOf('|');
-            int ms = bar > 0 ? Integer.parseInt(bm.substring(0, bar)) : 0;
+            int ms = 0;
+            if (bar > 0) {
+                try { ms = Math.max(0, Integer.parseInt(bm.substring(0, bar))); } catch (NumberFormatException ignored) {}
+            }
             String lbl = bar > 0 ? bm.substring(bar + 1) : "Bookmark";
             items.add("🔖 " + VideoItem.formatDuration(ms) + " • " + lbl);
         }
@@ -3177,7 +3180,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                             int idx = which - 1;
                             if (idx >= 0 && idx < bms.size() && activePrepared() && mp != null) {
                                 int bar = bms.get(idx).indexOf('|');
-                                int ms = bar > 0 ? Integer.parseInt(bms.get(idx).substring(0, bar)) : 0;
+                                int ms = 0;
+                                if (bar > 0) {
+                                    try { ms = Math.max(0, Integer.parseInt(bms.get(idx).substring(0, bar))); } catch (NumberFormatException ignored) {}
+                                }
                                 if (isServiceAudioActive()) MusicPlaybackService.getInstance().seekTo(ms);
                                 else mp.seekTo(ms);
                                 updateProgress();
@@ -3751,18 +3757,37 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             quickToolsBackdrop.setVisibility(open ? View.VISIBLE : View.GONE);
         }
         if (quickToolsPopover != null) {
+            quickToolsPopover.animate().cancel();
             if (open) {
                 if (quickToolsBackdrop != null) quickToolsBackdrop.bringToFront();
                 quickToolsPopover.bringToFront();
                 if (videoQuickBar != null) videoQuickBar.setVisibility(View.VISIBLE);
                 quickToolsPopover.setVisibility(View.VISIBLE);
                 quickToolsPopover.setAlpha(0f);
-                quickToolsPopover.setTranslationY(UiHelper.dp(this, 10));
-                quickToolsPopover.animate().alpha(1f).translationY(0f).setDuration(150).start();
+                quickToolsPopover.setScaleX(0.95f);
+                quickToolsPopover.setScaleY(0.95f);
+                quickToolsPopover.setTranslationY(UiHelper.dp(this, 12));
+                quickToolsPopover.animate()
+                        .alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
+                        .setDuration(190)
+                        .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                        .start();
                 handler.removeCallbacks(hideControlsRunnable);
-            } else {
-                quickToolsPopover.animate().cancel();
-                quickToolsPopover.setVisibility(View.GONE);
+            } else if (quickToolsPopover.getVisibility() == View.VISIBLE) {
+                quickToolsPopover.animate()
+                        .alpha(0f).scaleX(0.96f).scaleY(0.96f)
+                        .translationY(UiHelper.dp(this, 8))
+                        .setDuration(130)
+                        .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                        .withEndAction(new Runnable() {
+                            @Override public void run() {
+                                quickToolsPopover.setVisibility(View.GONE);
+                                quickToolsPopover.setAlpha(1f);
+                                quickToolsPopover.setScaleX(1f);
+                                quickToolsPopover.setScaleY(1f);
+                                quickToolsPopover.setTranslationY(0f);
+                            }
+                        }).start();
                 if (controlsVisible) scheduleHideControls();
             }
         }
@@ -4987,13 +5012,15 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
             @Override
             public void onLongPress(MotionEvent e) {
-                if (isScreenLocked || isCurrentAudio() || !settings.isHold2xSpeedEnabled()) return;
+                if (isScreenLocked || isCurrentAudio() || isCurrentIptvStream() || !settings.isHold2xSpeedEnabled()) return;
                 hold2xActive = true;
                 applyDirectSpeedPitch(2.0f, currentPitch);
+                if (touchLayer != null) touchLayer.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                 showHud("⏩ 2.0x Hold Speed");
             }
         });
 
+        final int[] swipeStartPosMs = {0};
         touchLayer.setOnTouchListener(new View.OnTouchListener() {
             @Override
             public boolean onTouch(View v, MotionEvent event) {
@@ -5011,10 +5038,12 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     }
                     if (swipingHorizontal) {
                         swipingHorizontal = false;
-                        UniversalPlayer mp = activePlayer();
-                        if (activePrepared() && mp != null) {
-                            mp.seekTo(swipeSeekTargetMs);
-                            updateProgress();
+                        if (action == MotionEvent.ACTION_UP) {
+                            UniversalPlayer mp = activePlayer();
+                            if (activePrepared() && mp != null && !isCurrentIptvStream()) {
+                                mp.seekTo(swipeSeekTargetMs);
+                                updateProgress();
+                            }
                         }
                         scheduleHideControls();
                         return true;
@@ -5030,8 +5059,9 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     swipingSimilarTriggered = false;
                     startVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
                     UniversalPlayer mp = activePlayer();
-                    swipingVolBoostPct = (mp != null) ? mp.getSoftwareVolumePercent() : 100;
-                    swipeSeekTargetMs = (activePrepared() && mp != null) ? mp.getCurrentPosition() : 0;
+                    swipingVolBoostPct = (mp != null) ? Math.max(100, mp.getSoftwareVolumePercent()) : 100;
+                    swipeStartPosMs[0] = (activePrepared() && mp != null) ? Math.max(0, mp.getCurrentPosition()) : 0;
+                    swipeSeekTargetMs = swipeStartPosMs[0];
                     startBrightness = getCurrentWindowBrightness();
                 } else if (action == MotionEvent.ACTION_MOVE) {
                     float dx = event.getX() - swipeStartX;
@@ -5040,7 +5070,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     if (!swipingVertical && !swipingHorizontal) {
                         if (Math.abs(dy) > thresh && Math.abs(dy) > Math.abs(dx) * 1.35f) {
                             swipingVertical = true;
-                        } else if (Math.abs(dx) > thresh && Math.abs(dx) > Math.abs(dy) * 1.35f) {
+                        } else if (!isCurrentIptvStream() && Math.abs(dx) > thresh && Math.abs(dx) > Math.abs(dy) * 1.35f) {
                             swipingHorizontal = true;
                         }
                     }
@@ -5048,16 +5078,19 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                         UniversalPlayer mp = activePlayer();
                         if (activePrepared() && mp != null) {
                             int dur = Math.max(0, mp.getDuration());
-                            int basePos = Math.max(0, mp.getCurrentPosition());
-                            int w = Math.max(1, rootLayout.getWidth());
-                            int deltaMs = Math.round((dx / (float) w) * 90000f);
-                            swipeSeekTargetMs = Math.max(0, Math.min(dur, basePos + deltaMs));
-                            int diffSec = (swipeSeekTargetMs - basePos) / 1000;
-                            String sign = diffSec >= 0 ? "+" : "-";
-                            showHud((diffSec >= 0 ? "⏩ " : "⏪ ")
-                                    + sign + Math.abs(diffSec) + "s   •   "
-                                    + VideoItem.formatDuration(swipeSeekTargetMs)
-                                    + " / " + VideoItem.formatDuration(dur));
+                            if (dur > 0) {
+                                int w = Math.max(1, rootLayout.getWidth());
+                                // Duration-aware sensitivity: crisp on short clips, practical on full movies
+                                float windowMs = Math.max(20000f, Math.min(180000f, dur * 0.28f));
+                                int deltaMs = Math.round((dx / (float) w) * windowMs);
+                                swipeSeekTargetMs = Math.max(0, Math.min(dur, swipeStartPosMs[0] + deltaMs));
+                                int diffSec = (swipeSeekTargetMs - swipeStartPosMs[0]) / 1000;
+                                String sign = diffSec >= 0 ? "+" : "-";
+                                showHud((diffSec >= 0 ? "⏩ " : "⏪ ")
+                                        + sign + Math.abs(diffSec) + "s   •   "
+                                        + VideoItem.formatDuration(swipeSeekTargetMs)
+                                        + " / " + VideoItem.formatDuration(dur));
+                            }
                         }
                     } else if (swipingVertical) {
                         int h = Math.max(1, rootLayout.getHeight());
@@ -5085,21 +5118,24 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                             int pct = Math.round(nb * 100);
                             showSwipeOsd(true, nb, pct);
                         } else {
-                            int maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-                            int rawVol = Math.round(startVolume + delta * maxVol);
+                            int maxVol = Math.max(1, audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
                             UniversalPlayer mp = activePlayer();
-                            if (rawVol <= maxVol || mp == null || !mp.isUsingVlc()) {
-                                int nv = Math.max(0, Math.min(maxVol, rawVol));
+                            boolean canBoost = (mp != null && mp.isUsingVlc());
+                            float basePct = (startVolume >= maxVol && canBoost && swipingVolBoostPct > 100)
+                                    ? swipingVolBoostPct
+                                    : (startVolume * 100f) / maxVol;
+                            float maxPct = canBoost ? 200f : 100f;
+                            int targetPct = Math.max(0, Math.min(Math.round(maxPct), Math.round(basePct + delta * 140f)));
+                            if (targetPct <= 100) {
+                                int nv = Math.max(0, Math.min(maxVol, Math.round((targetPct / 100f) * maxVol)));
                                 audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, nv, 0);
-                                if (mp != null) mp.setSoftwareVolumePercent(100);
-                                int pct = maxVol > 0 ? Math.round((nv * 100f) / maxVol) : 0;
-                                float frac = maxVol > 0 ? (nv / (float) maxVol) : 0f;
-                                showSwipeOsd(false, frac, pct);
+                                if (canBoost) mp.setSoftwareVolumePercent(100);
+                                float frac = nv / (float) maxVol;
+                                showSwipeOsd(false, frac, Math.round(frac * 100f));
                             } else {
                                 audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, maxVol, 0);
-                                int extraPct = Math.min(200, 100 + Math.round(((rawVol - maxVol) / (float) Math.max(1, maxVol)) * 100f));
-                                mp.setSoftwareVolumePercent(extraPct);
-                                showSwipeOsd(false, 1.0f, extraPct);
+                                mp.setSoftwareVolumePercent(targetPct);
+                                showSwipeOsd(false, 1.0f, targetPct);
                             }
                         }
                     }
@@ -5152,7 +5188,19 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private void showHud(String text) {
         if (isInPipMode()) return;
         gestureHudTv.setText(text);
-        gestureHudTv.setVisibility(View.VISIBLE);
+        gestureHudTv.animate().cancel();
+        if (gestureHudTv.getVisibility() != View.VISIBLE) {
+            gestureHudTv.setAlpha(0f);
+            gestureHudTv.setScaleX(0.92f);
+            gestureHudTv.setScaleY(0.92f);
+            gestureHudTv.setVisibility(View.VISIBLE);
+            gestureHudTv.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(140)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        } else {
+            gestureHudTv.setAlpha(1f);
+            gestureHudTv.setScaleX(1f);
+            gestureHudTv.setScaleY(1f);
+        }
         handler.removeCallbacks(hideHudRunnable);
         handler.postDelayed(hideHudRunnable, 950);
     }
@@ -5199,14 +5247,15 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         atmosBadgeTv.setText(iconOnlyHdr ? "◎" : fullAtmosLabel);
         eng.applySpeakerBalance(activePlayer());
         if (on) {
-            int endCol = UiHelper.blendColor(UiHelper.ACCENT, UiHelper.PURPLE, 0.45f);
-            atmosBadgeTv.setTextColor(UiHelper.contrastTextOn(UiHelper.blendColor(UiHelper.ACCENT, endCol, 0.5f)));
-            atmosBadgeTv.setBackground(UiHelper.makeGradientPill(
-                    this, UiHelper.ACCENT, endCol, UiHelper.withAlpha(Color.WHITE, 90), 14));
+            atmosBadgeTv.setTextColor(Color.parseColor("#0A0A0D"));
+            android.graphics.drawable.GradientDrawable onBg = new android.graphics.drawable.GradientDrawable();
+            onBg.setColor(Color.argb(236, 241, 245, 249));
+            onBg.setCornerRadius(UiHelper.dp(this, 14));
+            atmosBadgeTv.setBackground(UiHelper.wrapRipple(this, onBg, 14));
         } else {
             atmosBadgeTv.setTextColor(Color.parseColor("#CBD5E1"));
             atmosBadgeTv.setBackground(UiHelper.borderedRectPx(
-                    this, Color.parseColor("#1D2436"), UiHelper.BORDER_SUBTLE, 1, 14));
+                    this, Color.argb(180, 20, 21, 26), Color.argb(46, 255, 255, 255), 1, 14));
         }
 
         int step = settings.getSeekStepSec();
@@ -5720,6 +5769,33 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 if (httpLive) {
                     requestAudioFocus();
                     p.start();
+                    if (settings != null && settings.isPrefetchNextChannel() && queueUris.size() > 1) {
+                        final int nextIdx = (currentIndex + 1) % queueUris.size();
+                        final String nextUrl = queueUris.get(nextIdx);
+                        if (nextUrl != null && UniversalPlayer.isHttpStream(nextUrl)) {
+                            handler.postDelayed(new Runnable() {
+                                @Override public void run() {
+                                    if (isFinishing() || isDestroyed() || !settings.isPrefetchNextChannel()) return;
+                                    new Thread(new Runnable() {
+                                        @Override public void run() {
+                                            java.net.HttpURLConnection conn = null;
+                                            try {
+                                                conn = (java.net.HttpURLConnection) new java.net.URL(nextUrl).openConnection();
+                                                conn.setRequestMethod("HEAD");
+                                                conn.setConnectTimeout(2500);
+                                                conn.setReadTimeout(2500);
+                                                conn.setRequestProperty("User-Agent", IptvStore.DEFAULT_STREAM_UA);
+                                                conn.getResponseCode();
+                                            } catch (Throwable ignored) {
+                                            } finally {
+                                                if (conn != null) try { conn.disconnect(); } catch (Throwable ignored) {}
+                                            }
+                                        }
+                                    }, "iPlayPrefetch").start();
+                                }
+                            }, 3500L);
+                        }
+                    }
                     // Warm the quality menu after playback is already running, so the tiny
                     // master-playlist fetch never competes with the first live frames.
                     handler.postDelayed(new Runnable() {
@@ -6017,7 +6093,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 + "\nType: " + (isCurrentIptvStream() ? "Live IPTV Stream" : "Video File")
                 + "\nResolution: " + resStr
                 + "\nAspect Ratio: " + ASPECT_LABELS[aspectMode] + (videoZoom > 1.02f ? (" (" + String.format(Locale.US, "%.2fx Zoom", videoZoom) + ")") : "")
-                + "\nDecoder: " + engineName + ("VLC".equalsIgnoreCase(engineName) ? " (LibVLC FFmpeg)" : " (Android Hardware)")
+                + "\nDecoder: " + engineName + ((mp != null && mp.isUsingVlc()) ? " (LibVLC FFmpeg)" : " (Android Hardware)")
                 + "\nSpeed / Pitch: " + SPEEDS[speedIndex] + "x  /  " + String.format(Locale.US, "%.2fx", currentPitch)
                 + "\nDuration: " + durStr
                 + "\nAudio Route: " + route.shortBadge
@@ -8876,6 +8952,11 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             castManager.release();
             castManager = null;
         }
+        if (lastBlurredBmp != null && !lastBlurredBmp.isRecycled()) {
+            try { lastBlurredBmp.recycle(); } catch (Throwable ignored) {}
+        }
+        lastBlurredBmp = null;
+        lastBlurredSrc = null;
         super.onDestroy();
     }
 
@@ -9076,6 +9157,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         private final RectF arcRect = new RectF();
         private final Path trackPath = new Path();
         private final Path speakerPath = new Path();
+        private int lastGradStateKey = -1;
 
         SwipeOsdView(Context ctx) {
             super(ctx);
@@ -9165,9 +9247,11 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
             if (level > 0.005f) {
                 int ih = (int) h;
-                if (gradHeight != ih || gradBrightness != isBrightness) {
+                int stateKey = (isBrightness ? 2 : 0) | (isBoost ? 1 : 0);
+                if (gradHeight != ih || gradBrightness != (stateKey != 0) || (lastGradStateKey != stateKey)) {
                     gradHeight = ih;
-                    gradBrightness = isBrightness;
+                    gradBrightness = (stateKey != 0);
+                    lastGradStateKey = stateKey;
                     int cBottom = isBrightness ? Color.parseColor("#EA580C") : Color.parseColor("#0284C7");
                     int cTop = isBrightness ? Color.parseColor("#FDE047")
                             : (isBoost ? Color.parseColor("#F0ABFC") : Color.parseColor("#67E8F9"));
@@ -9404,7 +9488,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
             if (dtsxProActive || visStyle == 8) {
                 drawDtsxProSpeakerField(canvas, cx, cy, artRadius, w, h);
-                if (playing && isAttachedToWindow() && getVisibility() == View.VISIBLE) postInvalidateDelayed(33);
+                if (playing && isAttachedToWindow() && getVisibility() == View.VISIBLE) postInvalidateOnAnimation();
                 return;
             }
 
@@ -9446,7 +9530,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 nodePaint.setColor(glowCol);
                 canvas.drawCircle(pivX, pivY, dp(5.5f), nodePaint);
                 canvas.drawCircle(tipX, tipY, dp(3.5f), nodePaint);
-                if (playing && isAttachedToWindow() && getVisibility() == View.VISIBLE) postInvalidateDelayed(33);
+                if (playing && isAttachedToWindow() && getVisibility() == View.VISIBLE) postInvalidateOnAnimation();
                 return;
             }
 
@@ -9468,7 +9552,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     canvas.drawLine(cx + xOff, cy - halfH, cx + xOff, cy + halfH, barPaint);
                 }
                 barPaint.setStrokeWidth(dp(2.5f));
-                if (playing && isAttachedToWindow() && getVisibility() == View.VISIBLE) postInvalidateDelayed(33);
+                if (playing && isAttachedToWindow() && getVisibility() == View.VISIBLE) postInvalidateOnAnimation();
                 return;
             }
 
@@ -9496,7 +9580,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     canvas.drawOval(ovalRect, ringPaint);
                     canvas.restore();
                 }
-                if (playing && isAttachedToWindow() && getVisibility() == View.VISIBLE) postInvalidateDelayed(33);
+                if (playing && isAttachedToWindow() && getVisibility() == View.VISIBLE) postInvalidateOnAnimation();
                 return;
             }
 
@@ -9533,7 +9617,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     canvas.drawLine(cx + (float) Math.cos(a) * r0, cy + (float) Math.sin(a) * r0,
                             cx + (float) Math.cos(a) * r1, cy + (float) Math.sin(a) * r1, beamPaint);
                 }
-                if (playing && isAttachedToWindow() && getVisibility() == View.VISIBLE) postInvalidateDelayed(33);
+                if (playing && isAttachedToWindow() && getVisibility() == View.VISIBLE) postInvalidateOnAnimation();
                 return;
             }
 
@@ -9560,7 +9644,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                             Color.red(tc), Color.green(tc), Color.blue(tc)));
                     canvas.drawPath(polyPath, ringPaint);
                 }
-                if (playing && isAttachedToWindow() && getVisibility() == View.VISIBLE) postInvalidateDelayed(33);
+                if (playing && isAttachedToWindow() && getVisibility() == View.VISIBLE) postInvalidateOnAnimation();
                 return;
             }
 
@@ -9577,7 +9661,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             }
 
             if (visStyle == 2) {
-                if (playing && isAttachedToWindow() && getVisibility() == View.VISIBLE) postInvalidateDelayed(33);
+                if (playing && isAttachedToWindow() && getVisibility() == View.VISIBLE) postInvalidateOnAnimation();
                 return;
             }
 
@@ -9623,7 +9707,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             }
 
             if (playing && isAttachedToWindow() && getVisibility() == View.VISIBLE) {
-                postInvalidateDelayed(33);
+                postInvalidateOnAnimation();
             }
         }
 
@@ -10010,7 +10094,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             }
 
             if (playing && isAttachedToWindow() && getVisibility() == View.VISIBLE) {
-                postInvalidateDelayed(33);
+                postInvalidateOnAnimation();
             }
             if (timelineStyle != 6) {
                 drawVirtualPlayhead(canvas, padH + fraction * trackW, cy);

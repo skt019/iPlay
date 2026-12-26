@@ -120,12 +120,13 @@ public final class UpdateChecker {
         if (now - installRefMs < POST_INSTALL_GRACE_MS) return;
         if (now - settings.getLastAutoUpdateCheckMs() < AUTO_CHECK_COOLDOWN_MS) return;
 
-        settings.setLastAutoUpdateCheckMs(now);
         checkForUpdates(activity, false);
     }
 
     public static void checkForUpdates(final Activity activity, final boolean manual) {
         if (activity == null) return;
+        final java.lang.ref.WeakReference<Activity> actRef = new java.lang.ref.WeakReference<>(activity);
+        final Context appCtx = activity.getApplicationContext();
         final Handler handler = new Handler(Looper.getMainLooper());
         final boolean isTv = isTvDevice(activity);
         if (manual) {
@@ -136,41 +137,54 @@ public final class UpdateChecker {
         new Thread(new Runnable() {
             @Override
             public void run() {
-                final String localVer = getInstalledVersionName(activity);
+                final String localVer = getInstalledVersionName(appCtx);
                 final ReleaseInfo latest = fetchLatestRelease(isTv);
+                if (latest != null) {
+                    new SettingsStore(appCtx).setLastAutoUpdateCheckMs(System.currentTimeMillis());
+                }
                 handler.post(new Runnable() {
                     @Override
                     public void run() {
-                        if (activity.isFinishing() || activity.isDestroyed()) return;
+                        Activity act = actRef.get();
+                        if (act == null || act.isFinishing() || act.isDestroyed()) return;
                         if (latest == null) {
                             if (manual) {
-                                Toast.makeText(activity,
+                                Toast.makeText(act,
                                         "Could not reach GitHub right now", Toast.LENGTH_SHORT).show();
                             }
                             return;
                         }
-                        if (compareVersions(latest.versionName, localVer) > 0
-                                && latest.apkUrl != null && !latest.apkUrl.isEmpty()) {
-                            showUpdateDialog(activity, localVer, latest);
+                        if (compareVersions(latest.versionName, localVer) > 0) {
+                            if (latest.apkUrl != null && !latest.apkUrl.isEmpty()) {
+                                showUpdateDialog(act, localVer, latest);
+                            } else if (manual) {
+                                Toast.makeText(act,
+                                        "Update v" + latest.versionName + " found — APK for this edition not uploaded yet.",
+                                        Toast.LENGTH_LONG).show();
+                            }
                         } else if (manual) {
-                            Toast.makeText(activity,
-                                    getEditionName(activity) + " v" + localVer + " is already up to date!",
+                            Toast.makeText(act,
+                                    getEditionName(act) + " v" + localVer + " is already up to date!",
                                     Toast.LENGTH_SHORT).show();
                         }
                     }
                 });
             }
-        }).start();
+        }, "iPlayUpdateCheck").start();
     }
 
-    public static String getInstalledVersionName(Activity activity) {
+    public static String getInstalledVersionName(Context ctx) {
         try {
-            PackageInfo pi = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0);
+            PackageInfo pi = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
             if (pi != null && pi.versionName != null && !pi.versionName.isEmpty()) {
                 return pi.versionName;
             }
         } catch (Throwable ignored) {}
-        return "3.7";
+        return "12.0.0";
+    }
+
+    public static String getInstalledVersionName(Activity activity) {
+        return getInstalledVersionName((Context) activity);
     }
 
     private static ReleaseInfo fetchLatestRelease(boolean isTv) {
@@ -186,11 +200,14 @@ public final class UpdateChecker {
             int code = conn.getResponseCode();
             if (code != 200) return null;
 
-            BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
             StringBuilder sb = new StringBuilder();
-            String line;
-            while ((line = br.readLine()) != null) sb.append(line);
-            br.close();
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"))) {
+                String line;
+                while ((line = br.readLine()) != null) {
+                    sb.append(line);
+                    if (sb.length() > 512 * 1024) break;
+                }
+            }
 
             JSONObject obj = new JSONObject(sb.toString());
             if (obj.optBoolean("draft", false)) return null;
@@ -220,7 +237,7 @@ public final class UpdateChecker {
                     String name = a.optString("name", "");
                     String lower = name.toLowerCase(java.util.Locale.US);
                     String dl = a.optString("browser_download_url", "");
-                    if (!lower.endsWith(".apk") || lower.contains("lite") || dl.isEmpty()) continue;
+                    if (!lower.endsWith(".apk") || lower.contains("lite") || !dl.startsWith("https://")) continue;
                     long sz = a.optLong("size", 0L);
                     boolean looksTv = lower.contains("-tv") || lower.contains("_tv");
                     if (looksTv) {
@@ -258,28 +275,37 @@ public final class UpdateChecker {
     private static String cleanVersion(String tag) {
         if (tag == null) return "0";
         String s = tag.trim();
-        while (s.startsWith("v") || s.startsWith("V")) {
+        while (s.startsWith("v") || s.startsWith("V") || s.startsWith(".")) {
             s = s.substring(1).trim();
         }
         return s.isEmpty() ? "0" : s;
     }
 
-    /** Compares dotted/numeric version strings (e.g. "3.7" vs "3.10" -> < 0). */
+    /** Compares dotted/numeric version strings (e.g. "3.7" vs "3.10" -> < 0, "11.6-beta" < "11.6"). */
     public static int compareVersions(String remote, String local) {
-        String[] rp = cleanVersion(remote).split("[^0-9]+");
-        String[] lp = cleanVersion(local).split("[^0-9]+");
+        String rc = cleanVersion(remote);
+        String lc = cleanVersion(local);
+        int rDash = rc.indexOf('-');
+        int lDash = lc.indexOf('-');
+        String rCore = rDash >= 0 ? rc.substring(0, rDash) : rc;
+        String lCore = lDash >= 0 ? lc.substring(0, lDash) : lc;
+        String[] rp = rCore.split("[^0-9]+");
+        String[] lp = lCore.split("[^0-9]+");
         int len = Math.max(rp.length, lp.length);
         for (int i = 0; i < len; i++) {
-            int rv = parsePart(i < rp.length ? rp[i] : "0");
-            int lv = parsePart(i < lp.length ? lp[i] : "0");
-            if (rv != lv) return Integer.compare(rv, lv);
+            long rv = parsePart(i < rp.length ? rp[i] : "0");
+            long lv = parsePart(i < lp.length ? lp[i] : "0");
+            if (rv != lv) return Long.compare(rv, lv);
         }
+        boolean rPre = rDash >= 0;
+        boolean lPre = lDash >= 0;
+        if (rPre != lPre) return rPre ? -1 : 1;
         return 0;
     }
 
-    private static int parsePart(String p) {
-        if (p == null || p.isEmpty()) return 0;
-        try { return Integer.parseInt(p); } catch (Throwable ignored) { return 0; }
+    private static long parsePart(String p) {
+        if (p == null || p.isEmpty()) return 0L;
+        try { return Long.parseLong(p); } catch (Throwable ignored) { return 0L; }
     }
 
     private static void showUpdateDialog(final Activity activity, String localVer, final ReleaseInfo info) {
