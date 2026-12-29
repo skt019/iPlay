@@ -90,10 +90,15 @@ public class PartySyncEngine {
             PartyServer ps = partyServer;
             if (ps != null && ps.isRunning()) {
                 try {
+                    VideoItem cur = getCurrentSong();
                     JSONObject o = new JSONObject();
                     o.put("t", "sync");
                     o.put("token", currentToken);
                     o.put("hostPts", getPositionFrame());
+                    o.put("posMs", getPositionMs());
+                    o.put("durationMs", cur != null ? cur.durationMs : 0);
+                    o.put("clients", ps.getPeerCount());
+                    o.put("max", PartyServer.MAX_DEVICES);
                     o.put("h", System.currentTimeMillis());
                     o.put("playing", isPlaying());
                     ps.broadcastJson(o);
@@ -510,10 +515,15 @@ public class PartySyncEngine {
         PartyServer ps = partyServer;
         if (ps != null && ps.isRunning()) {
             try {
+                VideoItem cur = getCurrentSong();
                 JSONObject o = new JSONObject();
                 o.put("t", "sync");
                 o.put("token", currentToken);
                 o.put("hostPts", getPositionFrame());
+                o.put("posMs", getPositionMs());
+                o.put("durationMs", cur != null ? cur.durationMs : 0);
+                o.put("clients", ps.getPeerCount());
+                o.put("max", PartyServer.MAX_DEVICES);
                 o.put("h", System.currentTimeMillis());
                 o.put("playing", isPlaying());
                 ps.broadcastJson(o);

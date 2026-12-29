@@ -92,6 +92,7 @@ public class PartyServer {
     private volatile boolean running = false;
     private volatile int activePort = Protocol.TCP_PORT;
     private volatile String lastError = "";
+    private byte[] cachedLogoPng;
     private ServerSocket serverSocket;
     private DatagramSocket beaconSendSocket;
     private DatagramSocket probeRecvSocket;
@@ -363,8 +364,8 @@ public class PartyServer {
         }
 
         s.setSoTimeout(0);
-        startPeerLoops(p, dis, null);
         sendWelcome(p);
+        startPeerLoops(p, dis, null);
         log("Connected (app): " + p.name);
     }
 
@@ -427,9 +428,26 @@ public class PartyServer {
                 return;
             }
             s.setSoTimeout(0);
-            startPeerLoops(p, null, bis);
             sendWelcome(p);
+            startPeerLoops(p, null, bis);
             log("Connected (browser): " + p.ip);
+            return;
+        }
+
+        if (path.startsWith("/logo.png") || path.startsWith("/favicon.ico")) {
+            byte[] logo = getLogoPng();
+            if (logo != null && logo.length > 0) {
+                String hdr = "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: " + logo.length
+                        + "\r\nCache-Control: public, max-age=86400\r\nConnection: close\r\n\r\n";
+                s.getOutputStream().write(hdr.getBytes(StandardCharsets.ISO_8859_1));
+                s.getOutputStream().write(logo);
+                s.getOutputStream().flush();
+            } else {
+                String hdr = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+                s.getOutputStream().write(hdr.getBytes(StandardCharsets.ISO_8859_1));
+                s.getOutputStream().flush();
+            }
+            s.close();
             return;
         }
 
@@ -548,11 +566,26 @@ public class PartyServer {
         }
     }
 
+    private byte[] getLogoPng() {
+        if (cachedLogoPng != null) return cachedLogoPng;
+        try (InputStream is = ctx.getAssets().open("iplay_logo.png")) {
+            ByteArrayOutputStream bos = new ByteArrayOutputStream(40960);
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = is.read(buf)) >= 0) bos.write(buf, 0, n);
+            cachedLogoPng = bos.toByteArray();
+            return cachedLogoPng;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
     private void sendWelcome(Peer p) {
         try {
             JSONObject w = new JSONObject();
             w.put("t", "welcome");
             w.put("id", p.id);
+            w.put("clients", getPeerCount());
             w.put("max", MAX_DEVICES);
             w.put("host", hostName);
             w.put("h", System.currentTimeMillis());
