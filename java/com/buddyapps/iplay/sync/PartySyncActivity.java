@@ -857,6 +857,7 @@ public class PartySyncActivity extends Activity {
     }
 
     private void refreshPeers(List<PartyServer.PeerInfo> peers) {
+        if (isFinishing() || isDestroyed()) return;
         if (peersListBox == null || peersHeaderTv == null) return;
         peersHeaderTv.setText("Connected Speakers (" + peers.size() + "/20)");
         peersListBox.removeAllViews();

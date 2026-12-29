@@ -381,9 +381,12 @@ public class PartySyncEngine {
         generation++;
         playing = false;
         paused = false;
+        wallClockActive = false;
         try { if (audioTrack != null) { audioTrack.pause(); audioTrack.flush(); } } catch (Exception ignored) {}
+        abandonHostAudioFocus();
         broadcastPlayState();
         notifyPlayState();
+        PartySyncController.notifyMiniBar();
     }
 
     public void stopAll() {
@@ -504,6 +507,7 @@ public class PartySyncEngine {
         wallClockActive = playNow;
 
         broadcastTrack(item, myToken, startPts, playNow);
+        broadcastPlayState();
         broadcastSyncNow();
 
         final int[] stepState = new int[2];
