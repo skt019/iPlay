@@ -585,17 +585,15 @@ public class PartyClient {
         final int rate = Protocol.SAMPLE_RATE;
         int mode = 0; // 0 = Smooth (Zero Buffering), 1 = Balanced, 2 = Ultra-Low (20-40ms)
         try { mode = new com.buddyapps.iplay.SettingsStore(ctx).getMusicShareBufferMode(); } catch (Throwable ignored) {}
-        final boolean ultraLow = (mode == 2);
+        final boolean ultraLow = false; // Standard media AudioTrack avoids HyperOS/Android crackle & silence bugs
         int minBuf = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT);
-        final int bufBytes = ultraLow
-                ? Math.max(minBuf, rate / 3)
-                : (mode == 1 ? Math.max(minBuf * 2, rate) : Math.max(minBuf * 3, rate * 2));
-        final long TARGET_LATENCY_FRAMES = ultraLow ? 1764L : (mode == 1 ? 3528L : 7056L); // 40ms / 80ms / 160ms
+        final int bufBytes = Math.max(minBuf * 3, rate * 2 * 2); // ~1.0s rock-solid smooth ring buffer
+        final long TARGET_LATENCY_FRAMES = (mode == 2) ? 3528L : (mode == 1 ? 6174L : 11025L); // 80ms / 140ms / 250ms
         final long PREBUFFER_FRAMES = TARGET_LATENCY_FRAMES;
-        final double HARD_JUMP_MS = ultraLow ? 160.0 : (mode == 1 ? 260.0 : 420.0);
-        final long JUMP_COOLDOWN_MS = ultraLow ? 1800L : 2600L;
-        final int MIN_PKTS = ultraLow ? 2 : (mode == 1 ? 3 : 5);
-        final long MAX_WAIT_MS = ultraLow ? 220L : (mode == 1 ? 450L : 850L);
+        final double HARD_JUMP_MS = (mode == 2) ? 450.0 : (mode == 1 ? 650.0 : 900.0);
+        final long JUMP_COOLDOWN_MS = 3500L;
+        final int MIN_PKTS = (mode == 2) ? 3 : (mode == 1 ? 5 : 6);
+        final long MAX_WAIT_MS = (mode == 2) ? 450L : 950L;
         double filteredErrMs = 0.0;
         boolean hasErrFilter = false;
 
@@ -769,14 +767,12 @@ public class PartyClient {
                         Thread.sleep(4);
                         continue;
                     } else {
-                        // Gentle inaudible proportional speed lock (eliminates clicks & buffering!)
+                        // Ultra-gentle inaudible speed lock (NO fast/chipmunk distortion!)
                         int speed100;
-                        if (errMs > 80) speed100 = 96;
-                        else if (errMs > 28) speed100 = 98;
-                        else if (errMs > 10) speed100 = 99;
-                        else if (errMs < -80) speed100 = 104;
-                        else if (errMs < -28) speed100 = 102;
-                        else if (errMs < -10) speed100 = 101;
+                        if (errMs > 120) speed100 = 98;
+                        else if (errMs > 45) speed100 = 99;
+                        else if (errMs < -120) speed100 = 102;
+                        else if (errMs < -45) speed100 = 101;
                         else speed100 = 100;
                         if (speed100 != lastSpeed100) {
                             try {
@@ -784,7 +780,7 @@ public class PartyClient {
                             } catch (Exception ignored) {}
                             lastSpeed100 = speed100;
                         }
-                        locked = Math.abs(errMs) <= (ultraLow ? 45.0 : 85.0);
+                        locked = Math.abs(errMs) <= 120.0;
                     }
                 }
 

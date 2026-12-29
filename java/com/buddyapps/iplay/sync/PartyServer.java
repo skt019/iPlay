@@ -69,7 +69,7 @@ public class PartyServer {
         Socket socket;
         OutputStream out;
         volatile boolean running = true;
-        final ArrayBlockingQueue<byte[]> audioQ = new ArrayBlockingQueue<>(18); // ~835ms smooth cushion, no drops
+        final ArrayBlockingQueue<byte[]> audioQ = new ArrayBlockingQueue<>(24); // ~1.1s smooth cushion
         final LinkedBlockingQueue<byte[]> ctrlQ = new LinkedBlockingQueue<>(256);
         Thread writerThread;
         Thread readerThread;

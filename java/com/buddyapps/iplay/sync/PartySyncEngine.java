@@ -5,12 +5,15 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
 import android.media.AudioFormat;
+import android.media.AudioManager;
 import android.media.AudioRecord;
 import android.media.AudioTrack;
 import android.media.MediaMetadataRetriever;
 import android.media.MediaRecorder;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -70,12 +73,17 @@ public class PartySyncEngine {
 
     private final Object trackLock = new Object();
     private AudioTrack audioTrack;
+    private AudioManager audioManager;
+    private AudioFocusRequest focusRequest;
     private volatile long trackStartPts = 0;
     private volatile long lastDecodedPts = 0;
     private volatile int lastDecodedFrames = 0;
+    private volatile long wallAnchorNs = 0;
+    private volatile long wallAnchorPts = 0;
+    private volatile boolean wallClockActive = false;
 
     private Thread playbackThread;
-    public volatile float localVolume = 0.85f;
+    public volatile float localVolume = 1.0f;
     private PartyServer partyServer;
     private final Random random = new Random();
 
@@ -103,7 +111,7 @@ public class PartySyncEngine {
                     o.put("playing", isPlaying());
                     ps.broadcastJson(o);
                 } catch (Exception ignored) {}
-                mainHandler.postDelayed(this, 250);
+                mainHandler.postDelayed(this, 500);
             }
         }
     };
@@ -113,7 +121,8 @@ public class PartySyncEngine {
         this.prefs = ctx.getSharedPreferences("iplay_sync_prefs", Context.MODE_PRIVATE);
         this.shuffle = prefs.getBoolean("shuffle", false);
         this.repeatMode = prefs.getInt("repeat", 1);
-        this.localVolume = prefs.getFloat("local_vol", 0.85f);
+        this.localVolume = prefs.getFloat("local_vol", 1.0f);
+        if (this.localVolume < 0.1f) this.localVolume = 1.0f;
         this.eq.enabled = prefs.getBoolean("eq_enabled", false);
         int preset = prefs.getInt("eq_preset", 0);
         if (preset >= 0 && preset < EqualizerDsp.PRESETS.length) eq.setPreset(preset);
@@ -156,15 +165,53 @@ public class PartySyncEngine {
         return (long) (getPositionFrame() / 44.1);
     }
 
+    private void requestHostAudioFocus() {
+        try {
+            if (audioManager == null) audioManager = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+            if (audioManager == null) return;
+            if (Build.VERSION.SDK_INT >= 26) {
+                if (focusRequest == null) {
+                    focusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                            .setAudioAttributes(new AudioAttributes.Builder()
+                                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                                    .build())
+                            .build();
+                }
+                audioManager.requestAudioFocus(focusRequest);
+            } else {
+                audioManager.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void abandonHostAudioFocus() {
+        try {
+            if (audioManager != null && Build.VERSION.SDK_INT >= 26 && focusRequest != null) {
+                audioManager.abandonAudioFocusRequest(focusRequest);
+            }
+        } catch (Throwable ignored) {}
+    }
+
     public long getPositionFrame() {
         AudioTrack at = audioTrack;
-        if (at == null) return trackStartPts;
-        try {
-            long head = at.getPlaybackHeadPosition() & 0xFFFFFFFFL;
-            return trackStartPts + head;
-        } catch (Exception e) {
-            return trackStartPts;
+        long headPts = trackStartPts;
+        if (at != null) {
+            try {
+                long head = at.getPlaybackHeadPosition() & 0xFFFFFFFFL;
+                headPts = trackStartPts + head;
+            } catch (Exception ignored) {}
         }
+        if (wallClockActive && isPlaying() && wallAnchorNs > 0) {
+            long elapsedNs = Math.max(0L, System.nanoTime() - wallAnchorNs);
+            long wallPts = wallAnchorPts + (elapsedNs * Protocol.SAMPLE_RATE) / 1_000_000_000L;
+            // Prefer AudioTrack head when advancing normally; fall back to wall clock if stuck at 0
+            if (headPts > trackStartPts + 441L && Math.abs(headPts - wallPts) < 44100L) {
+                return headPts;
+            }
+            return wallPts;
+        }
+        return headPts;
     }
 
     public void setQueue(List<VideoItem> newQueue, int startIndex, long startPosMs, boolean playNow) {
@@ -209,7 +256,12 @@ public class PartySyncEngine {
     public void pause() {
         if (!playing || paused) return;
         paused = true;
+        // Snapshot exact current frame before stopping clock
+        long snap = getPositionFrame();
+        trackStartPts = snap;
+        wallClockActive = false;
         try { if (audioTrack != null) audioTrack.pause(); } catch (Exception ignored) {}
+        abandonHostAudioFocus();
         broadcastPlayState();
         notifyPlayState();
         PartySyncService.updateNotification(ctx);
@@ -335,6 +387,7 @@ public class PartySyncEngine {
         generation++;
         playing = false;
         paused = false;
+        wallClockActive = false;
         AudioTrack old;
         synchronized (trackLock) {
             old = audioTrack;
@@ -345,6 +398,7 @@ public class PartySyncEngine {
             try { old.flush(); } catch (Exception ignored) {}
             try { old.release(); } catch (Exception ignored) {}
         }
+        abandonHostAudioFocus();
         broadcastPlayState();
         notifyPlayState();
         PartySyncController.notifyMiniBar();
@@ -409,10 +463,12 @@ public class PartySyncEngine {
         paused = !playNow;
         eq.resetState();
         resolveMissingDurationAsync(item, myGen);
+        if (playNow) requestHostAudioFocus();
 
         int minBuf = AudioTrack.getMinBufferSize(Protocol.SAMPLE_RATE,
                 AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT);
-        int bufBytes = Math.max(minBuf, 44100 / 2);
+        // Generous standard media buffer (~0.5s - 1.0s) for glitch-free sound on ALL phones (no LOW_LATENCY silence bug!)
+        int bufBytes = Math.max(minBuf * 2, Protocol.SAMPLE_RATE * 2 * 2);
 
         final AudioTrack myTrack;
         AudioTrack built = null;
@@ -429,30 +485,58 @@ public class PartySyncEngine {
                             .build())
                     .setBufferSizeInBytes(bufBytes)
                     .setTransferMode(AudioTrack.MODE_STREAM);
-            if (android.os.Build.VERSION.SDK_INT >= 26) {
-                tb.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY);
-            }
             built = tb.build();
-            built.setVolume(localVolume);
+            if (built.getState() != AudioTrack.STATE_INITIALIZED) {
+                try { built.release(); } catch (Exception ignored) {}
+                built = null;
+            } else {
+                built.setVolume(localVolume);
+            }
         } catch (Exception ignored) {}
         myTrack = built;
         synchronized (trackLock) {
             audioTrack = myTrack;
         }
 
+        wallAnchorPts = startPts;
+        wallAnchorNs = System.nanoTime();
+        wallClockActive = playNow;
+
         broadcastTrack(item, myToken, startPts, playNow);
         broadcastSyncNow();
 
         final int[] stepState = new int[2];
         playbackThread = new Thread(() -> {
-            if (myTrack != null && playNow && myGen == generation) {
-                try { myTrack.play(); } catch (Exception ignored) {}
-            }
+            final boolean[] startedPlay = {false};
+            final long[] paceStartNs = {0L};
+            final long[] paceStartPts = {startPts};
+            boolean trackHealthy = (myTrack != null);
 
             boolean completed = AudioDecoder.decode(ctx, item, startMs, chunk -> {
                 if (myGen != generation) return false;
                 while (paused && myGen == generation) {
-                    try { Thread.sleep(40); } catch (InterruptedException e) { return false; }
+                    paceStartNs[0] = 0L; // Reset wall-clock pacer across pauses
+                    try { Thread.sleep(30); } catch (InterruptedException e) { return false; }
+                }
+                if (myGen != generation) return false;
+
+                if (paceStartNs[0] == 0L) {
+                    paceStartNs[0] = System.nanoTime();
+                    paceStartPts[0] = chunk.ptsFrame;
+                    wallAnchorNs = paceStartNs[0];
+                    wallAnchorPts = chunk.ptsFrame;
+                    wallClockActive = true;
+                }
+
+                // HARD REAL-TIME PACER: NEVER decode or broadcast faster than 1.000x real time
+                // (allows at most 160ms pre-buffer cushion ahead of wall clock so receivers stay smooth)
+                long emittedFrames = Math.max(0L, chunk.ptsFrame - paceStartPts[0]);
+                long dueNs = paceStartNs[0] + (emittedFrames * 1_000_000_000L) / Protocol.SAMPLE_RATE - 160_000_000L;
+                long waitNs = dueNs - System.nanoTime();
+                while (waitNs > 2_000_000L && myGen == generation && !paused) {
+                    long ms = Math.min(25L, waitNs / 1_000_000L);
+                    try { Thread.sleep(Math.max(1L, ms)); } catch (InterruptedException e) { return false; }
+                    waitNs = dueNs - System.nanoTime();
                 }
                 if (myGen != generation) return false;
 
@@ -461,19 +545,14 @@ public class PartySyncEngine {
                 lastDecodedPts = chunk.ptsFrame;
                 lastDecodedFrames = chunk.frames;
 
-                PartyServer ps = partyServer;
-                if (ps != null && ps.isRunning()) {
-                    ps.broadcastAudio(chunk.ptsFrame, chunk.frames, chunk.pcm, stepState, myToken);
-                }
-
-                if (myTrack != null) {
+                // Write to host AudioTrack FIRST so host phone ALWAYS plays cleanly in sync
+                if (myTrack != null && myGen == generation) {
                     try {
                         int written = 0;
                         int totalShorts = chunk.frames * 2;
-                        while (written < totalShorts) {
-                            if (myGen != generation) return false;
+                        while (written < totalShorts && myGen == generation) {
                             if (paused) {
-                                Thread.sleep(40);
+                                Thread.sleep(30);
                                 continue;
                             }
                             int w;
@@ -481,22 +560,35 @@ public class PartySyncEngine {
                                 if (audioTrack != myTrack || myGen != generation) return false;
                                 w = myTrack.write(chunk.pcm, written, totalShorts - written, AudioTrack.WRITE_NON_BLOCKING);
                             }
-                            if (w < 0) break;
+                            if (w < 0) {
+                                // Track errored — fall back to wall-clock pacing so receivers never fast-forward!
+                                break;
+                            }
                             if (w == 0) {
-                                Thread.sleep(10);
+                                if (!startedPlay[0] && playNow) {
+                                    try { myTrack.play(); startedPlay[0] = true; } catch (Exception ignored) {}
+                                }
+                                Thread.sleep(8);
                                 continue;
                             }
                             written += w;
+                            if (!startedPlay[0] && playNow) {
+                                try { myTrack.play(); startedPlay[0] = true; } catch (Exception ignored) {}
+                            }
                         }
-                    } catch (Exception e) {
-                        return false;
-                    }
+                    } catch (Exception ignored) {}
+                }
+
+                // Now broadcast paced chunk to all connected Android & browser speakers
+                PartyServer ps = partyServer;
+                if (ps != null && ps.isRunning() && myGen == generation) {
+                    ps.broadcastAudio(chunk.ptsFrame, chunk.frames, chunk.pcm, stepState, myToken);
                 }
                 return myGen == generation;
             });
 
             if (completed && myGen == generation) {
-                try { Thread.sleep(450); } catch (InterruptedException ignored) {}
+                try { Thread.sleep(600); } catch (InterruptedException ignored) {}
                 if (myGen == generation) {
                     mainHandler.post(() -> {
                         if (myGen == generation) handleTrackEnded();

@@ -206,7 +206,7 @@ public class WebPage {
         "var rttSamples=[],clockOffset=0,lastSyncHostPts=0,lastSyncH=0,syncPlaying=false,lastMicTime=0,filteredErr=0,hasErr=false,curRate=1.0;" +
         "var lastTrackPts=0,curTitle='',curArtist='',hostLabel='iPlay Host',durMs=0,lastPosMs=0,lastPosAt=0;" +
         "var SR=44100,wakeLock=null,kaAudio=null,lastDriftFix=0,lastToastT=null,vizMode=0;" +
-        "var PROFILES={0:{pre:4,sec:0.12,ahead:0.95,jump:420,cd:3000,lbl:'Smooth'},1:{pre:3,sec:0.08,ahead:0.65,jump:260,cd:2200,lbl:'Balanced'},2:{pre:2,sec:0.04,ahead:0.42,jump:160,cd:1600,lbl:'Fast'}};" +
+        "var PROFILES={0:{pre:6,sec:0.18,ahead:1.2,jump:850,cd:3500,lbl:'Smooth'},1:{pre:4,sec:0.12,ahead:0.85,jump:600,cd:3000,lbl:'Balanced'},2:{pre:3,sec:0.07,ahead:0.55,jump:400,cd:2500,lbl:'Fast'}};" +
         "var profIdx=0,P=PROFILES[0];" +
         "function setProf(i){profIdx=i;P=PROFILES[i];document.getElementById('mSmooth').className=i===0?'on':'';document.getElementById('mBal').className=i===1?'on':'';document.getElementById('mFast').className=i===2?'on':'';showToast(P.lbl+' buffer active');if(enabled&&playing)restartScheduling(lastSyncHostPts||lastTrackPts);}" +
         "document.getElementById('mSmooth').onclick=function(){setProf(0);};" +
@@ -260,8 +260,8 @@ public class WebPage {
         "function prunePlayed(){if(buffering||token<0||!ctx)return;var ep=estPlayPts();var ks=Object.keys(chunks).map(Number);for(var i=0;i<ks.length;i++){var c=chunks[ks[i]];if(c&&c.pts+c.frames<=ep-4096)delete chunks[ks[i]];}for(var j=sources.length-1;j>=0;j--){if(sources[j]._endT&&sources[j]._endT<ctxNow()-0.8)sources.splice(j,1);}}" +
         "function driftCheck(){if(buffering||!lastSyncH||!syncPlaying||token<0||!ctx)return;var now=Date.now();var expPts=lastSyncHostPts+((now+clockOffset-lastSyncH)*44.1);var raw=(estPlayPts()-expPts)/44.1;" +
         "if(!hasErr){filteredErr=raw;hasErr=true;}else{filteredErr=filteredErr*0.72+raw*0.28;}var errMs=filteredErr;updateLatUi(errMs);" +
-        "if(errMs>85)curRate=0.975;else if(errMs>30)curRate=0.99;else if(errMs<-85)curRate=1.025;else if(errMs<-30)curRate=1.01;else curRate=1.0;" +
-        "if(Date.now()-lastMicTime>=750)setBadge((Math.abs(errMs)<=90?'SMOOTH LOCK':'SYNCING')+' \u2022 '+P.lbl,Math.abs(errMs)<=90?'live':'');" +
+        "if(errMs>120)curRate=0.985;else if(errMs>45)curRate=0.992;else if(errMs<-120)curRate=1.015;else if(errMs<-45)curRate=1.008;else curRate=1.0;" +
+        "if(Date.now()-lastMicTime>=750)setBadge((Math.abs(errMs)<=120?'SMOOTH LOCK':'SYNCING')+' \u2022 '+P.lbl,Math.abs(errMs)<=120?'live':'');" +
         "if(now-lastDriftFix<P.cd)return;if(Math.abs(raw)>P.jump){lastDriftFix=now;stopAll();nextPts=expPts+Math.round(P.sec*SR);lastTrackPts=nextPts;startPts=nextPts;startCtxTime=ctxNow()+P.sec;hasErr=false;}}" +
         "function scheduleLoop(){if(!ctx||!enabled||!playing||token<0)return;prunePlayed();driftCheck();" +
         "if(buffering){var count=0,keys=[];for(var k in chunks){keys.push(+k);count++;}keys.sort(function(a,b){return a-b;});" +
