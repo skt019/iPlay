@@ -1352,6 +1352,30 @@ public class MainActivity extends Activity {
         miniPlayerBar.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 7),
                 UiHelper.dp(this, 8), UiHelper.dp(this, 7));
         miniPlayerBar.setVisibility(View.GONE);
+        final float[] miniDrag = new float[3]; // [downX, downY, triggered]
+        final int miniTouchSlop = android.view.ViewConfiguration.get(this).getScaledTouchSlop();
+        miniPlayerBar.setOnTouchListener(new View.OnTouchListener() {
+            @Override public boolean onTouch(View v, MotionEvent ev) {
+                if (settings == null || !settings.isMusicVerticalGesturesEnabled()) return false;
+                int a = ev.getActionMasked();
+                if (a == MotionEvent.ACTION_DOWN) {
+                    miniDrag[0] = ev.getRawX();
+                    miniDrag[1] = ev.getRawY();
+                    miniDrag[2] = 0f;
+                    return false;
+                } else if (a == MotionEvent.ACTION_MOVE && miniDrag[2] == 0f) {
+                    float dx = Math.abs(ev.getRawX() - miniDrag[0]);
+                    float dy = miniDrag[1] - ev.getRawY();
+                    if (dy > Math.max(UiHelper.dp(MainActivity.this, 24), miniTouchSlop) && dy > dx * 1.25f) {
+                        miniDrag[2] = 1f;
+                        v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+                        v.performClick();
+                        return true;
+                    }
+                }
+                return false;
+            }
+        });
         miniPlayerBar.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 MusicPlaybackService svc = MusicPlaybackService.getInstance();
@@ -1368,6 +1392,7 @@ public class MainActivity extends Activity {
                 Intent i = new Intent(MainActivity.this, PlayerActivity.class);
                 i.putExtra(PlayerActivity.EXTRA_RECONNECT_SERVICE, true);
                 startActivity(i);
+                overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
             }
         });
 

@@ -620,6 +620,11 @@ public class SettingsActivity extends Activity {
                     settings.isMusicSwipeTrackEnabled(), new SwitchCb() {
                         @Override public void onToggle(boolean on) { settings.setMusicSwipeTrackEnabled(on); }
                     });
+            addSwitchRow("Music Swipe Up/Down Gestures",
+                    "Swipe up on Mini Player to expand, swipe up on Music Player for Queue, and swipe down to minimize",
+                    settings.isMusicVerticalGesturesEnabled(), new SwitchCb() {
+                        @Override public void onToggle(boolean on) { settings.setMusicVerticalGesturesEnabled(on); }
+                    });
             addSwitchRow("CoverFlow Drag-to-Switch",
                     "Drag horizontally on the 3-deck CoverFlow carousel to preview and switch tracks",
                     settings.isCoverFlowDragEnabled(), new SwitchCb() {

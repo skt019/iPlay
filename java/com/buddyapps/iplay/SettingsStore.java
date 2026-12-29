@@ -846,6 +846,14 @@ public class SettingsStore {
         prefs.edit().putBoolean("coverflow_carousel", on).apply();
     }
 
+    /** #58: Swipe up/down gestures on Mini Player & Full Audio Player. */
+    public boolean isMusicVerticalGesturesEnabled() {
+        return prefs.getBoolean("music_vertical_gestures", true);
+    }
+    public void setMusicVerticalGesturesEnabled(boolean on) {
+        prefs.edit().putBoolean("music_vertical_gestures", on).apply();
+    }
+
     /** #51: Interactive horizontal drag-to-switch on CoverFlow deck. */
     public boolean isCoverFlowDragEnabled() {
         return prefs.getBoolean("coverflow_drag_enabled", true);

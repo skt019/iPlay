@@ -94,7 +94,12 @@ with zipfile.ZipFile(src) as zin, zipfile.ZipFile(dst, "w") as zout:
 EOF
 
 echo "5/5 Sign"
-if [ ! -f "$KEYDIR/apps.jks" ]; then
+if [ -n "${IPLAY_KEYSTORE_B64:-}" ] && [ -n "${IPLAY_KEYSTORE_PASS:-}" ]; then
+  mkdir -p "$KEYDIR"; chmod 700 "$KEYDIR"
+  printf '%s' "$IPLAY_KEYSTORE_B64" | base64 -d > "$KEYDIR/apps.jks"
+  printf '%s' "$IPLAY_KEYSTORE_PASS" > "$KEYDIR/password"
+  chmod 600 "$KEYDIR/apps.jks" "$KEYDIR/password"
+elif [ ! -f "$KEYDIR/apps.jks" ]; then
   mkdir -p "$KEYDIR"; chmod 700 "$KEYDIR"
   head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 24 > "$KEYDIR/password"
   chmod 600 "$KEYDIR/password"

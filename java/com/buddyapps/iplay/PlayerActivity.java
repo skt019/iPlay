@@ -1424,8 +1424,12 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicCardView = new FrameLayout(this) {
             private float downX = 0f;
             private float downY = 0f;
+            private float rawDownX = 0f;
+            private float rawDownY = 0f;
             private boolean swipingTrack = false;
+            private boolean swipingVerticalMusic = false;
             private boolean skipSwipeCheck = false;
+            private boolean skipVerticalCheck = false;
 
             private boolean isInsideView(View child, float rawX, float rawY) {
                 if (child == null || child.getVisibility() != View.VISIBLE) return false;
@@ -1437,44 +1441,74 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
             @Override
             public boolean onInterceptTouchEvent(MotionEvent ev) {
-                if (!settings.isMusicSwipeTrackEnabled() || !isCurrentAudio()) {
+                if (!isCurrentAudio()) {
+                    return super.onInterceptTouchEvent(ev);
+                }
+                boolean horizOn = settings.isMusicSwipeTrackEnabled();
+                boolean vertOn = settings.isMusicVerticalGesturesEnabled();
+                if (!horizOn && !vertOn) {
                     return super.onInterceptTouchEvent(ev);
                 }
                 int act = ev.getActionMasked();
                 if (act == MotionEvent.ACTION_DOWN) {
                     downX = ev.getX();
                     downY = ev.getY();
+                    rawDownX = ev.getRawX();
+                    rawDownY = ev.getRawY();
                     swipingTrack = false;
-                    float rx = ev.getRawX();
-                    float ry = ev.getRawY();
-                    skipSwipeCheck = isInsideView(musicWaveSeekBar, rx, ry)
-                            || isInsideView(musicInfoDeck, rx, ry)
-                            || isInsideView(musicProScroll, rx, ry);
-                } else if (act == MotionEvent.ACTION_MOVE && !skipSwipeCheck && ev.getPointerCount() == 1) {
+                    swipingVerticalMusic = false;
+                    boolean inSeek = isInsideView(musicWaveSeekBar, rawDownX, rawDownY);
+                    int edgeGuard = UiHelper.dp(PlayerActivity.this, 24);
+                    boolean nearSideEdge = rawDownX < edgeGuard || rawDownX > (getWidth() - edgeGuard);
+                    skipSwipeCheck = inSeek
+                            || isInsideView(musicInfoDeck, rawDownX, rawDownY)
+                            || isInsideView(musicProScroll, rawDownX, rawDownY);
+                    skipVerticalCheck = inSeek || nearSideEdge
+                            || (overlayContainer != null && overlayContainer.getVisibility() == View.VISIBLE);
+                } else if (act == MotionEvent.ACTION_MOVE && ev.getPointerCount() == 1) {
                     float dx = ev.getX() - downX;
                     float dy = ev.getY() - downY;
-                    if (!swipingTrack && Math.abs(dx) > musicTouchSlop && Math.abs(dx) > Math.abs(dy) * 1.25f) {
+                    if (horizOn && !skipSwipeCheck && !swipingTrack && !swipingVerticalMusic
+                            && Math.abs(dx) > musicTouchSlop && Math.abs(dx) > Math.abs(dy) * 1.25f) {
                         swipingTrack = true;
+                        return true;
+                    }
+                    if (vertOn && !skipVerticalCheck && !swipingTrack && !swipingVerticalMusic
+                            && Math.abs(dy) > Math.max(musicTouchSlop, UiHelper.dp(PlayerActivity.this, 22))
+                            && Math.abs(dy) > Math.abs(dx) * 1.35f) {
+                        swipingVerticalMusic = true;
                         return true;
                     }
                 } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
                     swipingTrack = false;
+                    swipingVerticalMusic = false;
                     skipSwipeCheck = false;
+                    skipVerticalCheck = false;
                 }
                 return super.onInterceptTouchEvent(ev);
             }
 
             @Override
             public boolean onTouchEvent(MotionEvent ev) {
-                if (!settings.isMusicSwipeTrackEnabled() || !isCurrentAudio() || skipSwipeCheck) {
+                if (!isCurrentAudio()) {
+                    return super.onTouchEvent(ev);
+                }
+                boolean horizOn = settings.isMusicSwipeTrackEnabled();
+                boolean vertOn = settings.isMusicVerticalGesturesEnabled();
+                if (!horizOn && !vertOn) {
                     return super.onTouchEvent(ev);
                 }
                 int act = ev.getActionMasked();
                 if (act == MotionEvent.ACTION_MOVE) {
                     float dx = ev.getX() - downX;
                     float dy = ev.getY() - downY;
-                    if (!swipingTrack && Math.abs(dx) > musicTouchSlop && Math.abs(dx) > Math.abs(dy) * 1.25f) {
+                    if (horizOn && !skipSwipeCheck && !swipingTrack && !swipingVerticalMusic
+                            && Math.abs(dx) > musicTouchSlop && Math.abs(dx) > Math.abs(dy) * 1.25f) {
                         swipingTrack = true;
+                    } else if (vertOn && !skipVerticalCheck && !swipingTrack && !swipingVerticalMusic
+                            && Math.abs(dy) > Math.max(musicTouchSlop, UiHelper.dp(PlayerActivity.this, 22))
+                            && Math.abs(dy) > Math.abs(dx) * 1.35f) {
+                        swipingVerticalMusic = true;
                     }
                     if (swipingTrack && musicCenterArtCard != null) {
                         musicCenterArtCard.setTranslationX(dx * 0.42f);
@@ -1483,9 +1517,36 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                         float sc = 1f - frac * 0.08f;
                         musicCenterArtCard.setScaleX(sc);
                         musicCenterArtCard.setScaleY(sc);
+                        return true;
                     }
-                    return true;
+                    if (swipingVerticalMusic) {
+                        if (dy > 0) {
+                            musicCardView.setTranslationY(Math.min(dy * 0.45f, UiHelper.dp(PlayerActivity.this, 110)));
+                            musicCardView.setAlpha(Math.max(0.72f, 1f - dy / Math.max(1f, getHeight() * 1.4f)));
+                        }
+                        return true;
+                    }
                 } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
+                    if (swipingVerticalMusic) {
+                        float totalDy = ev.getY() - downY;
+                        float vThresh = Math.max(UiHelper.dp(PlayerActivity.this, 56), getHeight() * 0.085f);
+                        musicCardView.animate().translationY(0f).alpha(1f).setDuration(150).start();
+                        if (act == MotionEvent.ACTION_UP) {
+                            if (totalDy < -vThresh) {
+                                // #58: Swipe UP inside Full Audio Player → open Playback Queue
+                                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                                showQueueOverlay();
+                            } else if (totalDy > vThresh) {
+                                // #58: Swipe DOWN inside Full Audio Player → minimize back to Mini Player / Browser
+                                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                                finish();
+                                overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+                            }
+                        }
+                        swipingVerticalMusic = false;
+                        skipVerticalCheck = false;
+                        return true;
+                    }
                     if (swipingTrack) {
                         float totalDx = ev.getX() - downX;
                         float threshold = Math.max(UiHelper.dp(PlayerActivity.this, 56), getWidth() * 0.16f);
@@ -1504,6 +1565,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                         return true;
                     }
                     skipSwipeCheck = false;
+                    skipVerticalCheck = false;
                 }
                 return super.onTouchEvent(ev);
             }
@@ -2127,12 +2189,27 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         topBarMusicSpacer.setVisibility(View.GONE);
         topBar.addView(topBarMusicSpacer);
 
-        // Create decoder/quality/fav/sleep off-bar (accessible via Adv & More menus so top bar stays razor clean)
+        // #57: Restore quick 1-tap HW/HW+/SW Decoder Switcher & Playback Queue in clean top bar
         decoderChipTv = new TextView(this);
-        decoderChipTv.setVisibility(View.GONE);
+        decoderChipTv.setText("HW");
+        decoderChipTv.setTextSize(10.5f);
+        decoderChipTv.setTypeface(null, Typeface.BOLD);
+        decoderChipTv.setTextColor(Color.WHITE);
+        decoderChipTv.setSingleLine(true);
+        decoderChipTv.setPadding(UiHelper.dp(this, 8), UiHelper.dp(this, 5),
+                UiHelper.dp(this, 8), UiHelper.dp(this, 5));
+        decoderChipTv.setBackground(UiHelper.borderedRectPx(
+                this, Color.argb(175, 16, 22, 38), Color.argb(120, 129, 140, 248), 1, 12));
+        decoderChipTv.setContentDescription("Switch video decoder (Auto / HW / HW+ / SW)");
+        LinearLayout.LayoutParams decLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        decLp.rightMargin = UiHelper.dp(this, 5);
+        decoderChipTv.setLayoutParams(decLp);
         decoderChipTv.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { cycleDecoderMode(); }
         });
+        UiHelper.attachTvFocusHighlight(decoderChipTv, 12);
+        topBar.addView(decoderChipTv);
 
         qualityChipTv = new TextView(this);
         qualityChipTv.setVisibility(View.GONE);
@@ -2151,12 +2228,13 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         });
         topBar.addView(atmosBadgeTv);
 
+        // Keep castTopBtn accessible via Overflow/Adv menu so top bar stays clean & uncluttered
         castTopBtn = makeTopIconBtn(GLYPH_CAST, Color.parseColor("#E2E8F0"));
         castTopBtn.setContentDescription("Cast to Smart TV");
+        castTopBtn.setVisibility(View.GONE);
         castTopBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showCastDialog(); }
         });
-        topBar.addView(castTopBtn);
 
         pipBtn = makeTopIconBtn(GLYPH_PIP, Color.parseColor("#E2E8F0"));
         pipBtn.setOnClickListener(new View.OnClickListener() {
@@ -2164,6 +2242,13 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         });
         pipBtn.setContentDescription("Enter picture-in-picture");
         topBar.addView(pipBtn);
+
+        TextView queueTopBtn = makeTopIconBtn(GLYPH_QUEUE, Color.parseColor("#34D399"));
+        queueTopBtn.setContentDescription("Open playback queue / playlist");
+        queueTopBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showQueueOverlay(); }
+        });
+        topBar.addView(queueTopBtn);
 
         topFavBtn = makeTopIconBtn(GLYPH_STAR_OUTLINE, Color.parseColor("#FBBF24"));
         topFavBtn.setContentDescription("Toggle favourite");
@@ -5797,7 +5882,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             syncRadioRecordButtonState();
         }
         if (topFavBtn != null) topFavBtn.setVisibility(View.GONE);
-        if (decoderChipTv != null) decoderChipTv.setVisibility(View.GONE);
+        if (decoderChipTv != null) decoderChipTv.setVisibility(audio ? View.GONE : View.VISIBLE);
         if (qualityChipTv != null) qualityChipTv.setVisibility(View.GONE);
         if (quickQualityChipTv != null) quickQualityChipTv.setVisibility(audio ? View.GONE : View.VISIBLE);
         if (quickChannelsChipTv != null) quickChannelsChipTv.setVisibility(iptv ? View.VISIBLE : View.GONE);
