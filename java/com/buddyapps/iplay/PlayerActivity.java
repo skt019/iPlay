@@ -1448,6 +1448,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     float rx = ev.getRawX();
                     float ry = ev.getRawY();
                     skipSwipeCheck = isInsideView(musicWaveSeekBar, rx, ry)
+                            || isInsideView(musicInfoDeck, rx, ry)
                             || isInsideView(musicProScroll, rx, ry);
                 } else if (act == MotionEvent.ACTION_MOVE && !skipSwipeCheck && ev.getPointerCount() == 1) {
                     float dx = ev.getX() - downX;
@@ -4167,12 +4168,14 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             ld.setId(0, android.R.id.background);
             ld.setId(1, android.R.id.secondaryProgress);
             ld.setId(2, android.R.id.progress);
-            ld.setLayerHeight(0, trackH);
-            ld.setLayerHeight(1, trackH);
-            ld.setLayerHeight(2, trackH);
-            ld.setLayerGravity(0, Gravity.CENTER_VERTICAL);
-            ld.setLayerGravity(1, Gravity.CENTER_VERTICAL);
-            ld.setLayerGravity(2, Gravity.CENTER_VERTICAL);
+            if (Build.VERSION.SDK_INT >= 23) {
+                ld.setLayerHeight(0, trackH);
+                ld.setLayerHeight(1, trackH);
+                ld.setLayerHeight(2, trackH);
+                ld.setLayerGravity(0, Gravity.CENTER_VERTICAL);
+                ld.setLayerGravity(1, Gravity.CENTER_VERTICAL);
+                ld.setLayerGravity(2, Gravity.CENTER_VERTICAL);
+            }
             sb.setProgressDrawable(ld);
 
             GradientDrawable thumb = new GradientDrawable();
@@ -4182,6 +4185,9 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             thumb.setColor(Color.WHITE);
             thumb.setStroke(UiHelper.dp(this, 2), accentColor);
             sb.setThumb(thumb);
+            sb.setThumbOffset(0);
+            sb.setMinimumHeight(UiHelper.dp(this, 28));
+            sb.setPadding(UiHelper.dp(this, 8), 0, UiHelper.dp(this, 8), 0);
             sb.setSplitTrack(false);
         } catch (Throwable ignored) {}
     }
@@ -5496,8 +5502,16 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
     private void refreshHeaderState() {
         if (currentIndex >= 0 && currentIndex < queueTitles.size()) {
-            titleTv.setText(queueTitles.get(currentIndex));
-            queueCountTv.setText((currentIndex + 1) + " / " + queueUris.size());
+            if (titleTv != null) titleTv.setText(queueTitles.get(currentIndex));
+            if (queueCountTv != null) {
+                if (!isCurrentAudio() && isCurrentRegisteredIptvChannel()) {
+                    queueCountTv.setText("● LIVE  •  " + (currentIndex + 1) + " / " + queueUris.size());
+                    queueCountTv.setTextColor(Color.parseColor("#F87171"));
+                } else {
+                    queueCountTv.setText((currentIndex + 1) + " / " + queueUris.size());
+                    queueCountTv.setTextColor(Color.parseColor("#B8C4D6"));
+                }
+            }
             if (musicQueuePositionTv != null) {
                 musicQueuePositionTv.setText("NOW PLAYING  •  " + (currentIndex + 1) + " OF " + queueUris.size());
                 musicQueuePositionTv.setContentDescription(
@@ -5508,24 +5522,26 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         boolean on = eng.isAtmosEnabled();
         final boolean iconOnlyHdr = isIconOnlyUi();
         String fullAtmosLabel = on ? eng.getShortEngineBadge() + " · " + eng.getProfile() : "Sound Lab OFF";
-        atmosBadgeTv.setContentDescription(fullAtmosLabel);
-        atmosBadgeTv.setText(iconOnlyHdr ? "◎" : fullAtmosLabel);
+        if (atmosBadgeTv != null) {
+            atmosBadgeTv.setContentDescription(fullAtmosLabel);
+            atmosBadgeTv.setText(iconOnlyHdr ? "◎" : fullAtmosLabel);
+        }
         eng.applySpeakerBalance(activePlayer());
-        if (on) {
+        if (atmosBadgeTv != null && on) {
             atmosBadgeTv.setTextColor(Color.parseColor("#0A0A0D"));
             android.graphics.drawable.GradientDrawable onBg = new android.graphics.drawable.GradientDrawable();
             onBg.setColor(Color.argb(236, 241, 245, 249));
             onBg.setCornerRadius(UiHelper.dp(this, 14));
             atmosBadgeTv.setBackground(UiHelper.wrapRipple(this, onBg, 14));
-        } else {
+        } else if (atmosBadgeTv != null) {
             atmosBadgeTv.setTextColor(Color.parseColor("#CBD5E1"));
             atmosBadgeTv.setBackground(UiHelper.borderedRectPx(
                     this, Color.argb(180, 20, 21, 26), Color.argb(46, 255, 255, 255), 1, 14));
         }
 
         int step = settings.getSeekStepSec();
-        rwBtn.setText("-" + step + "s");
-        ffBtn.setText("+" + step + "s");
+        if (rwBtn != null) rwBtn.setText("-" + step + "s");
+        if (ffBtn != null) ffBtn.setText("+" + step + "s");
         boolean is8d = settings.isSpatial8dEnabled();
         spatial8dEnabled = is8d;
 
@@ -6009,7 +6025,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 });
             }
         });
-        if (!audio && surfaceReady && videoSurface != null) {
+        if (!audio && surfaceReady && videoSurface != null && videoSurface.isValid()) {
             mediaPlayer.setSurfaceContainerSize(rootLayout.getWidth(), rootLayout.getHeight());
             mediaPlayer.setSurface(videoSurface);
         }
@@ -6022,8 +6038,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 if (iptvLoadingBox != null) iptvLoadingBox.setVisibility(View.GONE);
                 final boolean httpLive = UniversalPlayer.isHttpStream(uriStr);
                 if (httpLive && !isCurrentAudio() && !isCurrentRegisteredIptvChannel()) {
-                    // #55: Runtime safety net — if an Open Stream HTTP/HLS URL plays audio with no video track,
-                    // auto-switch cleanly into Audio Player mode instead of staying trapped in Video Player.
+                    // #55: Safe runtime check — only auto-switch to Audio Player when the stream has
+                    // ZERO video tracks AND zero dimensions after buffering settles (never kills slow video streams!).
                     final UniversalPlayer preparedRef = p;
                     handler.postDelayed(new Runnable() {
                         @Override public void run() {
@@ -6031,14 +6047,15 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                             try {
                                 int vw = preparedRef.getVideoWidth();
                                 int vh = preparedRef.getVideoHeight();
-                                if (vw <= 0 && vh <= 0 && preparedRef.isPlaying()
+                                if (vw <= 0 && vh <= 0 && !preparedRef.hasVideoTrack()
+                                        && preparedRef.isPlaying()
                                         && preparedRef.getAudioTracks().size() > 0) {
                                     switchVideoToAudioOnly();
                                     showHud("🎵 Audio-only stream — switched to Audio Player");
                                 }
                             } catch (Throwable ignored) {}
                         }
-                    }, 2600L);
+                    }, 4500L);
                 }
                 if (isCurrentRegisteredIptvChannel() && iptvSwipeHintTv != null && !isInPipMode()) {
                     iptvSwipeHintTv.setVisibility(View.VISIBLE);
@@ -6107,9 +6124,13 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     }, 6000L);
                 }
                 if (!audio) {
-                    videoWidth = Math.max(1, p.getVideoWidth());
-                    videoHeight = Math.max(1, p.getVideoHeight());
-                    updateSurfaceSize();
+                    int pw = p.getVideoWidth();
+                    int ph = p.getVideoHeight();
+                    if (pw > 0 && ph > 0) {
+                        videoWidth = pw;
+                        videoHeight = ph;
+                        updateSurfaceSize();
+                    }
                     applyVideoEnhanceFilter();
                     if (manualRotateState == 0 && SettingsStore.ROTATE_MATCH_VIDEO.equals(settings.getRotateMode())) {
                         applyConfiguredOrientation();

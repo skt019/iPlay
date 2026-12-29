@@ -223,6 +223,8 @@ public class MusicPlaybackService extends Service {
     private String lastRawStreamMeta = "";
     private Bitmap stationFallbackArt = null;
     private int radioMetaGen = 0;
+    private int trackSwitchGen = 0;
+    private long lastPrevTapAtMs = 0L;
 
     private SettingsStore settings;
     private DolbyAudioEngine atmosEngine;
@@ -808,6 +810,7 @@ public class MusicPlaybackService extends Service {
         lastRawStreamMeta = "";
         stationFallbackArt = null;
         radioMetaGen++;
+        final int activeSwitchGen = ++trackSwitchGen;
         handler.removeCallbacks(radioMetaPollRunnable);
         if (!uriStr.equals(cachedArtUri)) {
             cachedArtIndex = -1;
@@ -823,13 +826,14 @@ public class MusicPlaybackService extends Service {
         releaseMedia();
         isPrepared = false;
 
-        mediaPlayer = new UniversalPlayer(this, true);
+        final UniversalPlayer activeMp = new UniversalPlayer(this, true);
+        mediaPlayer = activeMp;
         mediaPlayer.setWakeLockEnabled(true);
         final int activeMetaGen = radioMetaGen;
         mediaPlayer.setMetadataListener(new UniversalPlayer.MetadataListener() {
             @Override
             public void onStreamMetadata(String nowPlaying, String title, String artist, String artworkUrl) {
-                if (activeMetaGen != radioMetaGen || !UniversalPlayer.isHttpStream(uriStr)) return;
+                if (activeMetaGen != radioMetaGen || activeSwitchGen != trackSwitchGen || !UniversalPlayer.isHttpStream(uriStr)) return;
                 String raw = (nowPlaying != null && !nowPlaying.trim().isEmpty())
                         ? nowPlaying.trim()
                         : ((artist != null && !artist.trim().isEmpty() && title != null && !title.trim().isEmpty())
@@ -849,7 +853,7 @@ public class MusicPlaybackService extends Service {
         mediaPlayer.setCallbacks(new UniversalPlayer.Callbacks() {
             @Override
             public void onPrepared(UniversalPlayer p) {
-                if (mediaPlayer != p) return;
+                if (mediaPlayer != p || activeSwitchGen != trackSwitchGen) return;
                 isPrepared = true;
                 int dur = Math.max(0, p.getDuration());
                 if (!p.consumeSuppressResumeRestore() && pendingSeekMs < 0) {
@@ -950,7 +954,7 @@ public class MusicPlaybackService extends Service {
 
             @Override
             public void onCompletion(UniversalPlayer p) {
-                if (mediaPlayer != p) return;
+                if (mediaPlayer != p || activeSwitchGen != trackSwitchGen) return;
                 settings.savePosition(uriStr, p.getDuration(), p.getDuration());
                 String rep = settings.getRepeatMode();
                 if (stopAfterTrack) {
@@ -977,6 +981,7 @@ public class MusicPlaybackService extends Service {
 
             @Override
             public void onError(UniversalPlayer p, String message) {
+                if (mediaPlayer != p || activeSwitchGen != trackSwitchGen) return;
                 if (uiListener != null) uiListener.onError(message);
             }
         });
@@ -1054,11 +1059,14 @@ public class MusicPlaybackService extends Service {
 
     public void playPrev() {
         if (queueUris.isEmpty()) return;
-        if (getCurrentPosition() > 4000) {
+        long now = android.os.SystemClock.uptimeMillis();
+        boolean doubleTapPrev = (now - lastPrevTapAtMs) < 2500L;
+        lastPrevTapAtMs = now;
+        if (queueUris.size() == 1) {
             seekTo(0);
             return;
         }
-        if (queueUris.size() == 1) {
+        if (getCurrentPosition() > 3500 && !doubleTapPrev) {
             seekTo(0);
             return;
         }

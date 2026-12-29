@@ -128,7 +128,9 @@ public class UniversalPlayer {
             opts.add("--aout=android_audiotrack");
             opts.add("--audio-time-stretch");
             opts.add("--no-stats");
-            opts.add("--file-caching=1400");
+            opts.add("--no-video-title-show");
+            opts.add("--avcodec-fast");
+            opts.add("--file-caching=900");
             opts.add("--network-caching=2600");
             opts.add("--live-caching=2200");
             // Drop late frames instead of freezing when the decoder/network falls behind.
@@ -185,6 +187,28 @@ public class UniversalPlayer {
     private final Object surfaceReleaseLock = new Object();
     private final ArrayList<Runnable> deferredSurfaceReleases = new ArrayList<>();
     private int pendingVlcCleanups = 0;
+    private final Runnable vlcNoVideoWatchdog = new Runnable() {
+        @Override public void run() {
+            if (released || audioOnly || !usingVlc || !prepared || vlcMp == null) return;
+            if (cachedVideoW > 0 && cachedVideoH > 0) return;
+            try {
+                IMedia.VideoTrack vt = vlcMp.getCurrentVideoTrack();
+                if (vt != null && vt.width > 0 && vt.height > 0) {
+                    cachedVideoW = vt.width;
+                    cachedVideoH = vt.height;
+                    if (callbacks != null) callbacks.onVideoSizeChanged(UniversalPlayer.this, cachedVideoW, cachedVideoH);
+                    return;
+                }
+            } catch (Throwable ignored) {}
+            if (!isHttpStream(currentUriStr) && !vlcSwTried && decoderMode == DECODER_AUTO) {
+                vlcSwTried = true;
+                startVlc(currentUriStr);
+            } else if (!fallbackTried && !hasVideoTrack()) {
+                fallbackTried = true;
+                startSystem(currentUriStr);
+            }
+        }
+    };
 
     public boolean consumeSuppressResumeRestore() {
         boolean v = suppressNextResumeRestore;
@@ -957,9 +981,10 @@ public class UniversalPlayer {
                     vlcMp.setAudioOutput("opensles");
                 }
             } catch (Throwable ignored) {}
-            if (!audioOnly && boundSurface != null) {
+            if (!audioOnly && boundSurface != null && boundSurface.isValid()) {
                 synchronized (vlcSurfaceLock) {
                     IVLCVout vout = vlcMp.getVLCVout();
+                    if (vout.areViewsAttached()) vout.detachViews();
                     vout.setVideoSurface(boundSurface, null);
                     if (surfaceW > 0 && surfaceH > 0) vout.setWindowSize(surfaceW, surfaceH);
                     vout.attachViews(vlcLayoutListener);
@@ -1041,7 +1066,6 @@ public class UniversalPlayer {
                 }
             });
             vlcMp.setMedia(media);
-            media.setEventListener(null);
             media.release();
 
             vlcMp.setEventListener(new org.videolan.libvlc.MediaPlayer.EventListener() {
@@ -1076,6 +1100,10 @@ public class UniversalPlayer {
                                                 cachedVideoH = vt.height;
                                             }
                                         } catch (Throwable ignored) {}
+                                    }
+                                    if (!audioOnly && cachedVideoW <= 0) {
+                                        mainHandler.removeCallbacks(vlcNoVideoWatchdog);
+                                        mainHandler.postDelayed(vlcNoVideoWatchdog, 4500L);
                                     }
                                     if (hotSwapPausePending) {
                                         hotSwapPausePending = false;
@@ -1366,6 +1394,33 @@ public class UniversalPlayer {
         return Math.max(0, cachedDuration);
     }
 
+    public boolean hasVideoTrack() {
+        if (released || audioOnly) return false;
+        if (cachedVideoW > 0 && cachedVideoH > 0) return true;
+        try {
+            if (usingVlc && vlcMp != null) {
+                if (vlcMp.getCurrentVideoTrack() != null) return true;
+                org.videolan.libvlc.MediaPlayer.TrackDescription[] descs = vlcMp.getVideoTracks();
+                if (descs != null) {
+                    for (org.videolan.libvlc.MediaPlayer.TrackDescription td : descs) {
+                        if (td != null && td.id >= 0) return true;
+                    }
+                }
+            } else if (sysMp != null) {
+                if (sysMp.getVideoWidth() > 0 && sysMp.getVideoHeight() > 0) return true;
+                MediaPlayer.TrackInfo[] infos = sysMp.getTrackInfo();
+                if (infos != null) {
+                    for (MediaPlayer.TrackInfo ti : infos) {
+                        if (ti != null && ti.getTrackType() == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_VIDEO) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+        return false;
+    }
+
     public int getVideoWidth() {
         if (!usingVlc && sysMp != null) {
             try {
@@ -1455,11 +1510,12 @@ public class UniversalPlayer {
     }
 
     public void ensureSoundLabDspActive(DolbyAudioEngine eng, boolean allowHotSwap) {
-        if (released || eng == null) return;
+        if (released || eng == null || !prepared) return;
         if (usingVlc) {
             applyDolbyToVlcIfNeeded(eng);
             String targetSig = DolbyAudioEngine.getVlcFilterSignature(eng);
-            if (allowHotSwap && !isHttpStream(currentUriStr) && prepared && !targetSig.equals(activeVlcAudioFilterSig)) {
+            if (allowHotSwap && !isHttpStream(currentUriStr) && !activeVlcAudioFilterSig.isEmpty()
+                    && !targetSig.equals(activeVlcAudioFilterSig)) {
                 boolean wasPlaying = isPlaying();
                 int curPos = getCurrentPosition();
                 this.pendingResumeMs = Math.max(0, curPos);
@@ -1853,6 +1909,7 @@ public class UniversalPlayer {
 
     private void releaseInternalPlayers() {
         mainHandler.removeCallbacks(vlcStallWatchdog);
+        mainHandler.removeCallbacks(vlcNoVideoWatchdog);
         mainHandler.removeCallbacks(sysStallWatchdog);
         mainHandler.removeCallbacks(sysMidStallWatchdog);
         mainHandler.removeCallbacks(vlcBufferingShowRunnable);
@@ -1867,29 +1924,37 @@ public class UniversalPlayer {
         vlcAfd = null;
         prepared = false;
 
+        // CRITICAL FIX: detach LibVLC's IVLCVout SYNCHRONOUSLY before creating the next player
+        // so the new MediaPlayer never races on the same ANativeWindow / Surface (fixes black screen / video not playing!).
         if (oldVlc != null) {
             synchronized (surfaceReleaseLock) {
                 pendingVlcCleanups++;
             }
             try { oldVlc.setEventListener(null); } catch (Throwable ignored) {}
+            try {
+                synchronized (vlcSurfaceLock) {
+                    IVLCVout vout = oldVlc.getVLCVout();
+                    if (vout.areViewsAttached()) vout.detachViews();
+                }
+            } catch (Throwable ignored) {}
+            // For local audio/file switching, stop oldVlc immediately to release AudioTrack cleanly so the next track plays!
+            if (!isHttpStream(currentUriStr)) {
+                try { oldVlc.stop(); } catch (Throwable ignored) {}
+            }
+        }
+        if (oldSys != null) {
+            try { oldSys.setSurface(null); } catch (Throwable ignored) {}
+            try { if (oldSys.isPlaying()) oldSys.stop(); } catch (Throwable ignored) {}
         }
         if (oldSys != null || oldVlc != null || oldPfd != null || oldAfd != null) {
             CLEANUP_EXEC.execute(new Runnable() {
                 @Override public void run() {
                     if (oldSys != null) {
-                        try { if (oldSys.isPlaying()) oldSys.stop(); } catch (Throwable ignored) {}
-                        try { oldSys.setSurface(null); } catch (Throwable ignored) {}
                         try { oldSys.release(); } catch (Throwable ignored) {}
                     }
                     if (oldVlc != null) {
                         try {
                             try { oldVlc.stop(); } catch (Throwable ignored) {}
-                            try {
-                                synchronized (vlcSurfaceLock) {
-                                    IVLCVout vout = oldVlc.getVLCVout();
-                                    if (vout.areViewsAttached()) vout.detachViews();
-                                }
-                            } catch (Throwable ignored) {}
                             try { oldVlc.release(); } catch (Throwable ignored) {}
                         } finally {
                             synchronized (surfaceReleaseLock) {
