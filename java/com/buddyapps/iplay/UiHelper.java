@@ -36,6 +36,8 @@ import android.text.style.ImageSpan;
 import android.text.style.RelativeSizeSpan;
 import android.text.style.UpdateAppearance;
 import android.util.TypedValue;
+import android.animation.AnimatorSet;
+import android.animation.ObjectAnimator;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -410,6 +412,65 @@ public class UiHelper {
         styled.setSpan(new RelativeSizeSpan(1.2f), heartStart, heartStart + 2,
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         tv.setText(styled);
+    }
+
+    /**
+     * Animated rainbow "Santosh ❤️ Thakur" signature view with a pulsing red heartbeat elevation glow
+     * in the middle — used on the welcome screen so it matches the website and browser speaker page.
+     */
+    public static LinearLayout makeRainbowHeartbeatDevView(Context ctx, float textSizeSp) {
+        LinearLayout row = new LinearLayout(ctx);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER);
+
+        final int[] rainbow = {
+                Color.parseColor("#FF4D4D"), Color.parseColor("#F59E0B"),
+                Color.parseColor("#84CC16"), Color.parseColor("#06B6D4"),
+                Color.parseColor("#3B82F6"), Color.parseColor("#A855F7")
+        };
+
+        TextView left = new TextView(ctx);
+        left.setText("Santosh");
+        left.setTextSize(textSizeSp);
+        left.setTypeface(null, Typeface.BOLD);
+        left.setLetterSpacing(0.03f);
+        left.getPaint().setShader(new LinearGradient(
+                0f, 0f, Math.max(80f, left.getPaint().measureText("Santosh")), 0f,
+                rainbow, null, Shader.TileMode.CLAMP));
+        row.addView(left);
+
+        final TextView heart = new TextView(ctx);
+        heart.setText("❤️");
+        heart.setTextSize(textSizeSp * 1.05f);
+        heart.setTextColor(Color.parseColor("#FF2D55"));
+        heart.setPadding(dp(ctx, 5), 0, dp(ctx, 5), 0);
+        heart.setShadowLayer(dp(ctx, 6), 0f, 0f, Color.argb(190, 255, 45, 85));
+        heart.setElevation(dp(ctx, 4));
+        row.addView(heart);
+
+        TextView right = new TextView(ctx);
+        right.setText("Thakur");
+        right.setTextSize(textSizeSp);
+        right.setTypeface(null, Typeface.BOLD);
+        right.setLetterSpacing(0.03f);
+        right.getPaint().setShader(new LinearGradient(
+                0f, 0f, Math.max(80f, right.getPaint().measureText("Thakur")), 0f,
+                rainbow, null, Shader.TileMode.CLAMP));
+        row.addView(right);
+
+        // Smooth lub-dub heartbeat animation (scale + alpha glow pulse)
+        ObjectAnimator sx = ObjectAnimator.ofFloat(heart, View.SCALE_X, 1f, 1.32f, 0.96f, 1.24f, 1f);
+        ObjectAnimator sy = ObjectAnimator.ofFloat(heart, View.SCALE_Y, 1f, 1.32f, 0.96f, 1.24f, 1f);
+        ObjectAnimator al = ObjectAnimator.ofFloat(heart, View.ALPHA, 0.72f, 1f, 0.8f, 1f, 0.72f);
+        for (ObjectAnimator a : new ObjectAnimator[]{sx, sy, al}) {
+            a.setDuration(1250L);
+            a.setRepeatCount(ObjectAnimator.INFINITE);
+        }
+        AnimatorSet pulse = new AnimatorSet();
+        pulse.playTogether(sx, sy, al);
+        pulse.start();
+
+        return row;
     }
 
     private static volatile Bitmap cachedMarkBitmap;

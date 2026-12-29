@@ -93,8 +93,11 @@ public class PartySyncActivity extends Activity {
 
     private final Runnable ticker = new Runnable() {
         @Override public void run() {
-            if (activeTab == 0) updateHostProgress();
-            else updateClientStatusTick();
+            if (isFinishing() || isDestroyed()) return;
+            try {
+                if (activeTab == 0) updateHostProgress();
+                else updateClientStatusTick();
+            } catch (Throwable ignored) {}
             uiHandler.postDelayed(this, 500);
         }
     };

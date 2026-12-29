@@ -199,7 +199,7 @@ IPTV and Radio each have a separate visibility switch, so they can be removed fr
 - Minimum Android: 8.0 (API 26)
 - Target Android: API 34/36 build support
 - Architecture: ARM64 + native LibVLC components
-- Developer: Santosh Thakur
+- Developer: [**Santosh** ❤️ **Thakur**](https://github.com/skt019)
 - Support: `skt019@gmail.com`
 
 ## Build from Source

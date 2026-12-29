@@ -1628,12 +1628,7 @@ public class MainActivity extends Activity {
 
         overlay.addView(centerBox);
 
-        final TextView devTv = new TextView(this);
-        UiHelper.applyRainbowDevNameWithMark(this, devTv, 15);
-        devTv.setTextSize(15f);
-        devTv.setTypeface(null, Typeface.BOLD);
-        devTv.setLetterSpacing(0.035f);
-        devTv.setGravity(Gravity.CENTER);
+        final View devTv = UiHelper.makeRainbowHeartbeatDevView(this, 14.5f);
         final FrameLayout.LayoutParams devLp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
@@ -1732,18 +1727,20 @@ public class MainActivity extends Activity {
         com.buddyapps.iplay.sync.PartySyncController pc = com.buddyapps.iplay.sync.PartySyncController.get(this);
         if (pc.isHosting() && pc.player.hasTrack()) {
             VideoItem cur = pc.player.getCurrentSong();
-            if (miniPlayerBar.getVisibility() != View.VISIBLE) {
-                miniPlayerBar.setVisibility(View.VISIBLE);
-                miniPlayerBar.setAlpha(1f);
-                miniPlayerBar.setTranslationY(0f);
+            if (cur != null) {
+                if (miniPlayerBar.getVisibility() != View.VISIBLE) {
+                    miniPlayerBar.setVisibility(View.VISIBLE);
+                    miniPlayerBar.setAlpha(1f);
+                    miniPlayerBar.setTranslationY(0f);
+                }
+                String t = (cur.title != null && !cur.title.isEmpty()) ? cur.title : cur.displayName;
+                miniTitleTv.setText(t != null ? t : "Music");
+                boolean playing = pc.player.isPlaying();
+                miniSubTv.setText("Party Host " + pc.getConnectedCount() + "/20 • " + (playing ? "Live Syncing" : "Paused"));
+                miniPlayPauseBtn.setText(playing ? "❚❚" : "▶");
+                bindMiniPlayerArtwork(null, cur.uriString, cur.albumId, cur.artUrl);
+                return;
             }
-            String t = (cur.title != null && !cur.title.isEmpty()) ? cur.title : cur.displayName;
-            miniTitleTv.setText(t != null ? t : "Music");
-            boolean playing = pc.player.isPlaying();
-            miniSubTv.setText("Party Host " + pc.getConnectedCount() + "/20 • " + (playing ? "Live Syncing" : "Paused"));
-            miniPlayPauseBtn.setText(playing ? "❚❚" : "▶");
-            bindMiniPlayerArtwork(null, cur.uriString, cur.albumId, cur.artUrl);
-            return;
         }
         MusicPlaybackService svc = MusicPlaybackService.getInstance();
         boolean hasLiveSvc = svc != null && svc.hasQueue();

@@ -194,18 +194,21 @@ public class PartySyncEngine {
     }
 
     public long getPositionFrame() {
-        AudioTrack at = audioTrack;
         long headPts = trackStartPts;
-        if (at != null) {
-            try {
-                long head = at.getPlaybackHeadPosition() & 0xFFFFFFFFL;
-                headPts = trackStartPts + head;
-            } catch (Exception ignored) {}
+        synchronized (trackLock) {
+            AudioTrack at = audioTrack;
+            if (at != null) {
+                try {
+                    if (at.getState() == AudioTrack.STATE_INITIALIZED) {
+                        long head = at.getPlaybackHeadPosition() & 0xFFFFFFFFL;
+                        headPts = trackStartPts + head;
+                    }
+                } catch (Throwable ignored) {}
+            }
         }
         if (wallClockActive && isPlaying() && wallAnchorNs > 0) {
             long elapsedNs = Math.max(0L, System.nanoTime() - wallAnchorNs);
             long wallPts = wallAnchorPts + (elapsedNs * Protocol.SAMPLE_RATE) / 1_000_000_000L;
-            // Prefer AudioTrack head when advancing normally; fall back to wall clock if stuck at 0
             if (headPts > trackStartPts + 441L && Math.abs(headPts - wallPts) < 44100L) {
                 return headPts;
             }
@@ -394,9 +397,8 @@ public class PartySyncEngine {
             audioTrack = null;
         }
         if (old != null) {
-            try { old.pause(); } catch (Exception ignored) {}
-            try { old.flush(); } catch (Exception ignored) {}
-            try { old.release(); } catch (Exception ignored) {}
+            // Only pause here; owning playbackThread releases cleanly in its finally block (zero race crash!)
+            try { old.pause(); } catch (Throwable ignored) {}
         }
         abandonHostAudioFocus();
         broadcastPlayState();
@@ -454,9 +456,8 @@ public class PartySyncEngine {
             audioTrack = null;
         }
         if (old != null) {
-            try { old.pause(); } catch (Exception ignored) {}
-            try { old.flush(); } catch (Exception ignored) {}
-            try { old.release(); } catch (Exception ignored) {}
+            // Only pause here; owning playbackThread releases cleanly in its finally block (zero race crash!)
+            try { old.pause(); } catch (Throwable ignored) {}
         }
 
         playing = true;
@@ -467,8 +468,8 @@ public class PartySyncEngine {
 
         int minBuf = AudioTrack.getMinBufferSize(Protocol.SAMPLE_RATE,
                 AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT);
-        // Generous standard media buffer (~0.5s - 1.0s) for glitch-free sound on ALL phones (no LOW_LATENCY silence bug!)
-        int bufBytes = Math.max(minBuf * 2, Protocol.SAMPLE_RATE * 2 * 2);
+        // Generous standard media buffer (~1.0s) for silky zero-stutter playback on ALL phones
+        int bufBytes = Math.max(minBuf * 3, Protocol.SAMPLE_RATE * 2 * 2);
 
         final AudioTrack myTrack;
         AudioTrack built = null;
@@ -507,85 +508,94 @@ public class PartySyncEngine {
 
         final int[] stepState = new int[2];
         playbackThread = new Thread(() -> {
+            try {
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
+            } catch (Throwable ignored) {}
             final boolean[] startedPlay = {false};
             final long[] paceStartNs = {0L};
             final long[] paceStartPts = {startPts};
             boolean trackHealthy = (myTrack != null);
 
-            boolean completed = AudioDecoder.decode(ctx, item, startMs, chunk -> {
-                if (myGen != generation) return false;
-                while (paused && myGen == generation) {
-                    paceStartNs[0] = 0L; // Reset wall-clock pacer across pauses
-                    try { Thread.sleep(30); } catch (InterruptedException e) { return false; }
-                }
-                if (myGen != generation) return false;
+            boolean completed = false;
+            try {
+                completed = AudioDecoder.decode(ctx, item, startMs, chunk -> {
+                    if (myGen != generation) return false;
+                    while (paused && myGen == generation) {
+                        paceStartNs[0] = 0L;
+                        try { Thread.sleep(25); } catch (InterruptedException e) { return false; }
+                    }
+                    if (myGen != generation) return false;
 
-                if (paceStartNs[0] == 0L) {
-                    paceStartNs[0] = System.nanoTime();
-                    paceStartPts[0] = chunk.ptsFrame;
-                    wallAnchorNs = paceStartNs[0];
-                    wallAnchorPts = chunk.ptsFrame;
-                    wallClockActive = true;
-                }
+                    if (paceStartNs[0] == 0L) {
+                        paceStartNs[0] = System.nanoTime();
+                        paceStartPts[0] = chunk.ptsFrame;
+                        wallAnchorNs = paceStartNs[0];
+                        wallAnchorPts = chunk.ptsFrame;
+                        wallClockActive = true;
+                    }
 
-                // HARD REAL-TIME PACER: NEVER decode or broadcast faster than 1.000x real time
-                // (allows at most 160ms pre-buffer cushion ahead of wall clock so receivers stay smooth)
-                long emittedFrames = Math.max(0L, chunk.ptsFrame - paceStartPts[0]);
-                long dueNs = paceStartNs[0] + (emittedFrames * 1_000_000_000L) / Protocol.SAMPLE_RATE - 160_000_000L;
-                long waitNs = dueNs - System.nanoTime();
-                while (waitNs > 2_000_000L && myGen == generation && !paused) {
-                    long ms = Math.min(25L, waitNs / 1_000_000L);
-                    try { Thread.sleep(Math.max(1L, ms)); } catch (InterruptedException e) { return false; }
-                    waitNs = dueNs - System.nanoTime();
-                }
-                if (myGen != generation) return false;
+                    // HARD REAL-TIME PACER: never decode/broadcast faster than 1.000x real time
+                    long emittedFrames = Math.max(0L, chunk.ptsFrame - paceStartPts[0]);
+                    long dueNs = paceStartNs[0] + (emittedFrames * 1_000_000_000L) / Protocol.SAMPLE_RATE - 180_000_000L;
+                    long waitNs = dueNs - System.nanoTime();
+                    while (waitNs > 2_000_000L && myGen == generation && !paused) {
+                        long ms = Math.min(20L, waitNs / 1_000_000L);
+                        try { Thread.sleep(Math.max(1L, ms)); } catch (InterruptedException e) { return false; }
+                        waitNs = dueNs - System.nanoTime();
+                    }
+                    if (myGen != generation) return false;
 
-                if (eq.enabled) eq.process(chunk.pcm, chunk.frames);
+                    if (eq.enabled) eq.process(chunk.pcm, chunk.frames);
 
-                lastDecodedPts = chunk.ptsFrame;
-                lastDecodedFrames = chunk.frames;
+                    lastDecodedPts = chunk.ptsFrame;
+                    lastDecodedFrames = chunk.frames;
 
-                // Write to host AudioTrack FIRST so host phone ALWAYS plays cleanly in sync
-                if (myTrack != null && myGen == generation) {
-                    try {
-                        int written = 0;
-                        int totalShorts = chunk.frames * 2;
-                        while (written < totalShorts && myGen == generation) {
-                            if (paused) {
-                                Thread.sleep(30);
-                                continue;
-                            }
-                            int w;
-                            synchronized (trackLock) {
-                                if (audioTrack != myTrack || myGen != generation) return false;
-                                w = myTrack.write(chunk.pcm, written, totalShorts - written, AudioTrack.WRITE_NON_BLOCKING);
-                            }
-                            if (w < 0) {
-                                // Track errored — fall back to wall-clock pacing so receivers never fast-forward!
-                                break;
-                            }
-                            if (w == 0) {
-                                if (!startedPlay[0] && playNow) {
-                                    try { myTrack.play(); startedPlay[0] = true; } catch (Exception ignored) {}
+                    // Broadcast paced chunk FIRST so host AudioTrack backpressure never starves receivers!
+                    PartyServer ps = partyServer;
+                    if (ps != null && ps.isRunning() && myGen == generation) {
+                        ps.broadcastAudio(chunk.ptsFrame, chunk.frames, chunk.pcm, stepState, myToken);
+                    }
+
+                    // Write cleanly to host AudioTrack (solely owned by this thread!)
+                    if (myTrack != null && myGen == generation) {
+                        try {
+                            int written = 0;
+                            int totalShorts = chunk.frames * 2;
+                            int tries = 0;
+                            while (written < totalShorts && myGen == generation && tries++ < 80) {
+                                if (paused) {
+                                    Thread.sleep(25);
+                                    continue;
                                 }
-                                Thread.sleep(8);
-                                continue;
+                                int w = myTrack.write(chunk.pcm, written, totalShorts - written, AudioTrack.WRITE_NON_BLOCKING);
+                                if (w < 0) break;
+                                if (w == 0) {
+                                    if (!startedPlay[0] && playNow) {
+                                        try { myTrack.play(); startedPlay[0] = true; } catch (Throwable ignored) {}
+                                    }
+                                    Thread.sleep(6);
+                                    continue;
+                                }
+                                written += w;
+                                if (!startedPlay[0] && playNow) {
+                                    try { myTrack.play(); startedPlay[0] = true; } catch (Throwable ignored) {}
+                                }
                             }
-                            written += w;
-                            if (!startedPlay[0] && playNow) {
-                                try { myTrack.play(); startedPlay[0] = true; } catch (Exception ignored) {}
-                            }
-                        }
-                    } catch (Exception ignored) {}
+                        } catch (Throwable ignored) {}
+                    }
+                    return myGen == generation;
+                });
+            } finally {
+                // Sole safe owner: release myTrack only after decode loop exits completely!
+                synchronized (trackLock) {
+                    if (audioTrack == myTrack) audioTrack = null;
                 }
-
-                // Now broadcast paced chunk to all connected Android & browser speakers
-                PartyServer ps = partyServer;
-                if (ps != null && ps.isRunning() && myGen == generation) {
-                    ps.broadcastAudio(chunk.ptsFrame, chunk.frames, chunk.pcm, stepState, myToken);
+                if (myTrack != null) {
+                    try { myTrack.pause(); } catch (Throwable ignored) {}
+                    try { myTrack.flush(); } catch (Throwable ignored) {}
+                    try { myTrack.release(); } catch (Throwable ignored) {}
                 }
-                return myGen == generation;
-            });
+            }
 
             if (completed && myGen == generation) {
                 try { Thread.sleep(600); } catch (InterruptedException ignored) {}

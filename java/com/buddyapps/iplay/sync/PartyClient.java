@@ -608,6 +608,7 @@ public class PartyClient {
         short[] silence = new short[4096];
 
         try {
+            try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO); } catch (Throwable ignored) {}
             while (connGen == myGen) {
                 if (micDucking && System.currentTimeMillis() - lastMicAt > 850) {
                     micDucking = false;
