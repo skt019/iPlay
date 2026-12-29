@@ -749,6 +749,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private float swipeStartX;
     private boolean swipingVertical = false;
     private boolean swipingSimilarTriggered = false;
+    private long lastSimilarSheetMs = 0L;
     private int startVolume;
     private float startBrightness;
 
@@ -1958,19 +1959,20 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicCardView.addView(musicBodyCol);
         rootLayout.addView(musicCardView);
 
-        // Top Bar with cinema top-down gradient scrim (uncluttered so title never wraps/crops)
+        // Top Bar with sleek cinema top-down gradient scrim (uncluttered, zero duplicate icons)
         topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
         topBar.setBackground(new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.argb(235, 6, 8, 14), Color.argb(140, 6, 8, 14), Color.TRANSPARENT}));
-        topBar.setPadding(UiHelper.dp(this, 8), UiHelper.dp(this, 18),
-                UiHelper.dp(this, 8), UiHelper.dp(this, 8));
+                new int[]{Color.argb(225, 5, 7, 12), Color.argb(120, 5, 7, 12), Color.TRANSPARENT}));
+        topBar.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 18),
+                UiHelper.dp(this, 10), UiHelper.dp(this, 10));
         topBar.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
 
         TextView backBtn = makeTopIconBtn(GLYPH_BACK, Color.WHITE);
+        backBtn.setContentDescription("Back");
         backBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { finish(); }
         });
@@ -1981,13 +1983,13 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         titleBox.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams tbLp = new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        tbLp.leftMargin = UiHelper.dp(this, 6);
-        tbLp.rightMargin = UiHelper.dp(this, 6);
+        tbLp.leftMargin = UiHelper.dp(this, 10);
+        tbLp.rightMargin = UiHelper.dp(this, 8);
         titleBox.setLayoutParams(tbLp);
 
         titleTv = new TextView(this);
         titleTv.setTextColor(Color.WHITE);
-        titleTv.setTextSize(14);
+        titleTv.setTextSize(15);
         titleTv.setTypeface(null, Typeface.BOLD);
         titleTv.setSingleLine(true);
         titleTv.setEllipsize(TextUtils.TruncateAt.END);
@@ -1995,49 +1997,43 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
         LinearLayout subRow = new LinearLayout(this);
         subRow.setOrientation(LinearLayout.HORIZONTAL);
+        subRow.setGravity(Gravity.CENTER_VERTICAL);
         queueCountTv = new TextView(this);
-        queueCountTv.setTextColor(Color.parseColor("#CBD5E1"));
+        queueCountTv.setTextColor(Color.parseColor("#B8C4D6"));
         queueCountTv.setTextSize(11);
         queueCountTv.setSingleLine(true);
         subRow.addView(queueCountTv);
 
+        // Keep clockBatteryTv non-null for existing setters, hidden to prevent duplicate time/battery
         clockBatteryTv = new TextView(this);
-        clockBatteryTv.setTextColor(UiHelper.ACCENT);
-        clockBatteryTv.setTextSize(11);
-        clockBatteryTv.setSingleLine(true);
-        LinearLayout.LayoutParams cbLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        cbLp.leftMargin = UiHelper.dp(this, 8);
-        clockBatteryTv.setLayoutParams(cbLp);
+        clockBatteryTv.setVisibility(View.GONE);
         subRow.addView(clockBatteryTv);
         titleBox.addView(subRow);
 
         statusInfoBar = new LinearLayout(this);
         statusInfoBar.setOrientation(LinearLayout.HORIZONTAL);
         statusInfoBar.setGravity(Gravity.CENTER_VERTICAL);
-        statusInfoBar.setPadding(UiHelper.dp(this, 4), UiHelper.dp(this, 2), UiHelper.dp(this, 4), UiHelper.dp(this, 2));
-        statusInfoBar.setBackgroundColor(Color.TRANSPARENT);
+        statusInfoBar.setPadding(UiHelper.dp(this, 6), UiHelper.dp(this, 3), UiHelper.dp(this, 6), UiHelper.dp(this, 3));
+        statusInfoBar.setBackground(UiHelper.borderedRectPx(
+                this, Color.argb(95, 10, 14, 24), Color.argb(45, 255, 255, 255), 1, 10));
 
         statusTimeTv = new TextView(this);
         statusTimeTv.setTextColor(Color.WHITE);
-        statusTimeTv.setTextSize(11);
+        statusTimeTv.setTextSize(10.5f);
         statusTimeTv.setTypeface(null, Typeface.BOLD);
         statusTimeTv.setSingleLine(true);
-        statusTimeTv.setShadowLayer(3f, 0f, 1.5f, Color.BLACK);
         statusInfoBar.addView(statusTimeTv);
 
         statusBatteryTv = new TextView(this);
-        statusBatteryTv.setTextColor(Color.parseColor("#D1FAE5"));
-        statusBatteryTv.setTextSize(10.5f);
+        statusBatteryTv.setTextColor(Color.parseColor("#86EFAC"));
+        statusBatteryTv.setTextSize(10f);
         statusBatteryTv.setSingleLine(true);
-        statusBatteryTv.setShadowLayer(3f, 0f, 1.5f, Color.BLACK);
-        statusBatteryTv.setPadding(UiHelper.dp(this, 6), 0, 0, 0);
+        statusBatteryTv.setPadding(UiHelper.dp(this, 5), 0, 0, 0);
         statusInfoBar.addView(statusBatteryTv);
 
         LinearLayout.LayoutParams sibLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        sibLp.leftMargin = UiHelper.dp(this, 2);
-        sibLp.rightMargin = UiHelper.dp(this, 8);
+        sibLp.leftMargin = UiHelper.dp(this, 6);
         statusInfoBar.setLayoutParams(sibLp);
         topBar.addView(statusInfoBar);
 
@@ -2048,92 +2044,59 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         topBarMusicSpacer.setVisibility(View.GONE);
         topBar.addView(topBarMusicSpacer);
 
+        // Create decoder/quality/fav/sleep off-bar (accessible via Adv & More menus so top bar stays razor clean)
         decoderChipTv = new TextView(this);
-        decoderChipTv.setText("HW");
-        decoderChipTv.setTextSize(10.5f);
-        decoderChipTv.setTypeface(null, Typeface.BOLD);
-        decoderChipTv.setTextColor(Color.WHITE);
-        decoderChipTv.setSingleLine(true);
-        decoderChipTv.setPadding(UiHelper.dp(this, 8), UiHelper.dp(this, 5),
-                UiHelper.dp(this, 8), UiHelper.dp(this, 5));
-        decoderChipTv.setBackground(UiHelper.borderedRectPx(
-                this, Color.argb(175, 16, 22, 38), Color.argb(120, 129, 140, 248), 1, 12));
-        LinearLayout.LayoutParams decLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        decLp.rightMargin = UiHelper.dp(this, 5);
-        decoderChipTv.setLayoutParams(decLp);
+        decoderChipTv.setVisibility(View.GONE);
         decoderChipTv.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { cycleDecoderMode(); }
         });
-        topBar.addView(decoderChipTv);
 
         qualityChipTv = new TextView(this);
-        qualityChipTv.setText(isIconOnlyUi() ? "◈" : "Auto");
-        qualityChipTv.setContentDescription("Video quality");
-        qualityChipTv.setTextSize(10.5f);
-        qualityChipTv.setTypeface(null, Typeface.BOLD);
-        qualityChipTv.setTextColor(Color.WHITE);
-        qualityChipTv.setSingleLine(true);
-        qualityChipTv.setPadding(UiHelper.dp(this, 8), UiHelper.dp(this, 5),
-                UiHelper.dp(this, 8), UiHelper.dp(this, 5));
-        qualityChipTv.setBackground(UiHelper.borderedRectPx(
-                this, Color.argb(175, 16, 22, 38), UiHelper.ACCENT_DIM, 1, 12));
-        LinearLayout.LayoutParams qLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        qLp.rightMargin = UiHelper.dp(this, 5);
-        qualityChipTv.setLayoutParams(qLp);
+        qualityChipTv.setVisibility(View.GONE);
         qualityChipTv.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showVideoQualityDialog(); }
         });
-        topBar.addView(qualityChipTv);
 
         atmosBadgeTv = new TextView(this);
-        atmosBadgeTv.setTextSize(11);
+        atmosBadgeTv.setTextSize(10.5f);
         atmosBadgeTv.setTypeface(null, Typeface.BOLD);
         atmosBadgeTv.setSingleLine(true);
-        atmosBadgeTv.setPadding(UiHelper.dp(this, 9), UiHelper.dp(this, 6),
-                UiHelper.dp(this, 9), UiHelper.dp(this, 6));
+        atmosBadgeTv.setPadding(UiHelper.dp(this, 9), UiHelper.dp(this, 5),
+                UiHelper.dp(this, 9), UiHelper.dp(this, 5));
         atmosBadgeTv.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showAtmosOverlay(); }
         });
         topBar.addView(atmosBadgeTv);
 
-        pipBtn = makeTopIconBtn(GLYPH_PIP, Color.parseColor("#38BDF8"));
-        pipBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { enterVideoPipMode(); }
-        });
-        topBar.addView(pipBtn);
-        pipBtn.setContentDescription("Enter picture-in-picture");
-
-        castTopBtn = makeTopIconBtn(GLYPH_CAST, Color.parseColor("#6EE7B7"));
+        castTopBtn = makeTopIconBtn(GLYPH_CAST, Color.parseColor("#E2E8F0"));
         castTopBtn.setContentDescription("Cast to Smart TV");
         castTopBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showCastDialog(); }
         });
         topBar.addView(castTopBtn);
 
+        pipBtn = makeTopIconBtn(GLYPH_PIP, Color.parseColor("#E2E8F0"));
+        pipBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { enterVideoPipMode(); }
+        });
+        pipBtn.setContentDescription("Enter picture-in-picture");
+        topBar.addView(pipBtn);
+
         topFavBtn = makeTopIconBtn(GLYPH_STAR_OUTLINE, Color.parseColor("#FBBF24"));
         topFavBtn.setContentDescription("Toggle favourite");
+        topFavBtn.setVisibility(View.GONE);
         topFavBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { toggleCurrentFavourite(); }
         });
-        topBar.addView(topFavBtn);
 
         sleepBtn = makeTopIconBtn(GLYPH_SLEEP, Color.parseColor("#C084FC"));
         sleepBtn.setContentDescription("Set sleep timer");
+        sleepBtn.setVisibility(View.GONE);
         sleepBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showSleepTimerDialog(); }
         });
-        topBar.addView(sleepBtn);
 
-        TextView queueBtn = makeTopIconBtn(GLYPH_QUEUE, Color.parseColor("#34D399"));
-        queueBtn.setContentDescription("Open playback queue");
-        queueBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { showQueueOverlay(); }
-        });
-        topBar.addView(queueBtn);
-
-        moreTopBtn = makeTopIconBtn(GLYPH_MORE, Color.parseColor("#F472B6"));
+        moreTopBtn = makeTopIconBtn(GLYPH_MORE, Color.WHITE);
         moreTopBtn.setContentDescription("More player options");
         moreTopBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showPlayerMoreMenu(v); }
@@ -2427,24 +2390,24 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         seekPreviewCard.addView(seekPreviewTimeTv);
         rootLayout.addView(seekPreviewCard);
 
-        // KMPlayer Pro Frosted Glass Bottom Bar (Seekbar + Remaining toggle + 6 KMP Controls)
+        // Sleek Floating Cinema Glass Bottom Dock (Seekbar + 6 uncluttered essential actions)
         bottomBar = new LinearLayout(this);
         bottomBar.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable kmpBottomBg = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.argb(150, 12, 18, 34), Color.argb(185, 5, 8, 15)});
-        kmpBottomBg.setCornerRadii(new float[]{
-                UiHelper.dp(this, 22), UiHelper.dp(this, 22),
-                UiHelper.dp(this, 22), UiHelper.dp(this, 22),
-                0, 0, 0, 0
-        });
-        kmpBottomBg.setStroke(UiHelper.dp(this, 1), UiHelper.withAlpha(UiHelper.ACCENT, 88));
+                new int[]{Color.argb(170, 12, 16, 26), Color.argb(215, 6, 9, 16)});
+        kmpBottomBg.setCornerRadius(UiHelper.dp(this, 22));
+        kmpBottomBg.setStroke(UiHelper.dp(this, 1), Color.argb(58, 255, 255, 255));
         bottomBar.setBackground(kmpBottomBg);
         bottomBar.setElevation(UiHelper.dp(this, 12));
-        bottomBar.setPadding(UiHelper.dp(this, 14), UiHelper.dp(this, 12),
-                UiHelper.dp(this, 14), UiHelper.dp(this, 18));
-        bottomBar.setLayoutParams(new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+        bottomBar.setPadding(UiHelper.dp(this, 14), UiHelper.dp(this, 11),
+                UiHelper.dp(this, 14), UiHelper.dp(this, 11));
+        FrameLayout.LayoutParams bbDockLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
+        bbDockLp.leftMargin = UiHelper.dp(this, 10);
+        bbDockLp.rightMargin = UiHelper.dp(this, 10);
+        bbDockLp.bottomMargin = UiHelper.dp(this, 10);
+        bottomBar.setLayoutParams(bbDockLp);
 
         LinearLayout seekRow = new LinearLayout(this);
         seekRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -2588,28 +2551,18 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         });
         btnRow.addView(advBtn);
 
-        speedBtn = makePremiumBottomAction(GLYPH_SPEED, SPEEDS[speedIndex] + "x", Color.parseColor("#FB923C"));
+        speedBtn = makePremiumBottomAction(GLYPH_SPEED, SPEEDS[speedIndex] + "x", Color.parseColor("#E2E8F0"));
         speedBtn.setContentDescription("Change playback speed");
         speedBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showVideoSpeedSheet(); }
         });
         btnRow.addView(speedBtn);
 
-        enhanceBtn = makePremiumBottomAction(GLYPH_ENHANCE, "HD", Color.parseColor("#F472B6"));
-        enhanceBtn.setContentDescription("Open video enhancement settings");
-        enhanceBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { showVideoEnhanceOverlay(); }
-        });
-        btnRow.addView(enhanceBtn);
-
-        quickToolsTriggerBtn = makePremiumBottomAction(GLYPH_QUEUE, "Tools", Color.parseColor("#38BDF8"));
-        quickToolsTriggerBtn.setContentDescription("Open quick player tools");
-        quickToolsTriggerBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                setQuickToolsOpen(!quickToolsOpen);
-            }
-        });
-        btnRow.addView(quickToolsTriggerBtn);
+        // Keep enhanceBtn / quickToolsTriggerBtn off the bottom dock (consolidated inside Adv 5-row panel)
+        enhanceBtn = new TextView(this);
+        enhanceBtn.setVisibility(View.GONE);
+        quickToolsTriggerBtn = new TextView(this);
+        quickToolsTriggerBtn.setVisibility(View.GONE);
         btnRow.setGravity(Gravity.CENTER);
         bottomBar.addView(btnRow);
         rootLayout.addView(bottomBar);
@@ -2874,7 +2827,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             menu.getMenu().add(0, 19, 7, "📑  Video Chapters");
             menu.getMenu().add(0, 24, 7, "📊  Playback & Codec Stats");
             menu.getMenu().add(0, 22, 7, "📺  Video Quality (" + (selectedQualityHeight > 0 ? selectedQualityHeight + "p" : "Auto") + ")");
-            menu.getMenu().add(0, 27, 7, settings.isCompactQuickBarExpanded() ? "🧰  Hide Quick Tools Bar" : "🧰  Show Quick Tools Bar");
+            menu.getMenu().add(0, 30, 7, "⚙  Decoder (" + getCurrentDecoderLabel() + ")");
+            menu.getMenu().add(0, 31, 7, "≡  Playback Queue (" + queueUris.size() + ")");
             if (isCurrentIptvStream()) {
                 menu.getMenu().add(0, 25, 7, "📡  Live Channel Switcher");
             }
@@ -2951,6 +2905,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     updateCoverFlowVisibility();
                     refreshCoverFlowDecks();
                     showHud(nextCf ? "🗂 3-Deck CoverFlow ON" : "Classic Single Cover");
+                } else if (id == 30) {
+                    cycleDecoderMode();
+                } else if (id == 31) {
+                    showQueueOverlay();
                 }
                 return true;
             }
@@ -4738,6 +4696,13 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         return tv;
     }
 
+    private String getCurrentDecoderLabel() {
+        String[] dNames = {"Auto", "HW", "HW+", "SW"};
+        UniversalPlayer mp = activePlayer();
+        int idx = mp != null ? mp.getDecoderMode() : settings.getDefaultVideoDecoder();
+        return dNames[Math.max(0, Math.min(dNames.length - 1, idx))];
+    }
+
     private void cycleDecoderMode() {
         UniversalPlayer mp = activePlayer();
         if (mp == null || isCurrentAudio()) return;
@@ -4813,8 +4778,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 {"Fit/Crop", "Zoom", "Mirror", "Rotate", "Lock", "PiP"},
                 {"Speed", "A-B Loop", "Frame Step", "Bookmarks", "Intro Skip", "Sleep"},
                 {"Audio", "Voice Clear", "CC", "+Subtitle", "Sub Sync", "Audio Only"},
-                {"Enhance HD", "Quality", "Snapshot", "Stats", "Blackout", "Sound Lab"},
-                {"Cast", "Party", "Queue", "Channels", "Quick Tools", "Aspect"}
+                {"Enhance HD", "Quality", "Decoder", "Snapshot", "Stats", "Blackout"},
+                {"Sound Lab", "Cast", "Party", "Queue", "Favourite", "Channels"}
         };
         View.OnClickListener[] actions = {
                 new View.OnClickListener() { @Override public void onClick(View v) { showAspectDialog(); } },
@@ -4843,16 +4808,16 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 new View.OnClickListener() { @Override public void onClick(View v) { switchVideoToAudioOnly(); } },
                 new View.OnClickListener() { @Override public void onClick(View v) { showVideoEnhanceOverlay(); } },
                 new View.OnClickListener() { @Override public void onClick(View v) { showVideoQualityDialog(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { cycleDecoderMode(); } },
                 new View.OnClickListener() { @Override public void onClick(View v) { captureVideoFrame(); } },
                 new View.OnClickListener() { @Override public void onClick(View v) { showVideoMediaStatsDialog(); } },
                 new View.OnClickListener() { @Override public void onClick(View v) { enableBlackoutMode(); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { showVolumeBoosterDialog(); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { setQuickToolsOpen(true); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { showAtmosOverlay(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { showCastDialog(); } },
                 new View.OnClickListener() { @Override public void onClick(View v) { showPartyDialog(); } },
                 new View.OnClickListener() { @Override public void onClick(View v) { showQueueOverlay(); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { showLiveChannelBrowserDialog(); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { setQuickToolsOpen(true); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { cycleAspect(); } }
+                new View.OnClickListener() { @Override public void onClick(View v) { toggleCurrentFavourite(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { showLiveChannelBrowserDialog(); } }
         };
         int idx = 0;
         String[] rowTitles = {"Display & View", "Playback Tools", "Audio & Subtitles", "Picture & Sound", "Share & More"};
@@ -5255,8 +5220,13 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                         }
                     } else if (swipingVertical) {
                         int h = Math.max(1, rootLayout.getHeight());
-                        if (isCurrentIptvStream() && dy > UiHelper.dp(PlayerActivity.this, 32)
-                                && swipeStartY >= h * 0.58f) {
+                        int w = Math.max(1, rootLayout.getWidth());
+                        // #55: Isolate right-side (volume) and left-side (brightness) vertical swipes!
+                        // Similar Channels swipe-up only triggers from bottom-center zone on real registered IPTV channels.
+                        boolean inBottomCenter = swipeStartX >= w * 0.30f && swipeStartX <= w * 0.70f
+                                && swipeStartY >= h * 0.74f;
+                        if (isCurrentRegisteredIptvChannel() && inBottomCenter
+                                && dy > UiHelper.dp(PlayerActivity.this, 36)) {
                             if (!swipingSimilarTriggered) {
                                 swipingSimilarTriggered = true;
                                 showSimilarChannelsSheet();
@@ -5629,6 +5599,21 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         return UniversalPlayer.isHttpStream(queueUris.get(currentIndex));
     }
 
+    private boolean isCurrentRegisteredIptvChannel() {
+        if (!isCurrentIptvStream()) return false;
+        String url = queueUris.get(currentIndex);
+        if (url == null || url.trim().isEmpty()) return false;
+        String target = url.trim();
+        try {
+            for (IptvStore.Channel ch : getIptvCatalogCached()) {
+                if (ch != null && ch.url != null && target.equals(ch.url.trim())) {
+                    return true;
+                }
+            }
+        } catch (Throwable ignored) {}
+        return false;
+    }
+
     private void updateModeVisibility() {
         boolean audio = isCurrentAudio();
         boolean iptv = !audio && isCurrentIptvStream();
@@ -5661,9 +5646,9 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             musicRadioRecordBtn.setVisibility(isRadioStream ? View.VISIBLE : View.GONE);
             syncRadioRecordButtonState();
         }
-        if (topFavBtn != null) topFavBtn.setVisibility(audio ? View.GONE : View.VISIBLE);
-        if (decoderChipTv != null) decoderChipTv.setVisibility(audio ? View.GONE : View.VISIBLE);
-        if (qualityChipTv != null) qualityChipTv.setVisibility(audio ? View.GONE : View.VISIBLE);
+        if (topFavBtn != null) topFavBtn.setVisibility(View.GONE);
+        if (decoderChipTv != null) decoderChipTv.setVisibility(View.GONE);
+        if (qualityChipTv != null) qualityChipTv.setVisibility(View.GONE);
         if (quickQualityChipTv != null) quickQualityChipTv.setVisibility(audio ? View.GONE : View.VISIBLE);
         if (quickChannelsChipTv != null) quickChannelsChipTv.setVisibility(iptv ? View.VISIBLE : View.GONE);
         if (quickIptvFavChipTv != null) quickIptvFavChipTv.setVisibility(iptv ? View.VISIBLE : View.GONE);
@@ -5902,7 +5887,26 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 handler.removeCallbacks(iptvTimeoutRunnable);
                 if (iptvLoadingBox != null) iptvLoadingBox.setVisibility(View.GONE);
                 final boolean httpLive = UniversalPlayer.isHttpStream(uriStr);
-                if (httpLive && iptvSwipeHintTv != null && !isInPipMode()) {
+                if (httpLive && !isCurrentAudio() && !isCurrentRegisteredIptvChannel()) {
+                    // #55: Runtime safety net — if an Open Stream HTTP/HLS URL plays audio with no video track,
+                    // auto-switch cleanly into Audio Player mode instead of staying trapped in Video Player.
+                    final UniversalPlayer preparedRef = p;
+                    handler.postDelayed(new Runnable() {
+                        @Override public void run() {
+                            if (isFinishing() || isDestroyed() || mediaPlayer != preparedRef || isCurrentAudio()) return;
+                            try {
+                                int vw = preparedRef.getVideoWidth();
+                                int vh = preparedRef.getVideoHeight();
+                                if (vw <= 0 && vh <= 0 && preparedRef.isPlaying()
+                                        && preparedRef.getAudioTracks().size() > 0) {
+                                    switchVideoToAudioOnly();
+                                    showHud("🎵 Audio-only stream — switched to Audio Player");
+                                }
+                            } catch (Throwable ignored) {}
+                        }
+                    }, 2600L);
+                }
+                if (isCurrentRegisteredIptvChannel() && iptvSwipeHintTv != null && !isInPipMode()) {
                     iptvSwipeHintTv.setVisibility(View.VISIBLE);
                     iptvSwipeHintTv.setAlpha(1f);
                     handler.postDelayed(new Runnable() {
@@ -6613,6 +6617,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     /** YouTube-style swipe-up bottom sheet showing Similar / Favourite / All Live channels. */
     private void showSimilarChannelsSheet() {
         if (!isCurrentIptvStream() || isCurrentAudio()) return;
+        long nowMs = android.os.SystemClock.uptimeMillis();
+        if (overlayContainer != null && overlayContainer.getVisibility() == View.VISIBLE) return;
+        if (nowMs - lastSimilarSheetMs < 600L) return;
+        lastSimilarSheetMs = nowMs;
         overlayContainer.removeAllViews();
         final String curUri = (currentIndex >= 0 && currentIndex < queueUris.size()) ? queueUris.get(currentIndex) : "";
         final String curTitle = (currentIndex >= 0 && currentIndex < queueTitles.size()) ? queueTitles.get(currentIndex) : "";
@@ -8381,24 +8389,18 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         });
         coverFlowContainer.addView(cfRightCard);
 
-        // Center-ONLY downward floor reflection (rounded corners matching active center deck)
+        // Center-ONLY seamless alpha-masked floor reflection (NO opaque dark box!)
         FrameLayout reflWrap = new FrameLayout(this);
         FrameLayout.LayoutParams rfLp = new FrameLayout.LayoutParams(centerSize, reflHeight, Gravity.CENTER);
         rfLp.topMargin = centerSize / 2 + reflHeight / 2 - UiHelper.dp(this, 22);
         reflWrap.setLayoutParams(rfLp);
-        applyRoundedOutline(reflWrap, radiusPx);
+        reflWrap.setBackgroundColor(Color.TRANSPARENT);
         cfCenterReflectionIv = new ImageView(this);
-        cfCenterReflectionIv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        cfCenterReflectionIv.setScaleY(-1f);
-        cfCenterReflectionIv.setAlpha(0.26f);
-        if (fallbackArt != null) cfCenterReflectionIv.setImageBitmap(fallbackArt);
+        cfCenterReflectionIv.setScaleType(ImageView.ScaleType.FIT_XY);
+        cfCenterReflectionIv.setBackgroundColor(Color.TRANSPARENT);
+        Bitmap initRefl = makeTransparentReflectionBitmap(fallbackArt, centerSize, reflHeight, radiusPx);
+        if (initRefl != null) cfCenterReflectionIv.setImageBitmap(initRefl);
         reflWrap.addView(cfCenterReflectionIv, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, centerSize, Gravity.BOTTOM));
-        View reflFade = new View(this);
-        reflFade.setBackground(new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.argb(40, 0, 0, 0), Color.argb(235, 10, 8, 12), Color.rgb(10, 8, 12)}));
-        reflWrap.addView(reflFade, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         coverFlowContainer.addView(reflWrap);
 
@@ -8514,16 +8516,60 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         if (musicBottomScrim != null && cfOn) musicBottomScrim.setVisibility(View.GONE);
     }
 
+    /** #52: Creates a true transparent alpha-faded flipped reflection (zero dark rectangle artifacts). */
+    private Bitmap makeTransparentReflectionBitmap(Bitmap src, int outW, int outH, float cornerPx) {
+        if (src == null || src.isRecycled() || outW <= 0 || outH <= 0) return null;
+        try {
+            int sw = src.getWidth();
+            int sh = src.getHeight();
+            if (sw <= 0 || sh <= 0) return null;
+            int sliceH = Math.max(1, Math.min(sh, Math.round(sh * (outH / (float) Math.max(1, outW)))));
+            Bitmap flipped = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(flipped);
+            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            android.graphics.Matrix m = new android.graphics.Matrix();
+            m.postScale(outW / (float) sw, -outH / (float) sliceH);
+            m.postTranslate(0f, outH * (sh / (float) sliceH));
+            android.graphics.Path roundClip = new android.graphics.Path();
+            roundClip.addRoundRect(new RectF(0, 0, outW, outH),
+                    new float[]{cornerPx, cornerPx, cornerPx, cornerPx, 0f, 0f, 0f, 0f},
+                    Path.Direction.CW);
+            c.save();
+            c.clipPath(roundClip);
+            c.drawBitmap(src, m, paint);
+            c.restore();
+
+            Paint fade = new Paint(Paint.ANTI_ALIAS_FLAG);
+            fade.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
+            fade.setShader(new LinearGradient(0f, 0f, 0f, outH,
+                    Color.argb(85, 255, 255, 255), Color.argb(0, 255, 255, 255),
+                    Shader.TileMode.CLAMP));
+            c.drawRect(0f, 0f, outW, outH, fade);
+            return flipped;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
     private void loadNeighborCover(int qIdx, final ImageView target) {
         if (target == null || qIdx < 0 || qIdx >= queueUris.size()) return;
-        Bitmap fallback = loadAssetBitmap(SettingsStore.STUDIO_COVERS[settings.getStudioCoverIndex()], 2);
-        if (fallback != null) target.setImageBitmap(fallback);
+        final Bitmap fallback = loadAssetBitmap(SettingsStore.STUDIO_COVERS[settings.getStudioCoverIndex()], 2);
         VideoItem item = new VideoItem();
         item.isAudio = true;
         item.uriString = queueUris.get(qIdx);
+        item.title = qIdx < queueTitles.size() ? queueTitles.get(qIdx) : "";
         item.albumId = qIdx < queueAlbumIds.size() ? queueAlbumIds.get(qIdx) : 0L;
         item.artUrl = qIdx < queueArtUrls.size() ? queueArtUrls.get(qIdx) : "";
-        ThumbnailLoader.loadFullArt(this, item, null, target, null);
+        // #52 Fix: pass `target` as primary arg (was null, causing immediate return in ThumbnailLoader!)
+        ThumbnailLoader.loadFullArt(this, item, target, null, new ThumbnailLoader.ArtLoadedCallback() {
+            @Override public void onArtLoaded(Bitmap bitmap) {
+                if (bitmap == null || bitmap.isRecycled()) {
+                    if (fallback != null && !fallback.isRecycled()) {
+                        target.setImageBitmap(fallback);
+                    }
+                }
+            }
+        });
     }
 
     private void refreshCoverFlowDecks() {
@@ -8543,9 +8589,14 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         Bitmap centerBmp = (cfCurrentArtBmp != null && !cfCurrentArtBmp.isRecycled())
                 ? cfCurrentArtBmp
                 : loadAssetBitmap(SettingsStore.STUDIO_COVERS[settings.getStudioCoverIndex()], 2);
-        if (centerBmp != null) {
+        if (centerBmp != null && !centerBmp.isRecycled()) {
             if (cfCenterIv != null) cfCenterIv.setImageBitmap(centerBmp);
-            if (cfCenterReflectionIv != null) cfCenterReflectionIv.setImageBitmap(centerBmp);
+            if (cfCenterReflectionIv != null) {
+                int cSz = UiHelper.dp(this, 224);
+                int rH = UiHelper.dp(this, 64);
+                Bitmap refl = makeTransparentReflectionBitmap(centerBmp, cSz, rH, UiHelper.dp(this, 20));
+                cfCenterReflectionIv.setImageBitmap(refl);
+            }
         }
         resetCoverFlowTransforms(false);
     }

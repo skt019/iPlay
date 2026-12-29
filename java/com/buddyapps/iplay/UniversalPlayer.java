@@ -1566,9 +1566,9 @@ public class UniversalPlayer {
                 if (db > maxBandDb) maxBandDb = db;
             }
             // AUTOMATIC NEGATIVE HEADROOM PREAMP — preserves full contrast between all 7 engines with ZERO clipping!
-            float boostHeadroom = Math.min(2.5f, Math.max(0f, (volBoost - 100) * 0.05f));
-            float preampDb = Math.max(-10.5f, Math.min(1.5f,
-                    -Math.max(0f, maxBandDb - 0.5f) + boostHeadroom + (night ? 0.5f : 0f)));
+            float boostHeadroom = Math.min(0.8f, Math.max(0f, (volBoost - 100) * 0.016f));
+            float peakGuard = -Math.max(0f, maxBandDb - 0.8f);
+            float preampDb = Math.max(-10.5f, Math.min(0f, peakGuard + boostHeadroom));
             eq.setPreAmp(preampDb);
             for (int b = 0; b < bands; b++) {
                 eq.setAmp(b, bandDb[b]);

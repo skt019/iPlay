@@ -1,0 +1,4 @@
+- Video Player Cinema Redesign: Streamlined top bar and floating glass bottom dock with duplicate icons removed, plus all controls unified inside the 5-row Advanced panel beside CC.
+- Smart Audio Stream & Gesture Isolation: Automatic audio-only HLS detection routes radio/music streams straight to the Audio Player, and vertical volume/brightness swipes are fully isolated from channel sheets.
+- Library & Navigation Upgrades: Added centered scanning overlay with optional pulsing skeleton cards, plus "Last opening tab" startup option with safe last-folder path restoration.
+- CoverFlow & Sound Lab Upgrades: Full neighbor artwork loading with transparent alpha-masked floor reflection, live real-time DSP syncing during 7.1 Test Sound playback, and tightened zero-clipping headroom.

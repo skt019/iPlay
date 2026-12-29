@@ -443,6 +443,11 @@ public class SettingsActivity extends Activity {
                     settings.isCoverFlowEnabled(), new SwitchCb() {
                         @Override public void onToggle(boolean on) { settings.setCoverFlowEnabled(on); }
                     });
+            addSwitchRow("Library Scan Skeleton Cards",
+                    "Show pulsing hairline-bordered skeleton cards instead of the centered spinner while scanning large libraries",
+                    settings.isScanSkeletonEnabled(), new SwitchCb() {
+                        @Override public void onToggle(boolean on) { settings.setScanSkeletonEnabled(on); }
+                    });
             addSwitchRow("Icon-Only Player Controls",
                     "Minimal symbol-only quick controls in video player with long-press tooltips",
                     settings.isIconOnlyControls(), new SwitchCb() {
@@ -756,12 +761,24 @@ public class SettingsActivity extends Activity {
                     });
 
             addSectionHeader("Startup & Storage Maintenance");
-            final String[] startTabs = {"Recent", "Folders", "Music", "Playlists & Favourites", "Live IPTV", "Videos", "Radio"};
-            int curStart = Math.max(0, Math.min(startTabs.length - 1, settings.getDefaultStartupTab()));
+            final String[] startTabs = {
+                    "Last opening tab",
+                    "Recent", "Folders", "Music", "Playlists & Favourites", "Live IPTV", "Videos", "Radio"
+            };
+            int savedStart = settings.getDefaultStartupTab();
+            int curStart = (savedStart == SettingsStore.STARTUP_TAB_LAST_OPENED)
+                    ? 0 : Math.max(1, Math.min(startTabs.length - 1, savedStart + 1));
             addChoiceRow("Default Launch Tab",
                     startTabs[curStart],
                     startTabs, new ChoiceCb() {
-                        @Override public void onPicked(int idx, String val) { settings.setDefaultStartupTab(idx); }
+                        @Override public void onPicked(int idx, String val) {
+                            settings.setDefaultStartupTab(idx == 0 ? SettingsStore.STARTUP_TAB_LAST_OPENED : (idx - 1));
+                        }
+                    });
+            addSwitchRow("Restore Last Folder Path on Launch",
+                    "When 'Last opening tab' reopens Folders, jump straight back into your last browsed subfolder (safe fallback if SD card is unmounted)",
+                    settings.isRestoreLastFolderOnLaunch(), new SwitchCb() {
+                        @Override public void onToggle(boolean on) { settings.setRestoreLastFolderOnLaunch(on); }
                     });
             addActionRow("🗑 Delete Videos or Music",
                     "Browse local videos and music to permanently free up device storage",

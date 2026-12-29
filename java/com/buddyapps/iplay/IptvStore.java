@@ -1097,6 +1097,18 @@ public class IptvStore {
         return 4;
     }
 
+    /** Returns the matching registered IPTV channel for a stream URL, or null for ad-hoc Open Stream URLs. */
+    public Channel findChannelByUrl(String url) {
+        if (url == null || url.trim().isEmpty()) return null;
+        String target = url.trim();
+        for (Channel c : loadAllRawChannels()) {
+            if (c != null && c.url != null && target.equals(c.url.trim())) {
+                return c;
+            }
+        }
+        return null;
+    }
+
     /** Returns deduplicated channels matching filter/search with Favourite channels strictly pinned at TOP. */
     public List<Channel> getChannelsOrdered(String categoryFilter, String searchQuery, boolean favOnly) {
         boolean workingOnly = isWorkingOnlyFilter();

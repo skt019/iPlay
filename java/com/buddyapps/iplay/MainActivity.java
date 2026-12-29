@@ -193,9 +193,16 @@ public class MainActivity extends Activity {
     private String appliedTheme = "";
     private String appliedLang = "";
     private boolean hasLoadedLibrary = false;
+    private boolean isLibraryScanning = false;
+    private boolean scanOverlayDismissed = false;
+    private boolean pendingFolderRestore = false;
     private boolean lastAllFilesGranted = false;
     private boolean welcomeShownThisLaunch = false;
     private boolean welcomeFinished = false;
+    private FrameLayout scanOverlay;
+    private LinearLayout scanSpinnerBox;
+    private TextView scanStatusTv;
+    private LinearLayout scanSkeletonBox;
 
     private FrameLayout activityContainer;
     private FrameLayout welcomeOverlay;
@@ -308,7 +315,14 @@ public class MainActivity extends Activity {
             radioCountryCode = savedCc;
             radioCountryName = !savedCn.isEmpty() ? savedCn : savedCc;
         }
-        activeTab = settings.getDefaultStartupTab();
+        int configuredStart = settings.getDefaultStartupTab();
+        if (configuredStart == SettingsStore.STARTUP_TAB_LAST_OPENED) {
+            activeTab = settings.getLastOpenedTab();
+            pendingFolderRestore = (activeTab == TAB_FOLDERS && settings.isRestoreLastFolderOnLaunch());
+        } else {
+            activeTab = configuredStart;
+            pendingFolderRestore = false;
+        }
         refreshVisibleNavTabs();
         if (!visibleNavTabs.contains(activeTab)) activeTab = visibleNavTabs.isEmpty() ? TAB_RECENT : visibleNavTabs.get(0);
         appliedTheme = settings.getTheme();
@@ -323,6 +337,8 @@ public class MainActivity extends Activity {
             listView.setVisibility(View.VISIBLE);
         }
         if (hasAnyMediaPermission()) {
+            isLibraryScanning = true;
+            updateScanOverlayVisibility();
             reloadLibraryAsync(false);
             bgExecutor.execute(new Runnable() {
                 @Override public void run() {
@@ -539,6 +555,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        if (settings != null) {
+            settings.setLastOpenedTab(activeTab);
+            saveCurrentFolderContext();
+        }
         MusicPlaybackService.setMiniBarListener(null);
         ThumbnailLoader.setPaused(true);
         stopVideoPreview("pause");
@@ -1192,6 +1212,83 @@ public class MainActivity extends Activity {
                 UiHelper.dp(this, 24), UiHelper.dp(this, 24));
         emptyTv.setVisibility(View.GONE);
         contentFrame.addView(emptyTv);
+
+        // #53: Centered Cinema scan overlay (spinner or pulsing skeleton cards) so empty state never flashes during large scans
+        scanOverlay = new FrameLayout(this);
+        scanOverlay.setBackgroundColor(UiHelper.BG_DARK);
+        scanOverlay.setVisibility(View.GONE);
+
+        scanSpinnerBox = new LinearLayout(this);
+        scanSpinnerBox.setOrientation(LinearLayout.VERTICAL);
+        scanSpinnerBox.setGravity(Gravity.CENTER_HORIZONTAL);
+        scanSpinnerBox.setPadding(UiHelper.dp(this, 28), UiHelper.dp(this, 24),
+                UiHelper.dp(this, 28), UiHelper.dp(this, 24));
+        scanSpinnerBox.setBackground(UiHelper.borderedRectPx(
+                this, UiHelper.withAlpha(UiHelper.BG_ELEVATED, 235), UiHelper.BORDER_SUBTLE, 1, 20));
+        android.widget.ProgressBar scanPb = new android.widget.ProgressBar(this);
+        scanPb.setIndeterminate(true);
+        scanSpinnerBox.addView(scanPb, new LinearLayout.LayoutParams(
+                UiHelper.dp(this, 42), UiHelper.dp(this, 42)));
+        TextView scanTitleTv = new TextView(this);
+        scanTitleTv.setText("Scanning media library…");
+        scanTitleTv.setTextColor(UiHelper.TEXT_PRIMARY);
+        scanTitleTv.setTextSize(15f);
+        scanTitleTv.setTypeface(null, Typeface.BOLD);
+        LinearLayout.LayoutParams stTitleLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        stTitleLp.topMargin = UiHelper.dp(this, 14);
+        scanTitleTv.setLayoutParams(stTitleLp);
+        scanSpinnerBox.addView(scanTitleTv);
+        scanStatusTv = new TextView(this);
+        scanStatusTv.setText("Indexing folders, videos & music");
+        scanStatusTv.setTextColor(UiHelper.TEXT_SECONDARY);
+        scanStatusTv.setTextSize(12f);
+        LinearLayout.LayoutParams ssLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ssLp.topMargin = UiHelper.dp(this, 4);
+        scanStatusTv.setLayoutParams(ssLp);
+        scanSpinnerBox.addView(scanStatusTv);
+        TextView scanBgBtn = UiHelper.makePill(this, "Run in background", false);
+        scanBgBtn.setTextSize(11f);
+        LinearLayout.LayoutParams sbbLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sbbLp.topMargin = UiHelper.dp(this, 14);
+        scanBgBtn.setLayoutParams(sbbLp);
+        scanBgBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                scanOverlayDismissed = true;
+                updateScanOverlayVisibility();
+            }
+        });
+        scanSpinnerBox.addView(scanBgBtn);
+        scanOverlay.addView(scanSpinnerBox, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+
+        scanSkeletonBox = new LinearLayout(this);
+        scanSkeletonBox.setOrientation(LinearLayout.VERTICAL);
+        scanSkeletonBox.setPadding(UiHelper.dp(this, 12), UiHelper.dp(this, 12),
+                UiHelper.dp(this, 12), UiHelper.dp(this, 12));
+        for (int sr = 0; sr < 5; sr++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 92));
+            if (sr > 0) rLp.topMargin = UiHelper.dp(this, 10);
+            row.setLayoutParams(rLp);
+            for (int sc = 0; sc < 2; sc++) {
+                View card = new View(this);
+                card.setBackground(UiHelper.borderedRectPx(
+                        this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 14));
+                LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+                if (sc > 0) cLp.leftMargin = UiHelper.dp(this, 10);
+                card.setLayoutParams(cLp);
+                row.addView(card);
+            }
+            scanSkeletonBox.addView(row);
+        }
+        scanOverlay.addView(scanSkeletonBox, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        contentFrame.addView(scanOverlay);
 
         permissionBox = new LinearLayout(this);
         permissionBox.setOrientation(LinearLayout.VERTICAL);
@@ -1876,6 +1973,7 @@ public class MainActivity extends Activity {
             if (tabHistory.size() > 20) tabHistory.remove(0);
         }
         activeTab = tab;
+        if (settings != null) settings.setLastOpenedTab(tab);
         openedFolder = null;
         currentTreeFolder = rootFolderNode;
         openedMusicFolder = null;
@@ -1902,6 +2000,7 @@ public class MainActivity extends Activity {
         if (tab == TAB_IPTV || tab == TAB_RADIO) {
             permissionBox.setVisibility(View.GONE);
             listView.setVisibility(View.VISIBLE);
+            if (scanOverlay != null) scanOverlay.setVisibility(View.GONE);
             if (tab == TAB_IPTV && !iptvAutoSyncedOnce && !iptvStore.getSourceUrls().isEmpty()
                     && iptvStore.getLastUpdatedMs() == 0L) {
                 iptvAutoSyncedOnce = true;
@@ -1911,6 +2010,125 @@ public class MainActivity extends Activity {
             permissionBox.setVisibility(View.VISIBLE);
             listView.setVisibility(View.GONE);
             emptyTv.setVisibility(View.GONE);
+            if (scanOverlay != null) scanOverlay.setVisibility(View.GONE);
+        } else {
+            updateScanOverlayVisibility();
+        }
+    }
+
+    private void saveCurrentFolderContext() {
+        if (settings == null) return;
+        int scrollPos = listView != null ? listView.getFirstVisiblePosition() : 0;
+        boolean hierarchy = settings.isFolderHierarchyEnabled();
+        if (hierarchy) {
+            if (currentTreeFolder != null && currentTreeFolder != rootFolderNode) {
+                settings.saveLastFolderState(currentTreeFolder.key, currentTreeFolder.path, true, scrollPos);
+            } else {
+                settings.clearLastFolderState();
+            }
+        } else {
+            if (openedFolder != null) {
+                settings.saveLastFolderState(openedFolder.key, openedFolder.path, false, scrollPos);
+            } else {
+                settings.clearLastFolderState();
+            }
+        }
+    }
+
+    private void tryRestoreLastFolderContext() {
+        if (!pendingFolderRestore || settings == null || activeTab != TAB_FOLDERS) return;
+        pendingFolderRestore = false;
+        String savedKey = settings.getLastFolderKey();
+        String savedPath = settings.getLastFolderPath();
+        boolean savedHierarchy = settings.isLastFolderHierarchy();
+        final int savedScroll = settings.getLastFolderScrollIndex();
+        if ((savedKey == null || savedKey.isEmpty()) && (savedPath == null || savedPath.isEmpty())) return;
+
+        // Safe validation: verify backing path exists if stored (handles unmounted SD cards cleanly)
+        if (savedPath != null && savedPath.startsWith("/")) {
+            java.io.File dir = new java.io.File(savedPath);
+            if (!dir.exists() || !dir.canRead()) {
+                settings.clearLastFolderState();
+                Toast.makeText(this, "Last folder unavailable — opened Folders root", Toast.LENGTH_SHORT).show();
+                return;
+            }
+        }
+        boolean hierarchy = settings.isFolderHierarchyEnabled();
+        if (hierarchy && savedHierarchy && rootFolderNode != null) {
+            FolderItem target = MediaRepository.findFolderNodeByKey(rootFolderNode, savedKey);
+            if (target == null && savedPath != null && !savedPath.isEmpty()) {
+                target = findFolderNodeByPath(rootFolderNode, savedPath);
+            }
+            if (target != null && target != rootFolderNode) {
+                currentTreeFolder = target;
+                if (savedScroll > 0 && listView != null) {
+                    listView.post(new Runnable() {
+                        @Override public void run() { listView.setSelection(savedScroll); }
+                    });
+                }
+                return;
+            }
+        } else if (!hierarchy) {
+            for (FolderItem f : getFlatFolderListForFilter()) {
+                if ((savedKey != null && savedKey.equals(f.key))
+                        || (savedPath != null && !savedPath.isEmpty() && savedPath.equals(f.path))) {
+                    openedFolder = f;
+                    if (savedScroll > 0 && listView != null) {
+                        listView.post(new Runnable() {
+                            @Override public void run() { listView.setSelection(savedScroll); }
+                        });
+                    }
+                    return;
+                }
+            }
+        }
+        settings.clearLastFolderState();
+        Toast.makeText(this, "Last folder unavailable — opened Folders root", Toast.LENGTH_SHORT).show();
+    }
+
+    private FolderItem findFolderNodeByPath(FolderItem root, String path) {
+        if (root == null || path == null || path.isEmpty()) return null;
+        if (path.equals(root.path)) return root;
+        if (root.subfolders != null) {
+            for (FolderItem sub : root.subfolders) {
+                FolderItem found = findFolderNodeByPath(sub, path);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private void updateScanOverlayVisibility() {
+        if (scanOverlay == null) return;
+        boolean localTab = (activeTab != TAB_IPTV && activeTab != TAB_RADIO);
+        boolean shouldShow = localTab && hasAnyMediaPermission()
+                && isLibraryScanning && !hasLoadedLibrary && !scanOverlayDismissed;
+        if (shouldShow) {
+            boolean useSkel = settings != null && settings.isScanSkeletonEnabled();
+            if (scanSpinnerBox != null) scanSpinnerBox.setVisibility(useSkel ? View.GONE : View.VISIBLE);
+            if (scanSkeletonBox != null) scanSkeletonBox.setVisibility(useSkel ? View.VISIBLE : View.GONE);
+            if (scanOverlay.getVisibility() != View.VISIBLE) {
+                scanOverlay.animate().cancel();
+                scanOverlay.setAlpha(1f);
+                scanOverlay.setVisibility(View.VISIBLE);
+                if (useSkel && scanSkeletonBox != null) {
+                    android.view.animation.AlphaAnimation pulse =
+                            new android.view.animation.AlphaAnimation(0.45f, 0.92f);
+                    pulse.setDuration(750);
+                    pulse.setRepeatMode(android.view.animation.Animation.REVERSE);
+                    pulse.setRepeatCount(android.view.animation.Animation.INFINITE);
+                    scanSkeletonBox.startAnimation(pulse);
+                }
+            }
+            if (emptyTv != null) emptyTv.setVisibility(View.GONE);
+        } else if (scanOverlay.getVisibility() == View.VISIBLE) {
+            if (scanSkeletonBox != null) scanSkeletonBox.clearAnimation();
+            scanOverlay.animate().cancel();
+            scanOverlay.animate().alpha(0f).setDuration(220).withEndAction(new Runnable() {
+                @Override public void run() {
+                    if (scanOverlay != null) scanOverlay.setVisibility(View.GONE);
+                }
+            }).start();
         }
     }
 
@@ -1940,6 +2158,16 @@ public class MainActivity extends Activity {
     }
 
     private void reloadLibraryAsync(final boolean triggerScan) {
+        if (triggerScan || !hasLoadedLibrary) {
+            isLibraryScanning = true;
+            if (triggerScan) scanOverlayDismissed = false;
+            mainHandler.post(new Runnable() {
+                @Override public void run() {
+                    if (subtitleTv != null) subtitleTv.setText("Scanning library…");
+                    updateScanOverlayVisibility();
+                }
+            });
+        }
         bgExecutor.execute(new Runnable() {
             @Override
             public void run() {
@@ -1961,8 +2189,10 @@ public class MainActivity extends Activity {
             @Override
             public void run() {
                 hasLoadedLibrary = true;
+                isLibraryScanning = false;
                 library = loaded;
                 rebuildFolderTree();
+                if (pendingFolderRestore) tryRestoreLastFolderContext();
                 subtitleTv.setText(library.allVideos.size() + " videos • "
                         + library.allMusic.size() + " music • "
                         + library.folders.size() + " folders");
@@ -1989,6 +2219,7 @@ public class MainActivity extends Activity {
                 }
                 rebuildSubHeader();
                 rebuildVisibleRows();
+                updateScanOverlayVisibility();
             }
         });
     }
@@ -4000,9 +4231,10 @@ public class MainActivity extends Activity {
                 listAdapter.notifyDataSetChanged();
                 if (hasAnyMediaPermission()) {
                     boolean empty = subList.isEmpty() && mediaList.isEmpty();
+                    boolean scanningHold = isLibraryScanning && !hasLoadedLibrary;
                     emptyTv.setText((node != null && node != rootFolderNode)
                             ? "This folder is empty" : "No video or audio folders found on phone");
-                    emptyTv.setVisibility(empty ? View.VISIBLE : View.GONE);
+                    emptyTv.setVisibility((empty && !scanningHold) ? View.VISIBLE : View.GONE);
                 }
                 if (listView != null) {
                     listView.post(new Runnable() {
@@ -4169,7 +4401,9 @@ public class MainActivity extends Activity {
 
         listAdapter.notifyDataSetChanged();
         if (hasAnyMediaPermission() || activeTab == TAB_IPTV || activeTab == TAB_RADIO) {
-            emptyTv.setVisibility(rawItems.isEmpty() ? View.VISIBLE : View.GONE);
+            boolean scanningHold = (activeTab != TAB_IPTV && activeTab != TAB_RADIO)
+                    && isLibraryScanning && !hasLoadedLibrary;
+            emptyTv.setVisibility((rawItems.isEmpty() && !scanningHold) ? View.VISIBLE : View.GONE);
         }
         if (listView != null) {
             listView.post(new Runnable() {
@@ -6232,8 +6466,10 @@ public class MainActivity extends Activity {
                         openedMusicFolder = h.boundFolder;
                     } else if (settings.isFolderHierarchyEnabled() && h.boundFolder.isTreeNode) {
                         currentTreeFolder = h.boundFolder;
+                        saveCurrentFolderContext();
                     } else {
                         openedFolder = h.boundFolder;
+                        saveCurrentFolderContext();
                     }
                     if (listView != null) listView.setSelection(0);
                     rebuildSubHeader();
@@ -7608,21 +7844,107 @@ public class MainActivity extends Activity {
                                     Toast.LENGTH_SHORT).show();
                             return;
                         }
-                        VideoItem stream = new VideoItem();
+                        final VideoItem stream = new VideoItem();
                         stream.uriString = url;
                         String last = Uri.parse(url).getLastPathSegment();
                         stream.title = (last != null && !last.isEmpty()) ? last : "Network Stream";
                         stream.artist = "Live Network Stream";
-                        stream.isAudio = low.endsWith(".mp3") || low.endsWith(".aac")
+                        boolean obviousAudio = low.endsWith(".mp3") || low.endsWith(".aac")
                                 || low.endsWith(".flac") || low.endsWith(".ogg")
                                 || low.endsWith(".m4a") || low.endsWith(".opus")
                                 || low.endsWith(".wav") || low.contains("icecast")
                                 || low.contains("shoutcast") || low.contains("/radio");
+                        if (obviousAudio) {
+                            stream.isAudio = true;
+                            openPlayer(Collections.singletonList(stream), 0);
+                            return;
+                        }
+                        if (low.contains(".m3u8") || low.startsWith("http://") || low.startsWith("https://")) {
+                            Toast.makeText(MainActivity.this, "Checking stream format…", Toast.LENGTH_SHORT).show();
+                            final String checkUrl = url;
+                            netExecutor.execute(new Runnable() {
+                                @Override public void run() {
+                                    final boolean isAudioOnly = probeRemoteAudioOnlyStream(checkUrl);
+                                    mainHandler.post(new Runnable() {
+                                        @Override public void run() {
+                                            if (isFinishing() || isDestroyed()) return;
+                                            stream.isAudio = isAudioOnly;
+                                            if (isAudioOnly) {
+                                                stream.artist = "Audio Stream";
+                                                Toast.makeText(MainActivity.this,
+                                                        "🎵 Audio-only stream — opening in Audio Player",
+                                                        Toast.LENGTH_SHORT).show();
+                                            }
+                                            openPlayer(Collections.singletonList(stream), 0);
+                                        }
+                                    });
+                                }
+                            });
+                            return;
+                        }
+                        stream.isAudio = false;
                         openPlayer(Collections.singletonList(stream), 0);
                     }
                 })
                 .setNegativeButton("Cancel", null)
                 .show();
+    }
+
+    private static boolean probeRemoteAudioOnlyStream(String urlStr) {
+        java.net.HttpURLConnection conn = null;
+        java.io.BufferedReader br = null;
+        try {
+            java.net.URL u = new java.net.URL(urlStr);
+            conn = (java.net.HttpURLConnection) u.openConnection();
+            conn.setConnectTimeout(2500);
+            conn.setReadTimeout(2500);
+            conn.setInstanceFollowRedirects(true);
+            conn.setRequestProperty("User-Agent", "iPlay/12.1");
+            conn.setRequestProperty("Range", "bytes=0-16384");
+            int code = conn.getResponseCode();
+            if (code >= 400) return false;
+            String ct = conn.getContentType();
+            String ctLow = ct != null ? ct.toLowerCase(java.util.Locale.US) : "";
+            if (ctLow.startsWith("audio/")) return true;
+            if (ctLow.startsWith("video/") && !ctLow.contains("mpegurl")) return false;
+            String urlLow = urlStr.toLowerCase(java.util.Locale.US);
+            boolean looksHls = urlLow.contains(".m3u8") || ctLow.contains("mpegurl");
+            if (!looksHls) return false;
+
+            br = new java.io.BufferedReader(new java.io.InputStreamReader(conn.getInputStream()));
+            String line;
+            int lines = 0;
+            boolean sawStreamInf = false;
+            boolean sawVideo = false;
+            boolean sawAudioCodec = false;
+            while ((line = br.readLine()) != null && lines < 120) {
+                lines++;
+                String t = line.trim();
+                String tl = t.toLowerCase(java.util.Locale.US);
+                if (tl.startsWith("#ext-x-stream-inf:")) {
+                    sawStreamInf = true;
+                    if (tl.contains("resolution=")) sawVideo = true;
+                    if (tl.contains("avc1") || tl.contains("hvc1") || tl.contains("hev1")
+                            || tl.contains("vp08") || tl.contains("vp09") || tl.contains("av01")
+                            || tl.contains("mp4v") || tl.contains("dvh1") || tl.contains("dvhe")) {
+                        sawVideo = true;
+                    }
+                    if (tl.contains("mp4a") || tl.contains("ac-3") || tl.contains("ec-3")
+                            || tl.contains("opus") || tl.contains("flac") || tl.contains("mp3")) {
+                        sawAudioCodec = true;
+                    }
+                } else if (tl.startsWith("#ext-x-media:") && tl.contains("type=video")) {
+                    sawVideo = true;
+                }
+            }
+            if (sawStreamInf && !sawVideo && sawAudioCodec) return true;
+            return false;
+        } catch (Throwable ignored) {
+            return false;
+        } finally {
+            if (br != null) try { br.close(); } catch (Throwable ignored) {}
+            if (conn != null) conn.disconnect();
+        }
     }
 
     private void shareMediaItem(VideoItem item) {

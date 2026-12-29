@@ -41,6 +41,22 @@ import java.io.InputStream;
  * Bass Boost, Dialogue Clarity, Volume Boost 100-150%, 3D Reverb, 5-Band EQ).
  */
 public class DolbyDialogHelper {
+    private static volatile java.lang.ref.WeakReference<UniversalPlayer> sActiveTestPlayer = null;
+
+    /** Keeps any currently playing Sound Lab 7.1 Test WAV live-synced when sliders/engines/routes change. */
+    public static void syncActiveTestPlayer(DolbyAudioEngine engine) {
+        java.lang.ref.WeakReference<UniversalPlayer> ref = sActiveTestPlayer;
+        if (ref == null || engine == null) return;
+        UniversalPlayer p = ref.get();
+        if (p == null) {
+            sActiveTestPlayer = null;
+            return;
+        }
+        try {
+            p.ensureSoundLabDspActive(engine, true);
+            engine.applySpeakerBalance(p);
+        } catch (Throwable ignored) {}
+    }
     private static final String[] EQ_LABELS = {"60Hz", "230Hz", "910Hz", "3.6kHz", "14kHz"};
 
     public static ScrollView buildPanelView(
@@ -617,6 +633,7 @@ public class DolbyDialogHelper {
             @Override
             public void onClick(View v) {
                 if (testMpHolder[0] != null) {
+                    sActiveTestPlayer = null;
                     try { testMpHolder[0].release(); } catch (Throwable ignored) {}
                     testMpHolder[0] = null;
                     if (audioSessionId > 0) engine.attachToSession(audioSessionId);
@@ -651,6 +668,7 @@ public class DolbyDialogHelper {
             @Override public void onViewAttachedToWindow(View v) {}
             @Override public void onViewDetachedFromWindow(View v) {
                 if (testMpHolder[0] != null) {
+                    sActiveTestPlayer = null;
                     try { testMpHolder[0].release(); } catch (Throwable ignored) {}
                     testMpHolder[0] = null;
                     if (audioSessionId > 0) engine.attachToSession(audioSessionId);
@@ -1720,6 +1738,7 @@ public class DolbyDialogHelper {
             @Override public void onViewAttachedToWindow(View v) {}
             @Override public void onViewDetachedFromWindow(View v) {
                 if (testMpHolder[0] != null) {
+                    sActiveTestPlayer = null;
                     try { testMpHolder[0].release(); } catch (Throwable ignored) {}
                     testMpHolder[0] = null;
                     if (sessionId > 0) engine.attachToSession(sessionId);
@@ -1748,6 +1767,7 @@ public class DolbyDialogHelper {
         testBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (testMpHolder[0] != null) {
+                    sActiveTestPlayer = null;
                     try { testMpHolder[0].release(); } catch (Throwable ignored) {}
                     testMpHolder[0] = null;
                     if (sessionId > 0) engine.attachToSession(sessionId);
@@ -1843,6 +1863,7 @@ public class DolbyDialogHelper {
                 @Override public void onVideoSizeChanged(UniversalPlayer p, int w, int h) {}
                 @Override public void onCompletion(UniversalPlayer p) {
                     if (mpHolder[0] != p) return;
+                    sActiveTestPlayer = null;
                     try { p.release(); } catch (Throwable ignored) {}
                     mpHolder[0] = null;
                     if (restoreSessionId > 0) engine.attachToSession(restoreSessionId);
@@ -1850,6 +1871,7 @@ public class DolbyDialogHelper {
                 }
                 @Override public void onError(UniversalPlayer p, String msg) {
                     if (mpHolder[0] != p) return;
+                    sActiveTestPlayer = null;
                     try { p.release(); } catch (Throwable ignored) {}
                     mpHolder[0] = null;
                     if (restoreSessionId > 0) engine.attachToSession(restoreSessionId);
@@ -1859,6 +1881,7 @@ public class DolbyDialogHelper {
                 @Override public void onPlayStateChanged(boolean playing) {}
             });
             mpHolder[0] = up;
+            sActiveTestPlayer = new java.lang.ref.WeakReference<>(up);
             up.openAndPrepareAsync(playUri);
         } catch (Throwable t) {
             Toast.makeText(activity, "Could not start 7.1 test", Toast.LENGTH_SHORT).show();

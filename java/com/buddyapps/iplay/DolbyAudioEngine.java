@@ -1665,14 +1665,17 @@ public class DolbyAudioEngine {
         }
 
         MusicPlaybackService svc = MusicPlaybackService.getInstance();
-        if (svc != null && !inServiceSync) {
+        if (!inServiceSync) {
             inServiceSync = true;
             try {
-                if (svc.getAtmosEngine() != this) {
-                    svc.refreshDolbyEffects();
-                } else {
-                    svc.syncLiveSoundLabChange();
+                if (svc != null) {
+                    if (svc.getAtmosEngine() != this) {
+                        svc.refreshDolbyEffects();
+                    } else {
+                        svc.syncLiveSoundLabChange();
+                    }
                 }
+                DolbyDialogHelper.syncActiveTestPlayer(this);
             } finally {
                 inServiceSync = false;
             }

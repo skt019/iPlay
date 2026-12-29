@@ -376,13 +376,52 @@ public class SettingsStore {
     public boolean isKeepScreenAwakeInMusic() { return prefs.getBoolean("keep_screen_music", false); }
     public void setKeepScreenAwakeInMusic(boolean b) { prefs.edit().putBoolean("keep_screen_music", b).apply(); }
 
+    public static final int STARTUP_TAB_LAST_OPENED = -1;
+
     public int getDefaultStartupTab() {
         int t = prefs.getInt("default_startup_tab", 0);
-        return (t >= 0 && t <= 6) ? t : 0;
+        return (t == STARTUP_TAB_LAST_OPENED || (t >= 0 && t <= 6)) ? t : 0;
     }
     public void setDefaultStartupTab(int tabIdx) {
-        prefs.edit().putInt("default_startup_tab", Math.max(0, Math.min(6, tabIdx))).apply();
+        int safe = (tabIdx == STARTUP_TAB_LAST_OPENED) ? STARTUP_TAB_LAST_OPENED : Math.max(0, Math.min(6, tabIdx));
+        prefs.edit().putInt("default_startup_tab", safe).apply();
     }
+
+    public int getLastOpenedTab() {
+        int t = prefs.getInt("last_opened_tab_id", 0);
+        return (t >= 0 && t <= 6) ? t : 0;
+    }
+    public void setLastOpenedTab(int tabIdx) {
+        if (tabIdx < 0 || tabIdx > 6) return;
+        prefs.edit().putInt("last_opened_tab_id", tabIdx).apply();
+    }
+
+    public boolean isRestoreLastFolderOnLaunch() {
+        return prefs.getBoolean("restore_last_folder_on_launch", true);
+    }
+    public void setRestoreLastFolderOnLaunch(boolean on) {
+        prefs.edit().putBoolean("restore_last_folder_on_launch", on).apply();
+    }
+
+    public void saveLastFolderState(String key, String path, boolean hierarchy, int scrollIdx) {
+        prefs.edit()
+                .putString("last_folder_key", key != null ? key : "")
+                .putString("last_folder_path", path != null ? path : "")
+                .putBoolean("last_folder_hierarchy", hierarchy)
+                .putInt("last_folder_scroll_index", Math.max(0, scrollIdx))
+                .apply();
+    }
+    public void clearLastFolderState() {
+        prefs.edit()
+                .remove("last_folder_key")
+                .remove("last_folder_path")
+                .putInt("last_folder_scroll_index", 0)
+                .apply();
+    }
+    public String getLastFolderKey() { return prefs.getString("last_folder_key", ""); }
+    public String getLastFolderPath() { return prefs.getString("last_folder_path", ""); }
+    public boolean isLastFolderHierarchy() { return prefs.getBoolean("last_folder_hierarchy", true); }
+    public int getLastFolderScrollIndex() { return Math.max(0, prefs.getInt("last_folder_scroll_index", 0)); }
 
     public java.util.List<String> getBottomNavOrder() {
         java.util.List<String> order = readStringList("bottom_nav_order");
@@ -813,6 +852,14 @@ public class SettingsStore {
     }
     public void setCoverFlowDragEnabled(boolean on) {
         prefs.edit().putBoolean("coverflow_drag_enabled", on).apply();
+    }
+
+    /** #53: Optional shimmer skeleton cards during large library scans. */
+    public boolean isScanSkeletonEnabled() {
+        return prefs.getBoolean("scan_skeleton_enabled", false);
+    }
+    public void setScanSkeletonEnabled(boolean on) {
+        prefs.edit().putBoolean("scan_skeleton_enabled", on).apply();
     }
 
     private void writeStringList(String key, java.util.List<String> list) {
