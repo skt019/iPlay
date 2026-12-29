@@ -261,6 +261,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private View topBarMusicSpacer;
     private View musicBottomScrim;
     private int musicAdaptiveDarkColor = Color.parseColor("#18100C");
+    private int musicAdaptiveAccentColor = Color.parseColor("#38BDF8");
+    private View musicArtFrameBorder;
     private String musicResolvedCodecLabel = "Audio • HD";
     private String lastProbedAudioUri = "";
     private TextView musicLyricsQuickBtn;
@@ -1103,27 +1105,28 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             musicBodyCol.setOrientation(LinearLayout.HORIZONTAL);
             LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.MATCH_PARENT, 0.44f);
-            stLp.topMargin = topSafe + UiHelper.dp(this, 6);
-            stLp.bottomMargin = UiHelper.dp(this, 14);
+            stLp.topMargin = topSafe + UiHelper.dp(this, 8);
+            stLp.bottomMargin = UiHelper.dp(this, 16);
             stLp.leftMargin = UiHelper.dp(this, 16);
-            stLp.rightMargin = UiHelper.dp(this, 6);
+            stLp.rightMargin = UiHelper.dp(this, 8);
             musicStageFrame.setVisibility(View.VISIBLE);
             musicStageFrame.setBackgroundColor(Color.TRANSPARENT);
             musicStageFrame.setLayoutParams(stLp);
 
             LinearLayout.LayoutParams dkLp = new LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.MATCH_PARENT, 0.56f);
-            dkLp.topMargin = topSafe;
-            dkLp.bottomMargin = UiHelper.dp(this, 8);
+            dkLp.topMargin = topSafe + UiHelper.dp(this, 6);
+            dkLp.bottomMargin = UiHelper.dp(this, 14);
             dkLp.rightMargin = UiHelper.dp(this, 14);
+            dkLp.leftMargin = UiHelper.dp(this, 4);
             musicInfoDeck.setLayoutParams(dkLp);
             musicInfoDeck.setGravity(Gravity.CENTER_VERTICAL);
-            musicInfoDeck.setPadding(UiHelper.dp(this, 16), UiHelper.dp(this, 8),
-                    UiHelper.dp(this, 16), UiHelper.dp(this, 10));
-            musicInfoDeck.setBackground(UiHelper.roundRectPx(
+            musicInfoDeck.setPadding(UiHelper.dp(this, 16), UiHelper.dp(this, 10),
+                    UiHelper.dp(this, 16), UiHelper.dp(this, 12));
+            musicInfoDeck.setBackground(UiHelper.borderedRectPx(
                     this,
-                    blurredOn ? UiHelper.withAlpha(musicAdaptiveDarkColor, 96) : musicAdaptiveDarkColor,
-                    18));
+                    blurredOn ? UiHelper.withAlpha(musicAdaptiveDarkColor, 175) : musicAdaptiveDarkColor,
+                    UiHelper.withAlpha(musicAdaptiveAccentColor, 72), 1, 24));
             if (musicBottomScrim != null) musicBottomScrim.setVisibility(View.GONE);
             if (musicTitleTv != null) {
                 musicTitleTv.setMaxLines(1);
@@ -1133,27 +1136,39 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             musicBodyCol.setOrientation(LinearLayout.VERTICAL);
             musicStageFrame.setVisibility(View.VISIBLE);
             musicStageFrame.setBackgroundColor(Color.TRANSPARENT);
-            musicStageFrame.setLayoutParams(new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-            musicInfoDeck.setLayoutParams(new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+            stLp.topMargin = topSafe + UiHelper.dp(this, 6);
+            stLp.bottomMargin = UiHelper.dp(this, 10);
+            stLp.leftMargin = UiHelper.dp(this, 22);
+            stLp.rightMargin = UiHelper.dp(this, 22);
+            musicStageFrame.setLayoutParams(stLp);
+
+            LinearLayout.LayoutParams dkLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            dkLp.leftMargin = UiHelper.dp(this, 12);
+            dkLp.rightMargin = UiHelper.dp(this, 12);
+            dkLp.bottomMargin = UiHelper.dp(this, 14);
+            musicInfoDeck.setLayoutParams(dkLp);
             musicInfoDeck.setGravity(Gravity.NO_GRAVITY);
-            musicInfoDeck.setPadding(UiHelper.dp(this, 20), UiHelper.dp(this, 8),
-                    UiHelper.dp(this, 20), UiHelper.dp(this, 24));
-            musicInfoDeck.setBackgroundColor(
-                    blurredOn ? UiHelper.withAlpha(musicAdaptiveDarkColor, 138) : musicAdaptiveDarkColor);
+            musicInfoDeck.setPadding(UiHelper.dp(this, 18), UiHelper.dp(this, 16),
+                    UiHelper.dp(this, 18), UiHelper.dp(this, 16));
+            musicInfoDeck.setBackground(UiHelper.borderedRectPx(
+                    this,
+                    blurredOn ? UiHelper.withAlpha(musicAdaptiveDarkColor, 186) : musicAdaptiveDarkColor,
+                    UiHelper.withAlpha(musicAdaptiveAccentColor, 68), 1, 26));
             if (musicBottomScrim != null) musicBottomScrim.setVisibility(View.VISIBLE);
             if (musicTitleTv != null) {
                 musicTitleTv.setMaxLines(2);
-                musicTitleTv.setTextSize(22f);
+                musicTitleTv.setTextSize(21f);
             }
         }
-        // Keep Play/Pause capsule balanced & never stretched across the row
+        // Keep Play/Pause capsule sculpted & balanced with flanking -10s / +10s gesture buttons
         if (musicPlayPauseBtn != null) {
             LinearLayout.LayoutParams mppLp = new LinearLayout.LayoutParams(
-                    UiHelper.dp(this, land ? 124 : 136), UiHelper.dp(this, 56));
-            mppLp.leftMargin = UiHelper.dp(this, 14);
-            mppLp.rightMargin = UiHelper.dp(this, 14);
+                    UiHelper.dp(this, land ? 112 : 118), UiHelper.dp(this, 52));
+            mppLp.leftMargin = UiHelper.dp(this, 8);
+            mppLp.rightMargin = UiHelper.dp(this, 8);
             musicPlayPauseBtn.setLayoutParams(mppLp);
         }
     }
@@ -1524,9 +1539,11 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicBodyCol.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // Flexible Top Stage: Full-bleed Album Artwork fading seamlessly into adaptive backdrop
+        // Flexible Top Stage: Floating Framed Album Showcase with crisp rounded glass bezel
         musicStageFrame = new FrameLayout(this);
         musicStageFrame.setBackgroundColor(Color.TRANSPARENT);
+        musicStageFrame.setClipChildren(false);
+        musicStageFrame.setClipToPadding(false);
         musicStageFrame.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
@@ -1534,6 +1551,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicCenterArtCard.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         musicCenterArtCard.setBackgroundColor(Color.TRANSPARENT);
+        musicCenterArtCard.setElevation(UiHelper.dp(this, 14));
+        applyRoundedOutline(musicCenterArtCard, UiHelper.dp(this, 26));
 
         musicCenterFallbackIv = new ImageView(this);
         musicCenterFallbackIv.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -1576,6 +1595,11 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 return true;
             }
         });
+        musicArtFrameBorder = new View(this);
+        musicArtFrameBorder.setBackground(UiHelper.borderedRectPx(
+                this, Color.TRANSPARENT, Color.argb(68, 255, 255, 255), 1, 26));
+        musicCenterArtCard.addView(musicArtFrameBorder, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         musicStageFrame.addView(musicCenterArtCard);
 
         // #51: Optional 3-Deck CoverFlow Artwork Carousel (rounded corners + center-only floor reflection)
@@ -1585,17 +1609,19 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         // Tall adaptive dark fade scrim melting Hero Artwork seamlessly into Info Deck (high contrast over bright covers)
         musicBottomScrim = new View(this);
         FrameLayout.LayoutParams scrimLp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 192), Gravity.BOTTOM);
+                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 164), Gravity.BOTTOM);
         musicBottomScrim.setLayoutParams(scrimLp);
-        int scrimBase = UiHelper.blendColor(musicAdaptiveDarkColor, Color.BLACK, 0.28f);
-        musicBottomScrim.setBackground(new GradientDrawable(
+        int scrimBase = UiHelper.blendColor(musicAdaptiveDarkColor, Color.BLACK, 0.25f);
+        GradientDrawable scrimGrad = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{
                         Color.TRANSPARENT,
-                        UiHelper.withAlpha(scrimBase, 115),
-                        UiHelper.withAlpha(scrimBase, 212),
-                        musicAdaptiveDarkColor
-                }));
+                        UiHelper.withAlpha(scrimBase, 42),
+                        UiHelper.withAlpha(scrimBase, 118)
+                });
+        float sr = UiHelper.dp(this, 26);
+        scrimGrad.setCornerRadii(new float[]{0, 0, 0, 0, sr, sr, sr, sr});
+        musicBottomScrim.setBackground(scrimGrad);
         musicStageFrame.addView(musicBottomScrim);
 
         // Optional 8-mode live visualizer overlay above hero artwork (toggled via tap or FX sheet)
@@ -1826,19 +1852,35 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         timeCodecRow.addView(musicTotalTimeTv);
         musicInfoDeck.addView(timeCodecRow);
 
-        // Tier 3: Balanced Transport Row ([ ⏮ ]  [  ❚❚ Pause  ]  [ ⏭ ])
+        // Tier 3: Unique 5-Control Sculpted Gesture Transport Row ([ -10s ] [ ⏮ ] [ ❚❚ Pause ] [ ⏭ ] [ +10s ])
         LinearLayout musicTransportRow = new LinearLayout(this);
         musicTransportRow.setOrientation(LinearLayout.HORIZONTAL);
         musicTransportRow.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams mtDeckLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        mtDeckLp.topMargin = UiHelper.dp(this, 16);
+        mtDeckLp.topMargin = UiHelper.dp(this, 14);
         musicTransportRow.setLayoutParams(mtDeckLp);
 
-        mPrevBtn = makeHeroActionCircleBtn(GLYPH_PREV, 56, Color.WHITE);
+        TextView mRewBtn = makeSkipCircleBtn(GLYPH_REW10, "-10s", 42);
+        mRewBtn.setContentDescription("Rewind 10 seconds");
+        mRewBtn.setBackground(UiHelper.borderedRectPx(
+                this, Color.argb(30, 255, 255, 255), Color.argb(44, 255, 255, 255), 1, 21));
+        mRewBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                seekBy(-10_000);
+            }
+        });
+        LinearLayout.LayoutParams mrLp = (LinearLayout.LayoutParams) mRewBtn.getLayoutParams();
+        mrLp.rightMargin = UiHelper.dp(this, 8);
+        mRewBtn.setLayoutParams(mrLp);
+        attachPressFeedback(mRewBtn);
+        musicTransportRow.addView(mRewBtn);
+
+        mPrevBtn = makeHeroActionCircleBtn(GLYPH_PREV, 48, Color.WHITE);
         mPrevBtn.setContentDescription("Play previous track");
         mPrevBtn.setBackground(UiHelper.borderedRectPx(
-                this, Color.argb(34, 255, 255, 255), Color.argb(38, 255, 255, 255), 1, 28));
+                this, Color.argb(38, 255, 255, 255), Color.argb(52, 255, 255, 255), 1, 24));
         mPrevBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
@@ -1850,16 +1892,22 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
         musicPlayPauseBtn = new TextView(this);
         musicPlayPauseBtn.setTextColor(Color.WHITE);
-        musicPlayPauseBtn.setTextSize(15.5f);
+        musicPlayPauseBtn.setTextSize(15f);
         musicPlayPauseBtn.setTypeface(null, Typeface.BOLD);
         musicPlayPauseBtn.setGravity(Gravity.CENTER);
         musicPlayPauseBtn.setSingleLine(true);
-        musicPlayPauseBtn.setBackground(UiHelper.borderedRectPx(
-                this, Color.argb(56, 255, 255, 255), Color.argb(50, 255, 255, 255), 1, 28));
+        GradientDrawable ppGrad = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{UiHelper.withAlpha(musicAdaptiveAccentColor, 200),
+                        UiHelper.blendColor(musicAdaptiveAccentColor, Color.parseColor("#6366F1"), 0.5f)});
+        ppGrad.setCornerRadius(UiHelper.dp(this, 26));
+        ppGrad.setStroke(UiHelper.dp(this, 1), Color.argb(95, 255, 255, 255));
+        musicPlayPauseBtn.setBackground(ppGrad);
+        musicPlayPauseBtn.setElevation(UiHelper.dp(this, 8));
         LinearLayout.LayoutParams mppLp = new LinearLayout.LayoutParams(
-                UiHelper.dp(this, 136), UiHelper.dp(this, 56));
-        mppLp.leftMargin = UiHelper.dp(this, 14);
-        mppLp.rightMargin = UiHelper.dp(this, 14);
+                UiHelper.dp(this, 118), UiHelper.dp(this, 52));
+        mppLp.leftMargin = UiHelper.dp(this, 8);
+        mppLp.rightMargin = UiHelper.dp(this, 8);
         musicPlayPauseBtn.setLayoutParams(mppLp);
         musicPlayPauseBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -1871,10 +1919,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicPlayPauseBtn.setContentDescription("Play or pause");
         musicTransportRow.addView(musicPlayPauseBtn);
 
-        mNextBtn = makeHeroActionCircleBtn(GLYPH_NEXT, 56, Color.WHITE);
+        mNextBtn = makeHeroActionCircleBtn(GLYPH_NEXT, 48, Color.WHITE);
         mNextBtn.setContentDescription("Play next track");
         mNextBtn.setBackground(UiHelper.borderedRectPx(
-                this, Color.argb(34, 255, 255, 255), Color.argb(38, 255, 255, 255), 1, 28));
+                this, Color.argb(38, 255, 255, 255), Color.argb(52, 255, 255, 255), 1, 24));
         mNextBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
@@ -1883,19 +1931,35 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         });
         attachPressFeedback(mNextBtn);
         musicTransportRow.addView(mNextBtn);
+
+        TextView mFwdBtn = makeSkipCircleBtn(GLYPH_FWD10, "+10s", 42);
+        mFwdBtn.setContentDescription("Forward 10 seconds");
+        mFwdBtn.setBackground(UiHelper.borderedRectPx(
+                this, Color.argb(30, 255, 255, 255), Color.argb(44, 255, 255, 255), 1, 21));
+        mFwdBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                seekBy(10_000);
+            }
+        });
+        LinearLayout.LayoutParams mfLp = (LinearLayout.LayoutParams) mFwdBtn.getLayoutParams();
+        mfLp.leftMargin = UiHelper.dp(this, 8);
+        mFwdBtn.setLayoutParams(mfLp);
+        attachPressFeedback(mFwdBtn);
+        musicTransportRow.addView(mFwdBtn);
         musicInfoDeck.addView(musicTransportRow);
 
-        // Tier 4: Bottom Utility Trio ([ 🔀 ]  [ 🎛 (dot) ]  [ 🔁 ])
+        // Tier 4: Bottom Utility Quartet ([ 🔀 ] [ 🎛 ] [ ≡ Queue ] [ 🔁 ])
         LinearLayout bottomUtilityRow = new LinearLayout(this);
         bottomUtilityRow.setOrientation(LinearLayout.HORIZONTAL);
         bottomUtilityRow.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams buLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        buLp.topMargin = UiHelper.dp(this, 14);
+        buLp.topMargin = UiHelper.dp(this, 12);
         bottomUtilityRow.setLayoutParams(buLp);
 
         FrameLayout shufCard = new FrameLayout(this);
-        shufCard.setLayoutParams(new LinearLayout.LayoutParams(0, UiHelper.dp(this, 48), 1f));
+        shufCard.setLayoutParams(new LinearLayout.LayoutParams(0, UiHelper.dp(this, 44), 1f));
         shuffleBtn = makeUtilityCardBtn(GLYPH_SHUFFLE);
         shufCard.addView(shuffleBtn, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -1915,9 +1979,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         bottomUtilityRow.addView(shufCard);
 
         FrameLayout fxCard = new FrameLayout(this);
-        LinearLayout.LayoutParams fxCardLp = new LinearLayout.LayoutParams(0, UiHelper.dp(this, 48), 1f);
-        fxCardLp.leftMargin = UiHelper.dp(this, 10);
-        fxCardLp.rightMargin = UiHelper.dp(this, 10);
+        LinearLayout.LayoutParams fxCardLp = new LinearLayout.LayoutParams(0, UiHelper.dp(this, 44), 1f);
+        fxCardLp.leftMargin = UiHelper.dp(this, 8);
         fxCard.setLayoutParams(fxCardLp);
         musicFxStudioBtn = makeUtilityCardBtn(GLYPH_EQ_SLIDERS);
         fxCard.addView(musicFxStudioBtn, new FrameLayout.LayoutParams(
@@ -1935,8 +1998,27 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         attachPressFeedback(fxCard);
         bottomUtilityRow.addView(fxCard);
 
+        FrameLayout qCard = new FrameLayout(this);
+        LinearLayout.LayoutParams qCardLp = new LinearLayout.LayoutParams(0, UiHelper.dp(this, 44), 1f);
+        qCardLp.leftMargin = UiHelper.dp(this, 8);
+        qCardLp.rightMargin = UiHelper.dp(this, 8);
+        qCard.setLayoutParams(qCardLp);
+        TextView qBtn = makeUtilityCardBtn(GLYPH_QUEUE);
+        qCard.addView(qBtn, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        qCard.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                showQueueOverlay();
+            }
+        });
+        qCard.setContentDescription("Open music playback queue");
+        qCard.setFocusable(true);
+        attachPressFeedback(qCard);
+        bottomUtilityRow.addView(qCard);
+
         FrameLayout repCard = new FrameLayout(this);
-        repCard.setLayoutParams(new LinearLayout.LayoutParams(0, UiHelper.dp(this, 48), 1f));
+        repCard.setLayoutParams(new LinearLayout.LayoutParams(0, UiHelper.dp(this, 44), 1f));
         repeatBtn = makeUtilityCardBtn(GLYPH_REPEAT);
         repCard.addView(repeatBtn, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -2421,6 +2503,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
         seekBar = new SeekBar(this);
         seekBar.setContentDescription("Video playback position");
+        styleCinemaSeekBar(seekBar, UiHelper.ACCENT);
         currentTimeTv.setContentDescription("Elapsed video time");
         LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
@@ -4013,11 +4096,21 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 try { musicArtIv.setRenderEffect(null); } catch (Throwable ignored) {}
             }
         }
+        musicAdaptiveAccentColor = accentTone;
+        if (musicArtFrameBorder != null) {
+            musicArtFrameBorder.setBackground(UiHelper.borderedRectPx(
+                    this, Color.TRANSPARENT, UiHelper.withAlpha(accentTone, 96), 1, 26));
+        }
         if (musicPlayPauseBtn != null) {
             try {
-                // Calm harmonized frosted capsule (no clashing bright border)
-                musicPlayPauseBtn.setBackground(UiHelper.borderedRectPx(
-                        this, Color.argb(56, 255, 255, 255), Color.argb(50, 255, 255, 255), 1, 28));
+                // Sculpted adaptive-accent frosted capsule harmonizing seamlessly with album artwork
+                GradientDrawable ppGrad = new GradientDrawable(
+                        GradientDrawable.Orientation.TL_BR,
+                        new int[]{UiHelper.withAlpha(accentTone, 196),
+                                UiHelper.withAlpha(UiHelper.blendColor(accentTone, Color.parseColor("#6366F1"), 0.55f), 210)});
+                ppGrad.setCornerRadius(UiHelper.dp(this, 26));
+                ppGrad.setStroke(UiHelper.dp(this, 1), Color.argb(105, 255, 255, 255));
+                musicPlayPauseBtn.setBackground(ppGrad);
             } catch (Throwable ignored) {}
         }
         musicAdaptiveDarkColor = darkTone;
@@ -4025,31 +4118,72 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         if (musicStageFrame != null) musicStageFrame.setBackgroundColor(Color.TRANSPARENT);
         if (musicCenterArtCard != null) musicCenterArtCard.setBackgroundColor(Color.TRANSPARENT);
         if (musicInfoDeck != null) {
-            if (land) {
-                musicInfoDeck.setBackground(UiHelper.roundRectPx(
-                        this,
-                        blurredOn ? UiHelper.withAlpha(darkTone, 96) : darkTone,
-                        18));
-            } else {
-                musicInfoDeck.setBackgroundColor(
-                        blurredOn ? UiHelper.withAlpha(darkTone, 138) : darkTone);
-            }
+            musicInfoDeck.setBackground(UiHelper.borderedRectPx(
+                    this,
+                    blurredOn ? UiHelper.withAlpha(darkTone, land ? 175 : 186) : darkTone,
+                    UiHelper.withAlpha(accentTone, 70), 1, land ? 24 : 26));
         }
         if (musicBottomScrim != null) {
             if (land) {
                 musicBottomScrim.setVisibility(View.GONE);
             } else {
                 musicBottomScrim.setVisibility(View.VISIBLE);
-                int scrimBase = UiHelper.blendColor(darkTone, Color.BLACK, 0.22f);
+                int scrimBase = UiHelper.blendColor(darkTone, Color.BLACK, 0.25f);
                 musicBottomScrim.setBackground(new GradientDrawable(
                         GradientDrawable.Orientation.TOP_BOTTOM,
                         new int[]{
                                 Color.TRANSPARENT,
-                                UiHelper.withAlpha(scrimBase, 72),
-                                UiHelper.withAlpha(scrimBase, 142)
+                                UiHelper.withAlpha(scrimBase, 42),
+                                UiHelper.withAlpha(scrimBase, 118)
                         }));
             }
         }
+    }
+
+    /** Sleek Cinema SeekBar: thin rounded glowing track, translucent bg, crisp circular thumb. */
+    private void styleCinemaSeekBar(SeekBar sb, int accentColor) {
+        if (sb == null) return;
+        try {
+            int trackH = UiHelper.dp(this, 4);
+            int rad = UiHelper.dp(this, 2);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(Color.argb(72, 255, 255, 255));
+            bg.setCornerRadius(rad);
+
+            GradientDrawable sec = new GradientDrawable();
+            sec.setColor(Color.argb(115, 255, 255, 255));
+            sec.setCornerRadius(rad);
+
+            GradientDrawable prog = new GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[]{accentColor, UiHelper.blendColor(accentColor, Color.WHITE, 0.28f)});
+            prog.setCornerRadius(rad);
+
+            android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(new Drawable[]{
+                    bg,
+                    new android.graphics.drawable.ClipDrawable(sec, Gravity.LEFT, android.graphics.drawable.ClipDrawable.HORIZONTAL),
+                    new android.graphics.drawable.ClipDrawable(prog, Gravity.LEFT, android.graphics.drawable.ClipDrawable.HORIZONTAL)
+            });
+            ld.setId(0, android.R.id.background);
+            ld.setId(1, android.R.id.secondaryProgress);
+            ld.setId(2, android.R.id.progress);
+            ld.setLayerHeight(0, trackH);
+            ld.setLayerHeight(1, trackH);
+            ld.setLayerHeight(2, trackH);
+            ld.setLayerGravity(0, Gravity.CENTER_VERTICAL);
+            ld.setLayerGravity(1, Gravity.CENTER_VERTICAL);
+            ld.setLayerGravity(2, Gravity.CENTER_VERTICAL);
+            sb.setProgressDrawable(ld);
+
+            GradientDrawable thumb = new GradientDrawable();
+            thumb.setShape(GradientDrawable.OVAL);
+            int thSz = UiHelper.dp(this, 14);
+            thumb.setSize(thSz, thSz);
+            thumb.setColor(Color.WHITE);
+            thumb.setStroke(UiHelper.dp(this, 2), accentColor);
+            sb.setThumb(thumb);
+            sb.setSplitTrack(false);
+        } catch (Throwable ignored) {}
     }
 
     private void probeMusicCodecBadgeAsync(final String uriStr) {

@@ -821,6 +821,16 @@ public class SettingsActivity extends Activity {
                     new Runnable() {
                         @Override public void run() { showEditIptvUrlDialog(); }
                     });
+            addActionRow("↻ Restore Default Playlist (1,951 Channels)",
+                    "Reload the bundled default Indian playlist anytime if you replaced or cleared it",
+                    new Runnable() {
+                        @Override public void run() {
+                            iptvStore.restoreDefaultIndiaSource();
+                            populateSettings();
+                            Toast.makeText(SettingsActivity.this,
+                                    "Restored default playlist (1,951 channels)", Toast.LENGTH_SHORT).show();
+                        }
+                    });
             addActionRow("＋ Add Custom Channel / Link",
                     "Add a single stream URL (.m3u8 / .m3u / http) with name, group & logo",
                     new Runnable() {

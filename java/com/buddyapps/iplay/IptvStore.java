@@ -291,32 +291,34 @@ public class IptvStore {
                 if (added) saveSourceUrls(urls);
             }
         }
-        // Automatically load the newly updated bundled 2,060-channel default playlist on upgrade.
-        if (!prefs.getBoolean("iptv_tellybari_v20", false)) {
-            prefs.edit().putBoolean("iptv_tellybari_v20", true).apply();
+        // Automatically load the user's new default 1,951-channel playlist on upgrade.
+        if (!prefs.getBoolean("iptv_user_default_v21", false)) {
+            prefs.edit().putBoolean("iptv_user_default_v21", true).apply();
             if (!isUserCleared()) {
                 List<String> urls = getSourceUrls();
-                if (!urls.contains(UPLOADED_PLAYLIST_MARKER)) {
-                    urls.add(0, UPLOADED_PLAYLIST_MARKER);
-                    saveSourceUrls(urls);
-                }
+                urls.remove(UPLOADED_PLAYLIST_MARKER);
+                urls.add(0, UPLOADED_PLAYLIST_MARKER);
+                saveSourceUrls(urls);
+                Set<String> favs = getFavouriteUrls();
                 Set<String> deleted = getDeletedUrls();
-                List<Channel> existing = loadAllRawChannels();
-                Set<String> seen = new HashSet<>();
-                for (Channel e : existing) {
-                    if (e != null && e.url != null) seen.add(e.url);
-                }
                 List<Channel> bundled = parseM3uText(loadUploadedAssetPlaylistText(), false);
-                boolean addedAny = false;
+                List<Channel> next = new ArrayList<>();
+                Set<String> seen = new HashSet<>();
                 for (Channel ch : bundled) {
                     if (ch == null || ch.url == null || deleted.contains(ch.url)) continue;
                     ch.region = REGION_INDIA;
-                    if (seen.add(ch.url)) {
-                        existing.add(ch);
-                        addedAny = true;
-                    }
+                    ch.isFavourite = favs.contains(ch.url);
+                    if (seen.add(ch.url)) next.add(ch);
                 }
-                if (addedAny) saveChannelCache(existing);
+                for (Channel ch : bundledLiveCricketChannels()) {
+                    if (ch == null || ch.url == null || deleted.contains(ch.url)) continue;
+                    ch.isFavourite = favs.contains(ch.url);
+                    if (seen.add(ch.url)) next.add(0, ch);
+                }
+                if (!next.isEmpty()) {
+                    saveChannelCache(next);
+                    prefs.edit().putLong(KEY_LAST_UPDATED_MS, System.currentTimeMillis()).apply();
+                }
             }
         }
     }
@@ -602,6 +604,7 @@ public class IptvStore {
     public void restoreDefaultIndiaSource() {
         prefs.edit().putBoolean(KEY_USER_CLEARED, false).apply();
         List<String> defUrls = new ArrayList<>();
+        defUrls.add(UPLOADED_PLAYLIST_MARKER);
         defUrls.add(DEFAULT_INDIA_COUNTRY_M3U_URL);
         defUrls.add(DEFAULT_HINDI_M3U_URL);
         defUrls.add(DEFAULT_SPORTS_M3U_URL);
@@ -616,7 +619,6 @@ public class IptvStore {
         defUrls.add(DEFAULT_KANNADA_M3U_URL);
         defUrls.add(DEFAULT_GUJARATI_M3U_URL);
         defUrls.add(DEFAULT_ODIA_M3U_URL);
-        defUrls.add(UPLOADED_PLAYLIST_MARKER);
         defUrls.add(DEFAULT_JSON_SOURCE_URL);
         saveSourceUrls(defUrls);
         String text = loadUploadedAssetPlaylistText();
@@ -1475,10 +1477,16 @@ public class IptvStore {
         String curRef = "";
         try (BufferedReader br = new BufferedReader(new java.io.StringReader(text))) {
             String raw;
+            boolean firstLine = true;
             while ((raw = br.readLine()) != null) {
+                if (firstLine) {
+                    if (raw.startsWith("\uFEFF")) raw = raw.substring(1);
+                    firstLine = false;
+                }
                 String ln = raw.trim();
                 if (ln.isEmpty()) continue;
-                if (ln.startsWith("#EXTINF")) {
+                String loLn = ln.toLowerCase(Locale.US);
+                if (loLn.startsWith("#extinf")) {
                     curGroup = "General";
                     curLogo = "";
                     curTvgId = "";
@@ -1497,12 +1505,14 @@ public class IptvStore {
                     int comma = findExtInfTitleComma(ln);
                     curName = (comma >= 0 && comma + 1 < ln.length())
                             ? ln.substring(comma + 1).trim() : "Live Channel";
-                } else if (ln.startsWith("#EXTGRP:")) {
+                } else if (loLn.startsWith("#extgrp:")) {
                     curGroup = normalizeGroup(ln.substring("#EXTGRP:".length()).trim());
-                } else if (ln.startsWith("#EXTVLCOPT:http-user-agent=")) {
-                    curUa = cleanHeaderVal(ln, "#EXTVLCOPT:http-user-agent=");
-                } else if (ln.startsWith("#EXTVLCOPT:http-referrer=")) {
-                    curRef = cleanHeaderVal(ln, "#EXTVLCOPT:http-referrer=");
+                } else if (loLn.startsWith("#extvlcopt:http-user-agent=")) {
+                    curUa = cleanHeaderVal(ln, ln.substring(0, "#EXTVLCOPT:http-user-agent=".length()));
+                } else if (loLn.startsWith("#extvlcopt:http-referrer=")) {
+                    curRef = cleanHeaderVal(ln, ln.substring(0, "#EXTVLCOPT:http-referrer=".length()));
+                } else if (loLn.startsWith("#extvlcopt:http-referer=")) {
+                    curRef = cleanHeaderVal(ln, ln.substring(0, "#EXTVLCOPT:http-referer=".length()));
                 } else if (!ln.startsWith("#")) {
                     String loUrl = ln.toLowerCase(Locale.US);
                     if (loUrl.startsWith("http://") || loUrl.startsWith("https://")
