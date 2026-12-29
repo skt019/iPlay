@@ -11,7 +11,7 @@ public class WebPage {
     public static final String HTML =
         "<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>" +
         "<meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover'>" +
-        "<meta name='theme-color' content='#03060C'>" +
+        "<meta name='theme-color' content='#000000'>" +
         "<title>iPlay Music Sync — Live Party Speaker</title>" +
         "<link rel='icon' type='image/png' href='/logo.png'>" +
         "<link rel='apple-touch-icon' href='/logo.png'>" +
@@ -24,27 +24,27 @@ public class WebPage {
         "<meta name='twitter:title' content='iPlay Music Sync — Live Party Speaker'>" +
         "<meta name='twitter:image' content='/logo.png'>" +
         "<style>" +
-        ":root{--bg:#03060C;--card:rgba(11,17,33,.72);--line:rgba(148,163,184,.16);--cyan:#06B6D4;--sky:#38BDF8;--indigo:#6366F1;--pink:#EC4899;--green:#22C55E;--amber:#F59E0B;--rose:#F43F5E;--text:#F8FAFC;--muted:#94A3B8}" +
+        ":root{--bg:#000000;--card:rgba(8,8,10,.96);--line:rgba(255,255,255,.11);--cyan:#06B6D4;--sky:#38BDF8;--indigo:#6366F1;--pink:#EC4899;--green:#22C55E;--amber:#F59E0B;--rose:#F43F5E;--text:#F8FAFC;--muted:#8B95A7}" +
         "*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}" +
-        "html,body{height:100%;height:100dvh;overflow:hidden}" +
+        "html,body{height:100%;height:100dvh;overflow:hidden;background:#000000}" +
         "body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:var(--text);" +
-        "background:#03060C;position:relative;display:flex;align-items:center;justify-content:center;padding:8px 10px}" +
-        ".bg-aura{position:fixed;inset:-24%;z-index:0;pointer-events:none;filter:blur(76px);opacity:.72;" +
-        "background:radial-gradient(38% 34% at 16% 14%,rgba(6,182,212,.46),transparent 70%)," +
-        "radial-gradient(36% 32% at 86% 12%,rgba(99,102,241,.44),transparent 70%)," +
-        "radial-gradient(34% 28% at 50% 90%,rgba(236,72,153,.28),transparent 72%);" +
-        "animation:aura 15s ease-in-out infinite alternate}" +
-        ".bg-grid{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.05;" +
+        "background:#000000;position:relative;display:flex;align-items:center;justify-content:center;padding:8px 10px}" +
+        ".bg-aura{position:fixed;inset:-24%;z-index:0;pointer-events:none;filter:blur(92px);opacity:.22;" +
+        "background:radial-gradient(34% 30% at 18% 12%,rgba(6,182,212,.45),transparent 70%)," +
+        "radial-gradient(34% 30% at 84% 10%,rgba(99,102,241,.42),transparent 70%)," +
+        "radial-gradient(32% 28% at 50% 92%,rgba(236,72,153,.24),transparent 72%);" +
+        "animation:aura 16s ease-in-out infinite alternate}" +
+        ".bg-grid{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.035;" +
         "background-image:linear-gradient(rgba(255,255,255,.55) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.55) 1px,transparent 1px);background-size:34px 34px;" +
         "mask-image:radial-gradient(circle at 50% 45%,#000 18%,transparent 78%)}" +
-        ".orb{position:fixed;border-radius:50%;pointer-events:none;z-index:0;filter:blur(2px);opacity:.22;animation:float 11s ease-in-out infinite alternate}" +
+        ".orb{position:fixed;border-radius:50%;pointer-events:none;z-index:0;filter:blur(4px);opacity:.15;animation:float 11s ease-in-out infinite alternate}" +
         ".orb.a{width:110px;height:110px;left:-28px;top:24%;background:radial-gradient(circle,#38BDF8,transparent 70%)}" +
         ".orb.b{width:130px;height:130px;right:-36px;bottom:20%;background:radial-gradient(circle,#EC4899,transparent 70%);animation-delay:-4s}" +
         "@keyframes aura{0%{transform:translate3d(-2%,-1%,0) scale(1)}100%{transform:translate3d(2%,2%,0) scale(1.07)}}" +
         "@keyframes float{0%{transform:translateY(-10px)}100%{transform:translateY(14px)}}" +
         ".wrap{position:relative;z-index:1;width:100%;max-width:420px;height:100%;max-height:760px;display:flex;flex-direction:column;justify-content:space-between;gap:7px}" +
         ".topbar{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;" +
-        "background:linear-gradient(135deg,rgba(19,28,50,.82),rgba(9,14,26,.76));backdrop-filter:blur(24px);border:1px solid var(--line);border-radius:16px;" +
+        "background:linear-gradient(135deg,rgba(12,12,16,.96),rgba(0,0,0,.95));backdrop-filter:blur(24px);border:1px solid var(--line);border-radius:16px;" +
         "box-shadow:0 8px 24px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.08);flex-shrink:0}" +
         ".brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px;letter-spacing:.2px}" +
         ".brand img{width:28px;height:28px;border-radius:9px;box-shadow:0 0 16px rgba(6,182,212,.48);object-fit:cover}" +
@@ -56,9 +56,9 @@ public class WebPage {
         ".sig.g i{background:#22C55E;box-shadow:0 0 6px rgba(34,197,94,.5)}.sig.y i:nth-child(-n+3){background:#F59E0B}.sig.r i:nth-child(1){background:#F43F5E}" +
         ".pill{display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:99px;font-size:10.5px;font-weight:800;" +
         "background:rgba(6,182,212,.15);color:var(--sky);border:1px solid rgba(56,189,248,.32);font-variant-numeric:tabular-nums}" +
-        ".card{position:relative;background:linear-gradient(155deg,rgba(18,26,48,.78),rgba(8,13,26,.82));backdrop-filter:blur(26px);" +
-        "border:1px solid rgba(148,163,184,.18);border-radius:24px;padding:12px 14px 11px;overflow:hidden;" +
-        "box-shadow:0 26px 64px rgba(0,0,0,.62),inset 0 1px 0 rgba(255,255,255,.10);text-align:center;flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-evenly;gap:5px}" +
+        ".card{position:relative;background:linear-gradient(155deg,rgba(12,12,16,.97),rgba(0,0,0,.99));backdrop-filter:blur(24px);" +
+        "border:1px solid rgba(255,255,255,.11);border-radius:24px;padding:12px 14px 11px;overflow:hidden;" +
+        "box-shadow:0 26px 64px rgba(0,0,0,.96),inset 0 1px 0 rgba(255,255,255,.07);text-align:center;flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-evenly;gap:5px}" +
         ".card::before{content:'';position:absolute;top:-40%;left:-20%;width:140%;height:70%;pointer-events:none;" +
         "background:linear-gradient(120deg,rgba(255,255,255,.06),transparent 52%);transform:rotate(-8deg)}" +
         ".statusrow{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;font-size:10.5px;color:var(--muted)}" +
@@ -70,9 +70,9 @@ public class WebPage {
         ".ring{position:absolute;inset:0;border-radius:50%;padding:3px;opacity:.7;" +
         "background:conic-gradient(from 0deg,#06B6D4,#6366F1,#EC4899,#F59E0B,#22C55E,#06B6D4);box-shadow:0 0 22px rgba(6,182,212,.28)}" +
         ".stage.playing .ring{opacity:1;animation:spin 7.5s linear infinite}" +
-        ".ring-inner{width:100%;height:100%;border-radius:50%;background:repeating-radial-gradient(circle,#070C18 0,#070C18 3px,#131D34 4px,#070C18 5.5px)}" +
+        ".ring-inner{width:100%;height:100%;border-radius:50%;background:repeating-radial-gradient(circle,#000 0,#000 3px,#111 4px,#000 5.5px)}" +
         ".disc{position:relative;width:96px;height:96px;border-radius:50%;overflow:hidden;border:2px solid rgba(255,255,255,.22);" +
-        "box-shadow:0 14px 32px rgba(0,0,0,.7),0 0 26px rgba(56,189,248,.26);background:#070B14}" +
+        "box-shadow:0 14px 32px rgba(0,0,0,.92),0 0 26px rgba(56,189,248,.24);background:#000}" +
         ".disc img{width:100%;height:100%;object-fit:cover}" +
         ".disc::after{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.24),transparent 42%,rgba(0,0,0,.18))}" +
         ".eq{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);display:flex;align-items:flex-end;gap:2.5px;height:14px;" +
@@ -114,8 +114,8 @@ public class WebPage {
         ".act:active{transform:scale(.94)}" +
         ".act.on{background:rgba(6,182,212,.18);border-color:rgba(56,189,248,.46);color:var(--sky);box-shadow:0 0 12px rgba(6,182,212,.16)}" +
         ".act small{font-size:13px;line-height:1}" +
-        ".share-bar{display:flex;align-items:center;gap:7px;background:linear-gradient(135deg,rgba(18,26,48,.82),rgba(8,13,26,.80));backdrop-filter:blur(22px);" +
-        "border:1px solid rgba(56,189,248,.26);border-radius:15px;padding:7px 9px;box-shadow:0 10px 26px rgba(0,0,0,.38);flex-shrink:0}" +
+        ".share-bar{display:flex;align-items:center;gap:7px;background:linear-gradient(135deg,rgba(12,12,16,.97),rgba(0,0,0,.99));backdrop-filter:blur(22px);" +
+        "border:1px solid rgba(56,189,248,.34);border-radius:15px;padding:7px 9px;box-shadow:0 10px 28px rgba(0,0,0,.90);flex-shrink:0}" +
         ".share-bar img{width:28px;height:28px;border-radius:8px;object-fit:cover;flex-shrink:0;box-shadow:0 0 14px rgba(6,182,212,.38)}" +
         ".share-url{flex:1;min-width:0;font-size:10px;color:var(--sky);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:ui-monospace,monospace}" +
         ".sb{border:0;border-radius:9px;padding:6px 9px;font-size:10px;font-weight:800;cursor:pointer;text-decoration:none;white-space:nowrap;flex-shrink:0}" +
@@ -128,9 +128,9 @@ public class WebPage {
         ".hb{display:inline-block;font-size:9.5px;color:#FF2D55;text-shadow:0 0 8px rgba(255,45,85,.9);animation:hb 1.25s ease-in-out infinite;transform-origin:center}" +
         "@keyframes hb{0%,100%{transform:scale(1);opacity:.72;text-shadow:0 0 4px rgba(255,45,85,.5)}18%{transform:scale(1.36);opacity:1;text-shadow:0 0 12px rgba(255,45,85,1)}34%{transform:scale(.96);opacity:.82}50%{transform:scale(1.26);opacity:1;text-shadow:0 0 10px rgba(255,45,85,.95)}}" +
         "@keyframes rb{0%{background-position:0% 50%}100%{background-position:260% 50%}}" +
-        "#overlay{position:fixed;inset:0;background:radial-gradient(620px 420px at 50% 34%,rgba(6,182,212,.28),rgba(3,6,12,.95) 72%);" +
+        "#overlay{position:fixed;inset:0;background:radial-gradient(600px 380px at 50% 34%,rgba(6,182,212,.16),#000 72%);" +
         "backdrop-filter:blur(22px);display:flex;align-items:center;justify-content:center;z-index:20;padding:24px}" +
-        ".ov-card{width:100%;max-width:330px;background:rgba(12,18,34,.90);border:1px solid rgba(56,189,248,.34);border-radius:26px;padding:26px 20px;text-align:center;" +
+        ".ov-card{width:100%;max-width:330px;background:#050507;border:1px solid rgba(56,189,248,.36);border-radius:26px;padding:26px 20px;text-align:center;" +
         "box-shadow:0 30px 80px rgba(0,0,0,.74)}" +
         ".ov-card img{width:76px;height:76px;border-radius:22px;margin-bottom:14px;box-shadow:0 12px 36px rgba(6,182,212,.48)}" +
         ".ov-card h2{font-size:19.5px;font-weight:800;margin-bottom:6px}" +
@@ -155,7 +155,7 @@ public class WebPage {
         "<div class='eq'><i></i><i></i><i></i><i></i><i></i></div></div>" +
         "<div class='viz-box' id='vizBox' title='Tap to switch visualizer'><canvas id='viz'></canvas><span class='viz-tag' id='vizTag'>Bars</span></div>" +
         "<div><div class='title' id='title'>Waiting for music</div><div class='artist' id='artist'>Connected host will stream automatically</div></div>" +
-        "<div class='badge' id='badge'>Smooth Zero-Buffer &bull; Ready</div>" +
+        "<div class='badge' id='badge'>No App Needed &bull; Web Link Sync</div>" +
         "<div class='buf-row'><button id='mSmooth' class='on'>Smooth</button><button id='mBal'>Balanced</button><button id='mFast'>Fast</button></div>" +
         "<div class='chips'>" +
         "<div class='chip'><b id='latVal' class='ok'>0ms</b><small>Drift</small></div>" +

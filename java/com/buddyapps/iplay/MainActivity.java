@@ -2145,20 +2145,15 @@ public class MainActivity extends Activity {
         final int savedScroll = settings.getLastFolderScrollIndex();
         if ((savedKey == null || savedKey.isEmpty()) && (savedPath == null || savedPath.isEmpty())) return;
 
-        // Safe validation: verify backing path exists if stored (handles unmounted SD cards cleanly)
-        if (savedPath != null && savedPath.startsWith("/")) {
-            java.io.File dir = new java.io.File(savedPath);
-            if (!dir.exists() || !dir.canRead()) {
-                settings.clearLastFolderState();
-                Toast.makeText(this, "Last folder unavailable — opened Folders root", Toast.LENGTH_SHORT).show();
-                return;
-            }
-        }
+        // SD card fix (#62): Scoped Storage on Android 11-12 can make File.canRead() return false
+        // for mounted removable SD card folders even when MediaStore has indexed them.
+        // Search the loaded library FIRST before falling back to root!
+        String normSavedPath = normalizeFolderPath(savedPath);
         boolean hierarchy = settings.isFolderHierarchyEnabled();
         if (hierarchy && savedHierarchy && rootFolderNode != null) {
             FolderItem target = MediaRepository.findFolderNodeByKey(rootFolderNode, savedKey);
-            if (target == null && savedPath != null && !savedPath.isEmpty()) {
-                target = findFolderNodeByPath(rootFolderNode, savedPath);
+            if (target == null && !normSavedPath.isEmpty()) {
+                target = findFolderNodeByPath(rootFolderNode, normSavedPath);
             }
             if (target != null && target != rootFolderNode) {
                 currentTreeFolder = target;
@@ -2171,8 +2166,9 @@ public class MainActivity extends Activity {
             }
         } else if (!hierarchy) {
             for (FolderItem f : getFlatFolderListForFilter()) {
+                String normF = normalizeFolderPath(f.path);
                 if ((savedKey != null && savedKey.equals(f.key))
-                        || (savedPath != null && !savedPath.isEmpty() && savedPath.equals(f.path))) {
+                        || (!normSavedPath.isEmpty() && normSavedPath.equalsIgnoreCase(normF))) {
                     openedFolder = f;
                     if (savedScroll > 0 && listView != null) {
                         listView.post(new Runnable() {
@@ -2183,13 +2179,29 @@ public class MainActivity extends Activity {
                 }
             }
         }
+        // Only clear & warn if missing from loaded library (e.g. SD card actually unmounted or folder deleted)
+        if (savedPath != null && savedPath.startsWith("/")) {
+            java.io.File dir = new java.io.File(savedPath);
+            if (!dir.exists()) {
+                settings.clearLastFolderState();
+                Toast.makeText(this, "Last folder unavailable — opened Folders root", Toast.LENGTH_SHORT).show();
+                return;
+            }
+        }
         settings.clearLastFolderState();
         Toast.makeText(this, "Last folder unavailable — opened Folders root", Toast.LENGTH_SHORT).show();
     }
 
+    private static String normalizeFolderPath(String p) {
+        if (p == null) return "";
+        String t = p.trim();
+        while (t.length() > 1 && t.endsWith("/")) t = t.substring(0, t.length() - 1);
+        return t;
+    }
+
     private FolderItem findFolderNodeByPath(FolderItem root, String path) {
         if (root == null || path == null || path.isEmpty()) return null;
-        if (path.equals(root.path)) return root;
+        if (path.equalsIgnoreCase(normalizeFolderPath(root.path))) return root;
         if (root.subfolders != null) {
             for (FolderItem sub : root.subfolders) {
                 FolderItem found = findFolderNodeByPath(sub, path);
@@ -6162,7 +6174,7 @@ public class MainActivity extends Activity {
             h.resumeTrack.setLayoutParams(new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(MainActivity.this, 3), Gravity.BOTTOM));
             h.resumeFill = new View(MainActivity.this);
-            h.resumeFill.setBackgroundColor(UiHelper.ACCENT);
+            h.resumeFill.setBackgroundColor(Color.parseColor("#38BDF8"));
             h.resumeTrack.addView(h.resumeFill);
             h.thumbBox.addView(h.resumeTrack);
 
@@ -6399,7 +6411,8 @@ public class MainActivity extends Activity {
                 h.titleTv.setText(v.title);
                 h.dlBadge.setVisibility((cols <= 2 || roomyGrid) && v.isInDownloadFolder() ? View.VISIBLE : View.GONE);
 
-                int savedMs = (!v.isAudio && v.durationMs > 0) ? settings.getSavedPosition(v.uriString) : 0;
+                // Issue #60: Show blue playback progress bar & Resume badge on both audio & video thumbnails
+                int savedMs = (v.durationMs > 0) ? settings.getSavedPosition(v.uriString) : 0;
                 if (savedMs > 2000 && savedMs < v.durationMs - 3000) {
                     h.resumeTrack.setVisibility(View.VISIBLE);
                     float ratio = Math.max(0.05f, Math.min(1f, savedMs / (float) v.durationMs));

@@ -1614,8 +1614,9 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicCenterArtCard = new FrameLayout(this);
         musicCenterArtCard.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        musicCenterArtCard.setBackgroundColor(Color.TRANSPARENT);
-        musicCenterArtCard.setElevation(UiHelper.dp(this, 14));
+        musicCenterArtCard.setBackground(UiHelper.roundRectPx(this, Color.parseColor("#0B0E14"), 26));
+        musicCenterArtCard.setClipToOutline(true);
+        musicCenterArtCard.setElevation(UiHelper.dp(this, 4));
         applyRoundedOutline(musicCenterArtCard, UiHelper.dp(this, 26));
 
         musicCenterFallbackIv = new ImageView(this);
@@ -1686,12 +1687,14 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         float sr = UiHelper.dp(this, 26);
         scrimGrad.setCornerRadii(new float[]{0, 0, 0, 0, sr, sr, sr, sr});
         musicBottomScrim.setBackground(scrimGrad);
+        musicBottomScrim.setElevation(UiHelper.dp(this, 6));
         musicStageFrame.addView(musicBottomScrim);
 
-        // Optional 8-mode live visualizer overlay above hero artwork (toggled via tap or FX sheet)
+        // Optional 8-mode live visualizer overlay above hero artwork (Issue #61: higher elevation so it shows in single-cover mode too!)
         musicVirtualView = new MusicVirtualEffectView(this);
         musicVirtualView.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        musicVirtualView.setElevation(UiHelper.dp(this, 22));
         musicVirtualView.setVisibility(settings.isMusicVisualizerOverlayEnabled() ? View.VISIBLE : View.GONE);
         musicStageFrame.addView(musicVirtualView);
 
@@ -8806,7 +8809,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         boolean cfOn = isCurrentAudio() && settings != null && settings.isCoverFlowEnabled();
         if (coverFlowContainer != null) coverFlowContainer.setVisibility(cfOn ? View.VISIBLE : View.GONE);
         if (musicCenterArtCard != null) musicCenterArtCard.setVisibility(cfOn ? View.GONE : View.VISIBLE);
-        if (musicBottomScrim != null && cfOn) musicBottomScrim.setVisibility(View.GONE);
+        if (musicBottomScrim != null) musicBottomScrim.setVisibility(cfOn ? View.GONE : View.VISIBLE);
+        if (musicVirtualView != null) musicVirtualView.bringToFront();
     }
 
     /** #52: Creates a true transparent alpha-faded flipped reflection (zero dark rectangle artifacts). */
