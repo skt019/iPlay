@@ -436,6 +436,13 @@ public class SettingsActivity extends Activity {
                             com.buddyapps.iplay.sync.PartySyncService.updateNotification(SettingsActivity.this);
                         }
                     });
+            addChoiceRow("Speaker Sync Buffer Profile",
+                    SettingsStore.SYNC_BUFFER_MODES[settings.getMusicShareBufferMode()],
+                    SettingsStore.SYNC_BUFFER_MODES, new ChoiceCb() {
+                        @Override public void onPicked(int idx, String val) {
+                            settings.setMusicShareBufferMode(idx);
+                        }
+                    });
             addActionRow("Party Device Name",
                     "Shown to friends: " + com.buddyapps.iplay.sync.NetUtil.getDeviceName(SettingsActivity.this),
                     new Runnable() {

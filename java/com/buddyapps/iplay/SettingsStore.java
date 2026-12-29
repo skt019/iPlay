@@ -892,6 +892,18 @@ public class SettingsStore {
         prefs.edit().putBoolean("music_share_bg_speaker", on).apply();
     }
 
+    public static final String[] SYNC_BUFFER_MODES = {
+            "Smooth (Zero Buffering)",
+            "Balanced (Low Latency)",
+            "Ultra-Low (20-40ms Wi-Fi)"
+    };
+    public int getMusicShareBufferMode() {
+        return Math.max(0, Math.min(2, prefs.getInt("music_share_buffer_mode", 0)));
+    }
+    public void setMusicShareBufferMode(int mode) {
+        prefs.edit().putInt("music_share_buffer_mode", Math.max(0, Math.min(2, mode))).apply();
+    }
+
     private void writeStringList(String key, java.util.List<String> list) {
         org.json.JSONArray arr = new org.json.JSONArray();
         for (String s : list) arr.put(s);

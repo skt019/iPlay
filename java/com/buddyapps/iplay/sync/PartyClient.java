@@ -549,7 +549,7 @@ public class PartyClient {
         return Math.max(0, (long) (estimateCurrentPts() / 44.1));
     }
 
-    private AudioTrack buildMusicTrack(int rate, int bufBytes) {
+    private AudioTrack buildMusicTrack(int rate, int bufBytes, boolean ultraLow) {
         AudioTrack.Builder tb = new AudioTrack.Builder()
                 .setAudioAttributes(new AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -559,7 +559,7 @@ public class PartyClient {
                         .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build())
                 .setBufferSizeInBytes(bufBytes)
                 .setTransferMode(AudioTrack.MODE_STREAM);
-        if (Build.VERSION.SDK_INT >= 26) {
+        if (ultraLow && Build.VERSION.SDK_INT >= 26) {
             tb.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY);
         }
         AudioTrack t = tb.build();
@@ -583,10 +583,21 @@ public class PartyClient {
 
     private void audioLoop(final int myGen) {
         final int rate = Protocol.SAMPLE_RATE;
+        int mode = 0; // 0 = Smooth (Zero Buffering), 1 = Balanced, 2 = Ultra-Low (20-40ms)
+        try { mode = new com.buddyapps.iplay.SettingsStore(ctx).getMusicShareBufferMode(); } catch (Throwable ignored) {}
+        final boolean ultraLow = (mode == 2);
         int minBuf = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT);
-        int bufBytes = Math.max(minBuf, rate / 4); // low-latency Wi-Fi buffer (~140ms max)
-        final long TARGET_LATENCY_FRAMES = 1323; // 30ms target (20-40ms Wi-Fi lock)
+        final int bufBytes = ultraLow
+                ? Math.max(minBuf, rate / 3)
+                : (mode == 1 ? Math.max(minBuf * 2, rate) : Math.max(minBuf * 3, rate * 2));
+        final long TARGET_LATENCY_FRAMES = ultraLow ? 1764L : (mode == 1 ? 3528L : 7056L); // 40ms / 80ms / 160ms
         final long PREBUFFER_FRAMES = TARGET_LATENCY_FRAMES;
+        final double HARD_JUMP_MS = ultraLow ? 160.0 : (mode == 1 ? 260.0 : 420.0);
+        final long JUMP_COOLDOWN_MS = ultraLow ? 1800L : 2600L;
+        final int MIN_PKTS = ultraLow ? 2 : (mode == 1 ? 3 : 5);
+        final long MAX_WAIT_MS = ultraLow ? 220L : (mode == 1 ? 450L : 850L);
+        double filteredErrMs = 0.0;
+        boolean hasErrFilter = false;
 
         AudioTrack localMusic = null;
         AudioTrack localMic = null;
@@ -633,7 +644,7 @@ public class PartyClient {
                         try { localMusic.pause(); localMusic.flush(); localMusic.release(); } catch (Exception ignored) {}
                     }
                     playedToken = currentToken;
-                    localMusic = buildMusicTrack(rate, bufBytes);
+                    localMusic = buildMusicTrack(rate, bufBytes, ultraLow);
                     synchronized (trackLock) {
                         musicTrack = localMusic;
                         estNextWritePts = 0;
@@ -684,7 +695,7 @@ public class PartyClient {
                         }
                     }
                     long waited = System.currentTimeMillis() - Math.max(trackArrivalLocalMs, 0);
-                    if (firstKey != null && (contiguousFrames >= PREBUFFER_FRAMES || totalPkts >= 2 || (trackArrivalLocalMs > 0 && waited > 180))) {
+                    if (firstKey != null && (contiguousFrames >= PREBUFFER_FRAMES || totalPkts >= MIN_PKTS || (trackArrivalLocalMs > 0 && waited > MAX_WAIT_MS))) {
                         long startAt = firstKey;
                         long estHostNowPts = estimateHostPtsNow();
                         if (estHostNowPts > firstKey && lastEndPts > estHostNowPts + TARGET_LATENCY_FRAMES) {
@@ -722,15 +733,19 @@ public class PartyClient {
 
                 long nowMs = System.currentTimeMillis();
                 long expectedHostPts = estimateHostPtsNow();
-                if (nowMs - lastHardJumpAt > 350 && lastSyncHostTime > 0 && expectedHostPts > 0) {
+                if (nowMs - lastHardJumpAt > 450 && lastSyncHostTime > 0 && expectedHostPts > 0) {
                     long myPts = estimateCurrentPts();
-                    double errMs = (myPts - expectedHostPts) / 44.1;
+                    double rawErrMs = (myPts - expectedHostPts) / 44.1;
+                    // Exponentially smooth jitter spikes so Wi-Fi bursts never cause choppy speed wobble
+                    if (!hasErrFilter) { filteredErrMs = rawErrMs; hasErrFilter = true; }
+                    else { filteredErrMs = filteredErrMs * 0.65 + rawErrMs * 0.35; }
+                    double errMs = filteredErrMs;
                     syncErrorMs = errMs;
 
-                    if (Math.abs(errMs) > 40 && nowMs - lastHardJumpAt > 550) {
+                    if (Math.abs(rawErrMs) > HARD_JUMP_MS && nowMs - lastHardJumpAt > JUMP_COOLDOWN_MS) {
                         lastHardJumpAt = nowMs;
                         try { localMusic.pause(); localMusic.flush(); } catch (Exception ignored) {}
-                        long jumpPts = expectedHostPts + TARGET_LATENCY_FRAMES; // 30ms target cushion
+                        long jumpPts = expectedHostPts + TARGET_LATENCY_FRAMES;
                         nextWritePts = jumpPts;
                         try { localMusic.play(); } catch (Exception ignored) {}
                         headAtReset = localMusic.getPlaybackHeadPosition() & 0xFFFFFFFFL;
@@ -742,6 +757,7 @@ public class PartyClient {
                         }
                         streamStarted = true;
                         lastSpeed100 = 100;
+                        hasErrFilter = false;
                         try { localMusic.setPlaybackParams(new PlaybackParams().setSpeed(1.0f).setPitch(1.0f)); } catch (Exception ignored) {}
                         synchronized (packetLock) {
                             Iterator<Long> it = packetMap.keySet().iterator();
@@ -750,14 +766,17 @@ public class PartyClient {
                                 if (k + 2048 <= jumpPts) it.remove(); else break;
                             }
                         }
-                        Thread.sleep(3);
+                        Thread.sleep(4);
                         continue;
                     } else {
+                        // Gentle inaudible proportional speed lock (eliminates clicks & buffering!)
                         int speed100;
-                        if (errMs > 12) speed100 = 97;
-                        else if (errMs > 4) speed100 = 99;
-                        else if (errMs < -12) speed100 = 103;
-                        else if (errMs < -4) speed100 = 101;
+                        if (errMs > 80) speed100 = 96;
+                        else if (errMs > 28) speed100 = 98;
+                        else if (errMs > 10) speed100 = 99;
+                        else if (errMs < -80) speed100 = 104;
+                        else if (errMs < -28) speed100 = 102;
+                        else if (errMs < -10) speed100 = 101;
                         else speed100 = 100;
                         if (speed100 != lastSpeed100) {
                             try {
@@ -765,7 +784,7 @@ public class PartyClient {
                             } catch (Exception ignored) {}
                             lastSpeed100 = speed100;
                         }
-                        locked = Math.abs(errMs) <= 40;
+                        locked = Math.abs(errMs) <= (ultraLow ? 45.0 : 85.0);
                     }
                 }
 
@@ -821,7 +840,7 @@ public class PartyClient {
                     estHeadBase = headAtReset;
                 }
 
-                Thread.sleep(wroteAny ? 4 : 8);
+                Thread.sleep(wroteAny ? 5 : 10);
             }
         } catch (Exception ignored) {
         } finally {

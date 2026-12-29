@@ -69,7 +69,7 @@ public class PartyServer {
         Socket socket;
         OutputStream out;
         volatile boolean running = true;
-        final ArrayBlockingQueue<byte[]> audioQ = new ArrayBlockingQueue<>(6); // tight low-latency cap (~278ms max)
+        final ArrayBlockingQueue<byte[]> audioQ = new ArrayBlockingQueue<>(18); // ~835ms smooth cushion, no drops
         final LinkedBlockingQueue<byte[]> ctrlQ = new LinkedBlockingQueue<>(256);
         Thread writerThread;
         Thread readerThread;
@@ -306,7 +306,7 @@ public class PartyServer {
             try {
                 final Socket s = serverSocket.accept();
                 s.setTcpNoDelay(true);
-                s.setSendBufferSize(64 * 1024);
+                s.setSendBufferSize(128 * 1024);
                 s.setKeepAlive(true);
                 s.setSoTimeout(10000);
                 new Thread(() -> handleNewSocket(s), "iPlaySync-PeerSetup").start();
