@@ -103,7 +103,7 @@ public class PartySyncEngine {
                     o.put("playing", isPlaying());
                     ps.broadcastJson(o);
                 } catch (Exception ignored) {}
-                mainHandler.postDelayed(this, 1000);
+                mainHandler.postDelayed(this, 250);
             }
         }
     };
@@ -412,12 +412,12 @@ public class PartySyncEngine {
 
         int minBuf = AudioTrack.getMinBufferSize(Protocol.SAMPLE_RATE,
                 AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT);
-        int bufBytes = Math.max(minBuf * 2, 44100 * 2);
+        int bufBytes = Math.max(minBuf, 44100 / 2);
 
         final AudioTrack myTrack;
         AudioTrack built = null;
         try {
-            built = new AudioTrack.Builder()
+            AudioTrack.Builder tb = new AudioTrack.Builder()
                     .setAudioAttributes(new AudioAttributes.Builder()
                             .setUsage(AudioAttributes.USAGE_MEDIA)
                             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
@@ -428,8 +428,11 @@ public class PartySyncEngine {
                             .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
                             .build())
                     .setBufferSizeInBytes(bufBytes)
-                    .setTransferMode(AudioTrack.MODE_STREAM)
-                    .build();
+                    .setTransferMode(AudioTrack.MODE_STREAM);
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                tb.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY);
+            }
+            built = tb.build();
             built.setVolume(localVolume);
         } catch (Exception ignored) {}
         myTrack = built;
