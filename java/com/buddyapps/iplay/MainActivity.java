@@ -209,6 +209,7 @@ public class MainActivity extends Activity {
     private LinearLayout rootLayout;
     private TextView subtitleTv;
     private TextView atmosPillTv;
+    private ImageView musicShareTopBtn;
     private EditText searchEt;
     private TextView clearSearchTv;
     private TextView viewModeBtn;
@@ -535,7 +536,9 @@ public class MainActivity extends Activity {
             onWelcomeFinished();
         }
         refreshAtmosPill();
+        refreshMusicShareBtn();
         MusicPlaybackService.setMiniBarListener(miniBarUpdateRunnable);
+        com.buddyapps.iplay.sync.PartySyncController.setUiRefreshCallback(miniBarUpdateRunnable);
         updateMiniPlayerBar();
         boolean allFilesNow = MediaRepository.hasAllFilesAccess(this);
         if (allFilesNow != lastAllFilesGranted) {
@@ -555,6 +558,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        com.buddyapps.iplay.sync.PartySyncController.setUiRefreshCallback(null);
         if (settings != null) {
             settings.setLastOpenedTab(activeTab);
             saveCurrentFolderContext();
@@ -800,10 +804,11 @@ public class MainActivity extends Activity {
         topBar.addView(titleCol);
 
         atmosPillTv = new TextView(this);
-        atmosPillTv.setTextSize(10.5f);
+        atmosPillTv.setTextSize(9.5f);
+        atmosPillTv.setSingleLine(true);
         atmosPillTv.setTypeface(null, Typeface.BOLD);
-        atmosPillTv.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 6),
-                UiHelper.dp(this, 10), UiHelper.dp(this, 6));
+        atmosPillTv.setPadding(UiHelper.dp(this, 8), UiHelper.dp(this, 5),
+                UiHelper.dp(this, 8), UiHelper.dp(this, 5));
         atmosPillTv.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -815,17 +820,40 @@ public class MainActivity extends Activity {
         UiHelper.attachTvFocusHighlight(atmosPillTv, 16);
         topBar.addView(atmosPillTv);
 
+        musicShareTopBtn = new ImageView(this);
+        musicShareTopBtn.setScaleType(ImageView.ScaleType.CENTER);
+        musicShareTopBtn.setContentDescription("Music Share (Party Sync up to 20 speakers)");
+        LinearLayout.LayoutParams msLp = new LinearLayout.LayoutParams(
+                UiHelper.dp(this, 34), UiHelper.dp(this, 34));
+        msLp.leftMargin = UiHelper.dp(this, 5);
+        musicShareTopBtn.setLayoutParams(msLp);
+        UiHelper.attachTvFocusHighlight(musicShareTopBtn, 17);
+        UiHelper.attachPressScale(musicShareTopBtn);
+        musicShareTopBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (library != null && library.allMusic != null) {
+                    com.buddyapps.iplay.sync.PartySyncController.seedLibrarySongs(library.allMusic);
+                }
+                Intent shareIntent = new Intent(MainActivity.this, com.buddyapps.iplay.sync.PartySyncActivity.class);
+                shareIntent.putExtra(com.buddyapps.iplay.sync.PartySyncController.EXTRA_AUTO_SYNC, true);
+                startActivity(shareIntent);
+            }
+        });
+        refreshMusicShareBtn();
+        topBar.addView(musicShareTopBtn);
+
         ImageView refreshBtn = new ImageView(this);
         refreshBtn.setScaleType(ImageView.ScaleType.CENTER);
-        refreshBtn.setImageDrawable(UiHelper.makeRefreshDrawable(this, 16, UiHelper.TEXT_PRIMARY));
+        refreshBtn.setImageDrawable(UiHelper.makeRefreshDrawable(this, 15, UiHelper.TEXT_PRIMARY));
         refreshBtn.setContentDescription("Rescan videos and music");
         refreshBtn.setBackground(UiHelper.borderedRectPx(
-                this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 18));
+                this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 17));
         LinearLayout.LayoutParams rbLp = new LinearLayout.LayoutParams(
-                UiHelper.dp(this, 36), UiHelper.dp(this, 36));
-        rbLp.leftMargin = UiHelper.dp(this, 6);
+                UiHelper.dp(this, 34), UiHelper.dp(this, 34));
+        rbLp.leftMargin = UiHelper.dp(this, 5);
         refreshBtn.setLayoutParams(rbLp);
-        UiHelper.attachTvFocusHighlight(refreshBtn, 18);
+        UiHelper.attachTvFocusHighlight(refreshBtn, 17);
         UiHelper.attachPressScale(refreshBtn);
         refreshBtn.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -842,14 +870,14 @@ public class MainActivity extends Activity {
 
         ImageView settingsTopBtn = new ImageView(this);
         settingsTopBtn.setScaleType(ImageView.ScaleType.CENTER);
-        settingsTopBtn.setImageDrawable(UiHelper.makeSettingsGearDrawable(this, 19, UiHelper.TEXT_PRIMARY));
+        settingsTopBtn.setImageDrawable(UiHelper.makeSettingsGearDrawable(this, 18, UiHelper.TEXT_PRIMARY));
         settingsTopBtn.setContentDescription("Open settings");
         settingsTopBtn.setBackground(UiHelper.borderedRectPx(
-                this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 18));
+                this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 17));
         LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(
-                UiHelper.dp(this, 36), UiHelper.dp(this, 36));
-        stLp.leftMargin = UiHelper.dp(this, 6);
-        stLp.rightMargin = UiHelper.dp(this, 4);
+                UiHelper.dp(this, 34), UiHelper.dp(this, 34));
+        stLp.leftMargin = UiHelper.dp(this, 5);
+        stLp.rightMargin = UiHelper.dp(this, 2);
         settingsTopBtn.setLayoutParams(stLp);
         UiHelper.attachTvFocusHighlight(settingsTopBtn, 18);
         UiHelper.attachPressScale(settingsTopBtn);
@@ -1389,6 +1417,10 @@ public class MainActivity extends Activity {
                                 saved.currentIndex, 1.0f, saved.positionMs, true);
                     }
                 }
+                if (com.buddyapps.iplay.sync.PartySyncController.isSessionActive()) {
+                    startActivity(new Intent(MainActivity.this, com.buddyapps.iplay.sync.PartySyncActivity.class));
+                    return;
+                }
                 Intent i = new Intent(MainActivity.this, PlayerActivity.class);
                 i.putExtra(PlayerActivity.EXTRA_RECONNECT_SERVICE, true);
                 startActivity(i);
@@ -1443,6 +1475,12 @@ public class MainActivity extends Activity {
                 UiHelper.dp(this, 34), UiHelper.dp(this, 34)));
         miniPlayPauseBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
+                com.buddyapps.iplay.sync.PartySyncController pc = com.buddyapps.iplay.sync.PartySyncController.get(MainActivity.this);
+                if (pc.isHosting() && pc.player.hasTrack()) {
+                    pc.player.playPause();
+                    updateMiniPlayerBar();
+                    return;
+                }
                 MusicPlaybackService svc = MusicPlaybackService.getInstance();
                 if (svc != null && svc.hasQueue()) {
                     MusicPlaybackService.sendAction(MainActivity.this, MusicPlaybackService.ACTION_TOGGLE);
@@ -1473,6 +1511,12 @@ public class MainActivity extends Activity {
         miniNextBtn.setLayoutParams(mnLp);
         miniNextBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
+                com.buddyapps.iplay.sync.PartySyncController pc = com.buddyapps.iplay.sync.PartySyncController.get(MainActivity.this);
+                if (pc.isHosting() && pc.player.hasTrack()) {
+                    pc.player.next();
+                    updateMiniPlayerBar();
+                    return;
+                }
                 MusicPlaybackService svc = MusicPlaybackService.getInstance();
                 if (svc != null && svc.hasQueue()) {
                     MusicPlaybackService.sendAction(MainActivity.this, MusicPlaybackService.ACTION_NEXT);
@@ -1538,7 +1582,9 @@ public class MainActivity extends Activity {
         setContentView(activityContainer);
         rootLayout.requestApplyInsets();
         refreshAtmosPill();
+        refreshMusicShareBtn();
         refreshNavStyle();
+        refreshMusicShareBtn();
         refreshViewModeButton();
         rebuildSubHeader();
         rebuildVisibleRows();
@@ -1682,6 +1728,23 @@ public class MainActivity extends Activity {
 
     private void updateMiniPlayerBar() {
         if (miniPlayerBar == null) return;
+        refreshMusicShareBtn();
+        com.buddyapps.iplay.sync.PartySyncController pc = com.buddyapps.iplay.sync.PartySyncController.get(this);
+        if (pc.isHosting() && pc.player.hasTrack()) {
+            VideoItem cur = pc.player.getCurrentSong();
+            if (miniPlayerBar.getVisibility() != View.VISIBLE) {
+                miniPlayerBar.setVisibility(View.VISIBLE);
+                miniPlayerBar.setAlpha(1f);
+                miniPlayerBar.setTranslationY(0f);
+            }
+            String t = (cur.title != null && !cur.title.isEmpty()) ? cur.title : cur.displayName;
+            miniTitleTv.setText(t != null ? t : "Music");
+            boolean playing = pc.player.isPlaying();
+            miniSubTv.setText("Party Host " + pc.getConnectedCount() + "/20 • " + (playing ? "Live Syncing" : "Paused"));
+            miniPlayPauseBtn.setText(playing ? "❚❚" : "▶");
+            bindMiniPlayerArtwork(null, cur.uriString, cur.albumId, cur.artUrl);
+            return;
+        }
         MusicPlaybackService svc = MusicPlaybackService.getInstance();
         boolean hasLiveSvc = svc != null && svc.hasQueue();
         SettingsStore.AudioSessionState saved = (!hasLiveSvc && settings != null)
@@ -1982,6 +2045,21 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void refreshMusicShareBtn() {
+        if (musicShareTopBtn == null) return;
+        boolean show = (activeTab == TAB_MUSIC) && (settings == null || settings.isMusicShareEnabled());
+        musicShareTopBtn.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (!show) return;
+        boolean live = com.buddyapps.iplay.sync.PartySyncController.isSessionActive();
+        musicShareTopBtn.setImageDrawable(UiHelper.makeMusicShareDrawable(
+                this, 20, live ? UiHelper.ACCENT : UiHelper.TEXT_PRIMARY, live));
+        musicShareTopBtn.setBackground(UiHelper.borderedRectPx(
+                this,
+                live ? UiHelper.ACCENT_DIM : UiHelper.BG_ELEVATED,
+                live ? UiHelper.withAlpha(UiHelper.ACCENT, 130) : UiHelper.BORDER_SUBTLE,
+                1, 17));
+    }
+
     private void switchTab(int tab) {
         switchTabInternal(tab, true);
     }
@@ -2012,6 +2090,7 @@ public class MainActivity extends Activity {
                             : "Search videos, music, or folders…"));
         }
         refreshNavStyle();
+        refreshMusicShareBtn();
         refreshViewModeButton();
         rebuildSubHeader();
         rebuildVisibleRows();
@@ -2216,6 +2295,9 @@ public class MainActivity extends Activity {
                 hasLoadedLibrary = true;
                 isLibraryScanning = false;
                 library = loaded;
+                if (library != null && library.allMusic != null) {
+                    com.buddyapps.iplay.sync.PartySyncController.seedLibrarySongs(library.allMusic);
+                }
                 rebuildFolderTree();
                 if (pendingFolderRestore) tryRestoreLastFolderContext();
                 subtitleTv.setText(library.allVideos.size() + " videos • "

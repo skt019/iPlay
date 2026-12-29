@@ -334,6 +334,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private TextView clockBatteryTv;
     private TextView atmosBadgeTv;
     private TextView moreTopBtn;
+    private ImageView musicShareTopBtn;
     private TextView playPauseCenterBtn;
     private TextView musicPlayPauseBtn;
     private TextView rwBtn;
@@ -2249,6 +2250,36 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             @Override public void onClick(View v) { showQueueOverlay(); }
         });
         topBar.addView(queueTopBtn);
+
+        musicShareTopBtn = new ImageView(this);
+        musicShareTopBtn.setScaleType(ImageView.ScaleType.CENTER);
+        musicShareTopBtn.setContentDescription("Music Share (Sync up to 20 speakers)");
+        LinearLayout.LayoutParams msTopLp = new LinearLayout.LayoutParams(
+                UiHelper.dp(this, 36), UiHelper.dp(this, 36));
+        msTopLp.leftMargin = UiHelper.dp(this, 4);
+        musicShareTopBtn.setLayoutParams(msTopLp);
+        musicShareTopBtn.setVisibility(View.GONE);
+        UiHelper.attachPressScale(musicShareTopBtn);
+        musicShareTopBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                List<VideoItem> q = new ArrayList<>();
+                for (int i = 0; i < queueUris.size(); i++) {
+                    VideoItem vi = new VideoItem();
+                    vi.uriString = queueUris.get(i);
+                    vi.title = i < queueTitles.size() ? queueTitles.get(i) : "Music";
+                    vi.displayName = vi.title;
+                    vi.artist = i < queueArtists.size() ? queueArtists.get(i) : "iPlay Music";
+                    vi.isAudio = i < queueIsAudio.size() && queueIsAudio.get(i);
+                    q.add(vi);
+                }
+                com.buddyapps.iplay.sync.PartySyncController.seedLibrarySongs(q);
+                Intent syncI = new Intent(PlayerActivity.this,
+                        com.buddyapps.iplay.sync.PartySyncActivity.class);
+                syncI.putExtra(com.buddyapps.iplay.sync.PartySyncController.EXTRA_AUTO_SYNC, true);
+                startActivity(syncI);
+            }
+        });
+        topBar.addView(musicShareTopBtn);
 
         topFavBtn = makeTopIconBtn(GLYPH_STAR_OUTLINE, Color.parseColor("#FBBF24"));
         topFavBtn.setContentDescription("Toggle favourite");
@@ -5098,19 +5129,27 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         String status = "Status: " + mgr.getStatusText()
                 + (mgr.isOnlineMode() && !mgr.getOnlineRoomCode().isEmpty()
                 ? ("\nRoom Code: " + mgr.getOnlineRoomCode()) : "");
-        final String[] items = {"🎉 Host Party on Wi-Fi", "🌐 Host Online Room (6-digit code)",
+        final String[] items = {"👥 Offline Music Sync (Up to 20 Speakers)",
+                "🎉 Host Party on Wi-Fi (Browser)", "🌐 Host Online Room (6-digit code)",
                 "🔍 Find Nearby Hosts", "🔑 Join by Room Code", "⏹ Stop Party"};
         new android.app.AlertDialog.Builder(this)
-                .setTitle("Watch Party")
+                .setTitle("Music Share & Party")
                 .setMessage(status)
                 .setItems(items, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface dialog, int which) {
                         switch (which) {
-                            case 0: mgr.startWifiHost(fallback, startIdx); showHud("🎉 Wi-Fi Party started"); break;
-                            case 1: mgr.startOnlineHost(fallback, startIdx); showHud("🌐 Online Party room created"); break;
-                            case 2: mgr.startDiscovery(); showHud("🔍 Scanning for nearby parties…"); break;
-                            case 3: showPartyJoinCodeDialog(mgr); break;
-                            case 4: mgr.stopAll(); PartySyncManager.setHostPlaybackDelegate(null);
+                            case 0:
+                                com.buddyapps.iplay.sync.PartySyncController.seedLibrarySongs(fallback);
+                                Intent syncI = new Intent(PlayerActivity.this,
+                                        com.buddyapps.iplay.sync.PartySyncActivity.class);
+                                syncI.putExtra(com.buddyapps.iplay.sync.PartySyncController.EXTRA_AUTO_SYNC, true);
+                                startActivity(syncI);
+                                break;
+                            case 1: mgr.startWifiHost(fallback, startIdx); showHud("🎉 Wi-Fi Party started"); break;
+                            case 2: mgr.startOnlineHost(fallback, startIdx); showHud("🌐 Online Party room created"); break;
+                            case 3: mgr.startDiscovery(); showHud("🔍 Scanning for nearby parties…"); break;
+                            case 4: showPartyJoinCodeDialog(mgr); break;
+                            case 5: mgr.stopAll(); PartySyncManager.setHostPlaybackDelegate(null);
                                 showHud("Party stopped"); break;
                         }
                     }
@@ -5880,6 +5919,20 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         if (musicRadioRecordBtn != null) {
             musicRadioRecordBtn.setVisibility(isRadioStream ? View.VISIBLE : View.GONE);
             syncRadioRecordButtonState();
+        }
+        if (musicShareTopBtn != null) {
+            boolean showShare = audio && !isRadioStream && (settings == null || settings.isMusicShareEnabled());
+            musicShareTopBtn.setVisibility(showShare ? View.VISIBLE : View.GONE);
+            if (showShare) {
+                boolean live = com.buddyapps.iplay.sync.PartySyncController.isSessionActive();
+                musicShareTopBtn.setImageDrawable(UiHelper.makeMusicShareDrawable(
+                        this, 20, live ? UiHelper.ACCENT : Color.WHITE, live));
+                musicShareTopBtn.setBackground(UiHelper.borderedRectPx(
+                        this,
+                        live ? UiHelper.withAlpha(UiHelper.ACCENT, 65) : Color.argb(60, 255, 255, 255),
+                        live ? UiHelper.withAlpha(UiHelper.ACCENT, 150) : Color.argb(55, 255, 255, 255),
+                        1, 18));
+            }
         }
         if (topFavBtn != null) topFavBtn.setVisibility(View.GONE);
         if (decoderChipTv != null) decoderChipTv.setVisibility(audio ? View.GONE : View.VISIBLE);

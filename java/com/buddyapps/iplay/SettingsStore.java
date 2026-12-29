@@ -870,6 +870,28 @@ public class SettingsStore {
         prefs.edit().putBoolean("scan_skeleton_enabled", on).apply();
     }
 
+    /** Offline Music Share (Party Sync up to 20 speakers) settings. */
+    public boolean isMusicShareEnabled() {
+        return prefs.getBoolean("music_share_enabled", true);
+    }
+    public void setMusicShareEnabled(boolean on) {
+        prefs.edit().putBoolean("music_share_enabled", on).apply();
+    }
+
+    public boolean isMusicShareAutoStart() {
+        return prefs.getBoolean("music_share_auto_start", false);
+    }
+    public void setMusicShareAutoStart(boolean on) {
+        prefs.edit().putBoolean("music_share_auto_start", on).apply();
+    }
+
+    public boolean isMusicShareBgSpeaker() {
+        return prefs.getBoolean("music_share_bg_speaker", true);
+    }
+    public void setMusicShareBgSpeaker(boolean on) {
+        prefs.edit().putBoolean("music_share_bg_speaker", on).apply();
+    }
+
     private void writeStringList(String key, java.util.List<String> list) {
         org.json.JSONArray arr = new org.json.JSONArray();
         for (String s : list) arr.put(s);

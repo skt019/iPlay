@@ -127,6 +127,10 @@ public class MusicPlaybackService extends Service {
             float speed,
             int resumePosMs,
             boolean autoPlay) {
+        if (com.buddyapps.iplay.sync.PartySyncController.tryInterceptQueue(
+                ctx, uris, titles, artists, albumIds, startIndex, resumePosMs, autoPlay)) {
+            return;
+        }
         PlayerActivity.dismissPipIfActive();
         synchronized (pendingUris) {
             pendingUris.clear();

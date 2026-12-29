@@ -46,6 +46,7 @@ public class SettingsActivity extends Activity {
     public static final int CAT_IPTV = 7;
     private static final int CAT_UPDATES = 8;
     public static final int CAT_PLAYBACK_CACHE = 9;
+    public static final int CAT_MUSIC_SHARE = 10;
 
     private SettingsStore settings;
     private DolbyAudioEngine atmosEngine;
@@ -66,7 +67,7 @@ public class SettingsActivity extends Activity {
         atmosEngine = new DolbyAudioEngine(this);
         iptvStore = new IptvStore(this);
         int openCat = getIntent() != null ? getIntent().getIntExtra(EXTRA_OPEN_CATEGORY, CAT_HOME) : CAT_HOME;
-        if (openCat >= CAT_HOME && openCat <= CAT_PLAYBACK_CACHE) currentCategory = openCat;
+        if (openCat >= CAT_HOME && openCat <= CAT_MUSIC_SHARE) currentCategory = openCat;
         buildUi();
     }
 
@@ -96,6 +97,7 @@ public class SettingsActivity extends Activity {
             case CAT_IPTV: return "Live IPTV (M3U)";
             case CAT_UPDATES: return "App Updates (GitHub)";
             case CAT_PLAYBACK_CACHE: return "Playback & Cache Settings";
+            case CAT_MUSIC_SHARE: return "Music Share (Party Sync)";
             default: return "iPlay Settings";
         }
     }
@@ -290,6 +292,10 @@ public class SettingsActivity extends Activity {
             // Clean top: straight to the setting groups (no Control Center banner on open)
             addSectionHeader("Media & Audio");
             addCategoryHubCard(CAT_SOUND_LAB, "🎛", "SOUND LAB", soundSummary, "#06B6D4", "#6366F1");
+            String shareSummary = (settings.isMusicShareEnabled() ? "Icon ON" : "Icon OFF")
+                    + " • " + (settings.isMusicShareAutoStart() ? "Auto-Sync ON" : "Manual Start")
+                    + " • Up to 20 Speakers";
+            addCategoryHubCard(CAT_MUSIC_SHARE, "👥", "MUSIC SHARE (PARTY SYNC)", shareSummary, "#06B6D4", "#10B981");
             addCategoryHubCard(CAT_UI_THEMES, "🎨", "UI & THEMES", uiSummary, "#F59E0B", "#EC4899");
             addCategoryHubCard(CAT_VIDEO, "🎬", "VIDEO PLAYBACK", videoSummary, "#0EA5E9", "#3B82F6");
             addCategoryHubCard(CAT_GESTURES, "👆", "GESTURES & CONTROLS", gestSummary, "#8B5CF6", "#D946EF");
@@ -409,6 +415,54 @@ public class SettingsActivity extends Activity {
                     "Play music and playlists in shuffled order",
                     settings.isShuffle(), new SwitchCb() {
                         @Override public void onToggle(boolean on) { settings.setShuffle(on); }
+                    });
+        } else if (currentCategory == CAT_MUSIC_SHARE) {
+            addSectionHeader("Offline Music Share (Up to 20 Speakers)");
+            addSwitchRow("Show Music Share Icon in Music",
+                    "Display the two-people sync icon in the Music tab & Music Player top bar only",
+                    settings.isMusicShareEnabled(), new SwitchCb() {
+                        @Override public void onToggle(boolean on) { settings.setMusicShareEnabled(on); }
+                    });
+            addSwitchRow("Auto-Sync When Music Plays",
+                    "Automatically start Party Host and sync any local song played in iPlay to connected speakers",
+                    settings.isMusicShareAutoStart(), new SwitchCb() {
+                        @Override public void onToggle(boolean on) { settings.setMusicShareAutoStart(on); }
+                    });
+            addSwitchRow("Keep Speaker Playing When Locked",
+                    "Hold Wi-Fi & CPU wake locks so receiver phones keep playing with screen off or locked",
+                    settings.isMusicShareBgSpeaker(), new SwitchCb() {
+                        @Override public void onToggle(boolean on) {
+                            settings.setMusicShareBgSpeaker(on);
+                            com.buddyapps.iplay.sync.PartySyncService.updateNotification(SettingsActivity.this);
+                        }
+                    });
+            addActionRow("Party Device Name",
+                    "Shown to friends: " + com.buddyapps.iplay.sync.NetUtil.getDeviceName(SettingsActivity.this),
+                    new Runnable() {
+                        @Override public void run() {
+                            final android.widget.EditText et = new android.widget.EditText(SettingsActivity.this);
+                            et.setText(com.buddyapps.iplay.sync.NetUtil.getDeviceName(SettingsActivity.this));
+                            et.setSingleLine(true);
+                            new android.app.AlertDialog.Builder(SettingsActivity.this)
+                                    .setTitle("Party Device Name")
+                                    .setView(et)
+                                    .setPositiveButton("Save", (d, w) -> {
+                                        String n = et.getText().toString().trim();
+                                        if (!n.isEmpty()) {
+                                            com.buddyapps.iplay.sync.PartySyncController.get(SettingsActivity.this).updateHostName(n);
+                                            populateSettings();
+                                        }
+                                    })
+                                    .setNegativeButton("Cancel", null)
+                                    .show();
+                        }
+                    });
+            addActionRow("Open Music Share Hub",
+                    "Host a party (up to 20 speakers), join a speaker, Live Mic & browser link",
+                    new Runnable() {
+                        @Override public void run() {
+                            startActivity(new Intent(SettingsActivity.this, com.buddyapps.iplay.sync.PartySyncActivity.class));
+                        }
                     });
         } else if (currentCategory == CAT_UI_THEMES) {
             addSectionHeader("Language & Appearance");

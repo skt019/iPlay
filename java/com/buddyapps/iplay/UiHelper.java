@@ -1227,6 +1227,60 @@ public class UiHelper {
         return new RefreshDrawable(ctx, sizeDp, color);
     }
 
+    /** Crisp cute two-people duo icon (emoji-style silhouettes) for Music Share, with optional live dot. */
+    public static Drawable makeMusicShareDrawable(Context ctx, int sizeDp, int color, boolean active) {
+        return new MusicShareDuoDrawable(ctx, sizeDp, color, active);
+    }
+
+    private static final class MusicShareDuoDrawable extends Drawable {
+        private final int sizePx;
+        private final int baseColor;
+        private final boolean active;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF oval = new RectF();
+
+        MusicShareDuoDrawable(Context ctx, int sizeDp, int color, boolean active) {
+            float d = ctx.getResources().getDisplayMetrics().density;
+            sizePx = Math.round(sizeDp * d);
+            baseColor = color;
+            this.active = active;
+        }
+        @Override public int getIntrinsicWidth() { return sizePx; }
+        @Override public int getIntrinsicHeight() { return sizePx; }
+        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
+        @Override public void setColorFilter(ColorFilter cf) { paint.setColorFilter(cf); }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+        @Override public void draw(Canvas canvas) {
+            int w = getBounds().width() > 0 ? getBounds().width() : sizePx;
+            int h = getBounds().height() > 0 ? getBounds().height() : sizePx;
+            float s = Math.min(w, h);
+            float ox = (w - s) * 0.5f;
+            float oy = (h - s) * 0.5f;
+
+            // Back/right person (slightly softer tint so two distinct people pop cleanly)
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(withAlpha(baseColor, 170));
+            canvas.drawCircle(ox + s * 0.68f, oy + s * 0.36f, s * 0.145f, paint);
+            oval.set(ox + s * 0.48f, oy + s * 0.54f, ox + s * 0.89f, oy + s * 0.90f);
+            canvas.drawArc(oval, 180f, 180f, true, paint);
+
+            // Front/left person (full crisp color)
+            paint.setColor(baseColor);
+            canvas.drawCircle(ox + s * 0.35f, oy + s * 0.33f, s * 0.165f, paint);
+            oval.set(ox + s * 0.11f, oy + s * 0.52f, ox + s * 0.60f, oy + s * 0.92f);
+            canvas.drawArc(oval, 180f, 180f, true, paint);
+
+            // Tiny music-share note spark above right shoulder
+            paint.setColor(active ? Color.rgb(34, 197, 94) : ACCENT);
+            paint.setStyle(Paint.Style.FILL);
+            canvas.drawCircle(ox + s * 0.78f, oy + s * 0.21f, s * 0.085f, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(Math.max(1.5f, s * 0.06f));
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            canvas.drawLine(ox + s * 0.85f, oy + s * 0.21f, ox + s * 0.85f, oy + s * 0.04f, paint);
+        }
+    }
+
     private static final class VoiceDrawable extends Drawable {
         private final int sizePx;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
