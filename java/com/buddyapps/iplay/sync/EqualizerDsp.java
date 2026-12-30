@@ -22,7 +22,9 @@ public class EqualizerDsp {
     private static final double Q = 0.95;
 
     public volatile boolean enabled = false;
+    public volatile float stereoWidth = 1.0f; // 1.0 = normal, up to 1.45 = Sound Lab 7.1 spatial width
     private final float[] gains = new float[5];
+    private String lastSoundLabSig = "";
     private final double[] b0 = new double[5];
     private final double[] b1 = new double[5];
     private final double[] b2 = new double[5];
@@ -97,12 +99,80 @@ public class EqualizerDsp {
         for (int i = 0; i < 10; i++) { x1[i] = 0; x2[i] = 0; y1[i] = 0; y2[i] = 0; }
     }
 
+    /**
+     * Mirrors iPlay's active Sound Lab (DolbyAudioEngine) EQ, bass boost, engine voicing curve,
+     * and 7.1 stereo width into this pure-Java PCM processor so every shared phone & browser
+     * hears the exact same Sound Lab audio quality!
+     */
+    public synchronized boolean syncFromSoundLab(com.buddyapps.iplay.DolbyAudioEngine eng) {
+        if (eng == null) return false;
+        try {
+            boolean atmosOn = eng.isAtmosEnabled();
+            if (!atmosOn) {
+                stereoWidth = 1.0f;
+                return false;
+            }
+            float bassDb = (eng.getBassStrength() / 1000f) * 6.5f;
+            float surr = eng.isAtmos71Enabled() ? (eng.getSurroundStrength() / 1000f) : 0f;
+            float targetWidth = 1.0f + Math.max(0f, Math.min(1f, surr)) * 0.42f;
+            float[] bands = new float[5];
+            for (int i = 0; i < 5; i++) {
+                float engineDb = eng.getEngineBandDeltaDb(FREQS[i]);
+                float userDb = eng.getEffectiveBandLevel(i) / 100f;
+                float b = engineDb + userDb;
+                if (i == 0) b += bassDb * 0.90f;
+                else if (i == 1) b += bassDb * 0.42f;
+                else if (i == 4) b += surr * 1.4f;
+                bands[i] = Math.max(-12f, Math.min(12f, b));
+            }
+            String sig = Math.round(bands[0] * 10) + "," + Math.round(bands[1] * 10) + ","
+                    + Math.round(bands[2] * 10) + "," + Math.round(bands[3] * 10) + ","
+                    + Math.round(bands[4] * 10) + "," + Math.round(targetWidth * 100);
+            if (sig.equals(lastSoundLabSig)) {
+                return true;
+            }
+            lastSoundLabSig = sig;
+            System.arraycopy(bands, 0, gains, 0, 5);
+            stereoWidth = targetWidth;
+            recomputeKeepState();
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private void recomputeKeepState() {
+        double maxBoost = 0;
+        for (int i = 0; i < 5; i++) if (gains[i] > maxBoost) maxBoost = gains[i];
+        preGain = Math.pow(10.0, -(maxBoost * 0.85) / 20.0);
+        for (int i = 0; i < 5; i++) {
+            double A = Math.pow(10.0, gains[i] / 40.0);
+            double w0 = 2.0 * Math.PI * FREQS[i] / SAMPLE_RATE;
+            double cosw = Math.cos(w0);
+            double alpha = Math.sin(w0) / (2.0 * Q);
+            double b0t = 1.0 + alpha * A;
+            double b1t = -2.0 * cosw;
+            double b2t = 1.0 - alpha * A;
+            double a0t = 1.0 + alpha / A;
+            double a1t = -2.0 * cosw;
+            double a2t = 1.0 - alpha / A;
+            b0[i] = b0t / a0t;
+            b1[i] = b1t / a0t;
+            b2[i] = b2t / a0t;
+            a1[i] = a1t / a0t;
+            a2[i] = a2t / a0t;
+        }
+    }
+
     public void process(short[] pcm, int frames) {
         if (!enabled || pcm == null) return;
         synchronized (this) {
             double pg = preGain;
+            double width = stereoWidth;
+            boolean doWidth = Math.abs(width - 1.0) > 0.02;
             int count = Math.min(frames, pcm.length / 2);
             for (int f = 0; f < count; f++) {
+                double[] lr = new double[2];
                 for (int ch = 0; ch < 2; ch++) {
                     int idx = f * 2 + ch;
                     double v = pcm[idx] * pg;
@@ -116,9 +186,19 @@ public class EqualizerDsp {
                         y1[s] = y;
                         v = y;
                     }
+                    lr[ch] = v;
+                }
+                if (doWidth) {
+                    double mid = (lr[0] + lr[1]) * 0.5;
+                    double side = (lr[0] - lr[1]) * 0.5 * width;
+                    lr[0] = mid + side;
+                    lr[1] = mid - side;
+                }
+                for (int ch = 0; ch < 2; ch++) {
+                    double v = lr[ch];
                     if (v > 32767.0) v = 32767.0;
                     if (v < -32768.0) v = -32768.0;
-                    pcm[idx] = (short) v;
+                    pcm[f * 2 + ch] = (short) v;
                 }
             }
         }

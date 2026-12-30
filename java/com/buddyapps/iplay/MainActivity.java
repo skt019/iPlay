@@ -1595,6 +1595,10 @@ public class MainActivity extends Activity {
         refreshNavStyle();
         refreshMusicShareBtn();
         refreshViewModeButton();
+        if (searchControlRow != null) {
+            // Hide the global search bar on IPTV tab so only the sleek inline Live TV search bar shows (no duplicate search bars!)
+            searchControlRow.setVisibility(activeTab == TAB_IPTV ? View.GONE : View.VISIBLE);
+        }
         rebuildSubHeader();
         rebuildVisibleRows();
         AppLang.applyToViewTree(this, searchControlRow);
@@ -2098,6 +2102,10 @@ public class MainActivity extends Activity {
         refreshNavStyle();
         refreshMusicShareBtn();
         refreshViewModeButton();
+        if (searchControlRow != null) {
+            // Hide the global search bar on IPTV tab so only the sleek inline Live TV search bar shows (no duplicate search bars!)
+            searchControlRow.setVisibility(activeTab == TAB_IPTV ? View.GONE : View.VISIBLE);
+        }
         rebuildSubHeader();
         rebuildVisibleRows();
         AppLang.applyToViewTree(this, searchControlRow);
@@ -6982,22 +6990,27 @@ public class MainActivity extends Activity {
             h.card = new LinearLayout(MainActivity.this);
             h.card.setOrientation(isGrid ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
             h.card.setGravity(isGrid ? Gravity.CENTER_HORIZONTAL : Gravity.CENTER_VERTICAL);
-            // MovieBox-Tv ObsidianCard (#16161C) channel tile aesthetic
-            h.card.setBackground(UiHelper.borderedRectPx(
-                    MainActivity.this,
-                    MB_OBSIDIAN_CARD,
-                    Color.argb(38, 255, 255, 255),
-                    1, cols >= 3 ? 12 : 14));
-            h.card.setElevation(UiHelper.dp(MainActivity.this, 2));
+            // Advanced MovieBox-Tv ObsidianCard gradient tile with subtle glass border & shadow
+            android.graphics.drawable.GradientDrawable cardGrad = new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                    new int[]{Color.parseColor("#1D1E28"), Color.parseColor("#121218")});
+            cardGrad.setCornerRadius(UiHelper.dp(MainActivity.this, cols >= 3 ? 13 : 15));
+            cardGrad.setStroke(UiHelper.dp(MainActivity.this, 1), Color.argb(48, 255, 255, 255));
+            h.card.setBackground(cardGrad);
+            h.card.setElevation(UiHelper.dp(MainActivity.this, 3));
             int pad = UiHelper.dp(MainActivity.this, !isGrid ? 10 : 7);
             h.card.setPadding(pad, pad, pad, pad);
 
             h.logoTile = new FrameLayout(MainActivity.this);
             // Bright crisp pearl-white logo well so dark & transparent Indian/global TV logos pop clearly!
-            h.logoTile.setBackground(UiHelper.borderedRectPx(
-                    MainActivity.this, Color.parseColor("#FFFFFF"), Color.parseColor("#E2E8F0"), 1, 9));
+            android.graphics.drawable.GradientDrawable logoWellGrad = new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{Color.parseColor("#FFFFFF"), Color.parseColor("#F1F5F9")});
+            logoWellGrad.setCornerRadius(UiHelper.dp(MainActivity.this, 10));
+            logoWellGrad.setStroke(UiHelper.dp(MainActivity.this, 1), Color.argb(220, 226, 232, 240));
+            h.logoTile.setBackground(logoWellGrad);
             h.logoTile.setClipToOutline(true);
-            h.logoTile.setElevation(UiHelper.dp(MainActivity.this, 1));
+            h.logoTile.setElevation(UiHelper.dp(MainActivity.this, 2));
 
             h.logoMono = new TextView(MainActivity.this);
             h.logoMono.setTextSize(cols >= 3 ? 13 : 15);
@@ -8285,8 +8298,13 @@ public class MainActivity extends Activity {
                 UiHelper.dp(this, 14), UiHelper.dp(this, 7));
         tv.setTextColor(active ? Color.WHITE : MB_TEXT_SEC);
         tv.setBackground(active
-                ? UiHelper.roundRectPx(this, MB_CINEMATIC_RED, 20)
-                : UiHelper.borderedRectPx(this, MB_OBSIDIAN_CARD, Color.argb(40, 255, 255, 255), 1, 20));
+                ? new android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                        new int[]{Color.parseColor("#F43F5E"), MB_CINEMATIC_RED})
+                : UiHelper.borderedRectPx(this, MB_OBSIDIAN_CARD, Color.argb(52, 255, 255, 255), 1, 20));
+        if (active && tv.getBackground() instanceof android.graphics.drawable.GradientDrawable) {
+            ((android.graphics.drawable.GradientDrawable) tv.getBackground()).setCornerRadius(UiHelper.dp(this, 20));
+        }
         UiHelper.attachTvFocusHighlight(tv, 20);
         return tv;
     }

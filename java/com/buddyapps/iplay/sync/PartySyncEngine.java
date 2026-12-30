@@ -521,6 +521,9 @@ public class PartySyncEngine {
             boolean trackHealthy = (myTrack != null);
 
             boolean completed = false;
+            final com.buddyapps.iplay.DolbyAudioEngine soundLab = new com.buddyapps.iplay.DolbyAudioEngine(ctx);
+            final long[] lastSlSyncMs = {0L};
+            final boolean[] slActive = {false};
             try {
                 completed = AudioDecoder.decode(ctx, item, startMs, chunk -> {
                     if (myGen != generation) return false;
@@ -549,7 +552,18 @@ public class PartySyncEngine {
                     }
                     if (myGen != generation) return false;
 
-                    if (eq.enabled) eq.process(chunk.pcm, chunk.frames);
+                    // Sync host's Sound Lab (DolbyAudioEngine) EQ, bass & 7.1 spatial width into the shared stream!
+                    long nowMs = System.currentTimeMillis();
+                    if (!eq.enabled && (nowMs - lastSlSyncMs[0]) > 1500L) {
+                        lastSlSyncMs[0] = nowMs;
+                        slActive[0] = eq.syncFromSoundLab(soundLab);
+                    }
+                    if (eq.enabled || slActive[0]) {
+                        boolean prevEn = eq.enabled;
+                        eq.enabled = true;
+                        eq.process(chunk.pcm, chunk.frames);
+                        eq.enabled = prevEn;
+                    }
 
                     lastDecodedPts = chunk.ptsFrame;
                     lastDecodedFrames = chunk.frames;

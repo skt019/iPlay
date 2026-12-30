@@ -1901,9 +1901,27 @@ public class IptvStore {
                         {DEFAULT_ODIA_M3U_URL, "Odia"},
                         {DEFAULT_URDU_M3U_URL, "Urdu"},
                         {DEFAULT_ASSAMESE_M3U_URL, "Assamese"},
+                        {"https://iptv-org.github.io/iptv/languages/san.m3u", "Sanskrit"},
+                        {"https://iptv-org.github.io/iptv/languages/snd.m3u", "Sindhi"},
+                        {"https://iptv-org.github.io/iptv/languages/nep.m3u", "Nepali"},
+                        {"https://iptv-org.github.io/iptv/languages/kas.m3u", "Kashmiri"},
+                        {"https://iptv-org.github.io/iptv/languages/kok.m3u", "Konkani"},
                         {DEFAULT_SPORTS_M3U_URL, "Sports"},
                         {DEFAULT_NEWS_M3U_URL, "News"},
-                        {DEFAULT_ENT_M3U_URL, "Entertainment"}
+                        {DEFAULT_ENT_M3U_URL, "Entertainment"},
+                        {"https://iptv-org.github.io/iptv/categories/movies.m3u", "Movies"},
+                        {"https://iptv-org.github.io/iptv/categories/music.m3u", "Music"},
+                        {"https://iptv-org.github.io/iptv/categories/kids.m3u", "Kids"},
+                        {"https://iptv-org.github.io/iptv/categories/religious.m3u", "Religious"},
+                        {"https://iptv-org.github.io/iptv/categories/documentary.m3u", "Documentary"},
+                        {"https://iptv-org.github.io/iptv/categories/comedy.m3u", "Comedy"},
+                        {"https://iptv-org.github.io/iptv/categories/education.m3u", "Education"},
+                        {"https://iptv-org.github.io/iptv/categories/lifestyle.m3u", "Lifestyle"},
+                        {"https://iptv-org.github.io/iptv/categories/culture.m3u", "Culture"},
+                        {"https://iptv-org.github.io/iptv/categories/classic.m3u", "Classic"},
+                        {"https://iptv-org.github.io/iptv/categories/legislative.m3u", "Legislative"},
+                        {"https://iptv-org.github.io/iptv/categories/cooking.m3u", "Cooking"},
+                        {"https://iptv-org.github.io/iptv/categories/travel.m3u", "Travel"}
                 };
                 ExecutorService pool = Executors.newFixedThreadPool(4);
                 List<Future<List<Channel>>> futures = new ArrayList<>();

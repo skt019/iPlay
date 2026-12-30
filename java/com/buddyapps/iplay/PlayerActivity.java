@@ -527,8 +527,16 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private final Runnable progressRunnable = new Runnable() {
         @Override
         public void run() {
+            if (!isForeground) return;
+            if (isPartySyncHostActive()) {
+                if (!com.buddyapps.iplay.sync.PartySyncController.get(PlayerActivity.this).player.isPlaying()) return;
+                updateProgress();
+                updateClockBattery(false);
+                handler.postDelayed(this, 500);
+                return;
+            }
             UniversalPlayer mp = activePlayer();
-            if (!isForeground || !activePrepared() || mp == null) return;
+            if (!activePrepared() || mp == null) return;
             boolean playing = false;
             try { playing = mp.isPlaying(); } catch (Exception ignored) {}
             if (!playing) return;
@@ -537,6 +545,37 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             handler.postDelayed(this, 500);
         }
     };
+    private boolean isPartySyncHostActive() {
+        return com.buddyapps.iplay.sync.PartySyncController.isSessionActive()
+                && com.buddyapps.iplay.sync.PartySyncController.get(this).isHosting()
+                && com.buddyapps.iplay.sync.PartySyncController.get(this).player.hasTrack();
+    }
+    private final com.buddyapps.iplay.sync.PartySyncEngine.Listener partySyncUiListener =
+            new com.buddyapps.iplay.sync.PartySyncEngine.Listener() {
+                @Override public void onTrackChanged(VideoItem item) {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (item != null && isCurrentAudio()) {
+                        if (musicTitleTv != null && item.title != null && !item.title.isEmpty()) {
+                            musicTitleTv.setText(item.title);
+                            musicTitleTv.setContentDescription("Song: " + item.title);
+                        }
+                        if (musicArtistTv != null && item.artist != null && !item.artist.isEmpty()) {
+                            musicArtistTv.setText(item.artist);
+                            musicArtistTv.setContentDescription("Artist: " + item.artist);
+                        }
+                    }
+                    updatePlayPauseLabels();
+                    updateProgress();
+                }
+                @Override public void onPlayStateChanged(boolean playing) {
+                    if (isFinishing() || isDestroyed()) return;
+                    updatePlayPauseLabels();
+                    updateProgress();
+                }
+                @Override public void onQueueChanged() {}
+                @Override public void onRepeatShuffleChanged() {}
+                @Override public void onMicChanged(boolean active) {}
+            };
     private final MusicPlaybackService.Listener serviceListener = new MusicPlaybackService.Listener() {
         @Override
         public void onTrackChanged(int index) {
@@ -949,7 +988,11 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         handler.postDelayed(statusClockRunnable, 30000);
         if (isCurrentAudio()) {
             MusicPlaybackService.setListener(serviceListener);
-            if (MusicPlaybackService.getInstance() != null && MusicPlaybackService.getInstance().hasQueue()) {
+            com.buddyapps.iplay.sync.PartySyncController.get(this).player.addListener(partySyncUiListener);
+            if (isPartySyncHostActive()) {
+                VideoItem curItem = com.buddyapps.iplay.sync.PartySyncController.get(this).player.getCurrentSong();
+                if (curItem != null) partySyncUiListener.onTrackChanged(curItem);
+            } else if (MusicPlaybackService.getInstance() != null && MusicPlaybackService.getInstance().hasQueue()) {
                 syncFromServiceUi();
             }
         }
@@ -1833,7 +1876,9 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             @Override
             public void onSeekCommit(int posMs) {
                 isSeeking = false;
-                if (isServiceAudioActive()) {
+                if (isPartySyncHostActive()) {
+                    com.buddyapps.iplay.sync.PartySyncController.get(PlayerActivity.this).player.seekTo(posMs);
+                } else if (isServiceAudioActive()) {
                     MusicPlaybackService.getInstance().seekTo(posMs);
                 } else {
                     UniversalPlayer player = activePlayer();
@@ -2247,10 +2292,25 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         topBar.addView(decoderChipTv);
 
         qualityChipTv = new TextView(this);
+        qualityChipTv.setText("Auto");
+        qualityChipTv.setTextColor(Color.WHITE);
+        qualityChipTv.setTextSize(10.5f);
+        qualityChipTv.setTypeface(null, Typeface.BOLD);
+        qualityChipTv.setSingleLine(true);
+        qualityChipTv.setPadding(UiHelper.dp(this, 8), UiHelper.dp(this, 4),
+                UiHelper.dp(this, 8), UiHelper.dp(this, 4));
+        qualityChipTv.setBackground(UiHelper.borderedRectPx(
+                this, Color.argb(150, 16, 24, 42), Color.argb(115, 56, 189, 248), 1, 12));
+        LinearLayout.LayoutParams qcLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        qcLp.leftMargin = UiHelper.dp(this, 4);
+        qualityChipTv.setLayoutParams(qcLp);
         qualityChipTv.setVisibility(View.GONE);
         qualityChipTv.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showVideoQualityDialog(); }
         });
+        UiHelper.attachTvFocusHighlight(qualityChipTv, 12);
+        topBar.addView(qualityChipTv);
 
         atmosBadgeTv = new TextView(this);
         atmosBadgeTv.setTextSize(10.5f);
@@ -5999,7 +6059,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         }
         if (topFavBtn != null) topFavBtn.setVisibility(View.GONE);
         if (decoderChipTv != null) decoderChipTv.setVisibility(audio ? View.GONE : View.VISIBLE);
-        if (qualityChipTv != null) qualityChipTv.setVisibility(View.GONE);
+        if (qualityChipTv != null) qualityChipTv.setVisibility(audio ? View.GONE : View.VISIBLE);
         if (quickQualityChipTv != null) quickQualityChipTv.setVisibility(audio ? View.GONE : View.VISIBLE);
         if (quickChannelsChipTv != null) quickChannelsChipTv.setVisibility(iptv ? View.VISIBLE : View.GONE);
         if (quickIptvFavChipTv != null) quickIptvFavChipTv.setVisibility(iptv ? View.VISIBLE : View.GONE);
@@ -7692,6 +7752,11 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     }
 
     private void togglePlayPause() {
+        if (isPartySyncHostActive()) {
+            com.buddyapps.iplay.sync.PartySyncController.get(this).player.playPause();
+            updatePlayPauseLabels();
+            return;
+        }
         if (isServiceAudioActive()) {
             MusicPlaybackService.getInstance().togglePlayPause();
             updatePlayPauseLabels();
@@ -7723,8 +7788,12 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private void updatePlayPauseLabels() {
         boolean playing = false;
         try {
-            UniversalPlayer mp = activePlayer();
-            playing = activePrepared() && mp != null && mp.isPlaying();
+            if (isPartySyncHostActive()) {
+                playing = com.buddyapps.iplay.sync.PartySyncController.get(this).player.isPlaying();
+            } else {
+                UniversalPlayer mp = activePlayer();
+                playing = activePrepared() && mp != null && mp.isPlaying();
+            }
         } catch (Exception ignored) {}
         setButtonGlyph(playPauseCenterBtn, playing ? GLYPH_PAUSE : GLYPH_PLAY, 26, Color.BLACK);
         if (musicPlayPauseBtn != null) {
@@ -7889,6 +7958,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     }
 
     private void playNext(boolean userInitiated) {
+        if (isPartySyncHostActive()) {
+            com.buddyapps.iplay.sync.PartySyncController.get(this).player.next();
+            return;
+        }
         if (isServiceAudioActive()) {
             MusicPlaybackService.getInstance().playNext(userInitiated);
             return;
@@ -7911,6 +7984,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     }
 
     private void playPrev() {
+        if (isPartySyncHostActive()) {
+            com.buddyapps.iplay.sync.PartySyncController.get(this).player.previous();
+            return;
+        }
         if (isServiceAudioActive()) {
             MusicPlaybackService.getInstance().playPrev();
             return;
@@ -8959,6 +9036,25 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     }
 
     private void updateProgress() {
+        if (isPartySyncHostActive() && !isSeeking) {
+            try {
+                com.buddyapps.iplay.sync.PartySyncEngine eng =
+                        com.buddyapps.iplay.sync.PartySyncController.get(this).player;
+                int pos = (int) Math.max(0L, eng.getPositionMs());
+                int dur = (int) Math.max(0L, eng.getDurationMs());
+                String posStr = VideoItem.formatDuration(pos);
+                if (musicCurrentTimeTv != null) musicCurrentTimeTv.setText(posStr);
+                if (musicTotalTimeTv != null && dur > 0) {
+                    musicTotalTimeTv.setText(musicShowRemaining
+                            ? "-" + VideoItem.formatDuration(Math.max(0, dur - pos))
+                            : VideoItem.formatDuration(dur));
+                }
+                if (musicWaveSeekBar != null) {
+                    musicWaveSeekBar.setProgress(pos, dur);
+                }
+            } catch (Throwable ignored) {}
+            return;
+        }
         UniversalPlayer mp = activePlayer();
         if (activePrepared() && mp != null && !isSeeking) {
             try {
@@ -9124,6 +9220,9 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         handler.removeCallbacks(statusClockRunnable);
         handler.removeCallbacks(progressRunnable);
         handler.removeCallbacks(eqVisRunnable);
+        try {
+            com.buddyapps.iplay.sync.PartySyncController.get(this).player.removeListener(partySyncUiListener);
+        } catch (Throwable ignored) {}
         if (!isServiceAudioActive()) {
             activeAtmosEngine().setSpatial8dMode(false);
             activeAtmosEngine().setSpatialPan(1.0f, 1.0f);

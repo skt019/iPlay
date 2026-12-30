@@ -109,6 +109,9 @@ public class PartyClient {
     private WifiManager.WifiLock rxWifiLock;
     private AudioManager audioManager;
     private AudioFocusRequest focusRequest;
+    private android.content.BroadcastReceiver volReceiver;
+    private volatile boolean volReceiverRegistered = false;
+    private volatile long lastHostVolAppliedMs = 0L;
     private final Map<String, DiscoveredHost> discovered = new HashMap<>();
     private final Object discLock = new Object();
     private volatile boolean discoveryRunning = false;
@@ -346,6 +349,12 @@ public class PartyClient {
         locked = false;
         try { if (rxWifiLock != null && rxWifiLock.isHeld()) rxWifiLock.release(); } catch (Throwable ignored) {}
         try {
+            if (volReceiverRegistered && volReceiver != null) {
+                ctx.unregisterReceiver(volReceiver);
+                volReceiverRegistered = false;
+            }
+        } catch (Throwable ignored) {}
+        try {
             if (audioManager != null) {
                 if (Build.VERSION.SDK_INT >= 26 && focusRequest != null) audioManager.abandonAudioFocusRequest(focusRequest);
             }
@@ -419,10 +428,18 @@ public class PartyClient {
                         notifyTrack();
                         break;
                     }
-                    case "setvol":
-                        hostVol = Math.max(0, Math.min(100, o.optInt("vol", hostVol)));
+                    case "setvol": {
+                        int hv = Math.max(0, Math.min(100, o.optInt("vol", hostVol)));
+                        hostVol = hv;
                         hostMuted = o.optBoolean("muted", false);
+                        if (!hostMuted) {
+                            localUserVol = hv;
+                            lastHostVolAppliedMs = System.currentTimeMillis();
+                            applyDeviceStreamVolume(hv);
+                        }
+                        notifyTrack();
                         break;
+                    }
                     case "pong":
                         updateClockOffset(o.optLong("c", 0), o.optLong("h", 0));
                         break;
@@ -530,15 +547,46 @@ public class PartyClient {
 
     private float computeMusicVolume() {
         if (hostMuted) return 0f;
-        float v = (hostVol / 100f) * (localUserVol / 100f);
+        // Two-way synced volume: keep software track at full when device STREAM_MUSIC matches target,
+        // scaling cleanly so both host slider and client phone buttons control the real loudness smoothly.
+        float v = Math.max(0f, Math.min(1f, hostVol / 100f));
         if (micDucking) v *= 0.14f;
-        return Math.max(0f, Math.min(1f, v));
+        return v;
+    }
+
+    private void applyDeviceStreamVolume(int pct) {
+        try {
+            if (audioManager == null) audioManager = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+            if (audioManager == null) return;
+            int max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+            if (max <= 0) return;
+            int target = Math.max(0, Math.min(max, Math.round((pct / 100f) * max)));
+            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0);
+        } catch (Throwable ignored) {}
+    }
+
+    private int readDeviceStreamVolumePct() {
+        try {
+            if (audioManager == null) audioManager = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+            if (audioManager == null) return localUserVol;
+            int max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+            int cur = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
+            if (max <= 0) return localUserVol;
+            return Math.max(0, Math.min(100, Math.round((cur * 100f) / max)));
+        } catch (Throwable ignored) {
+            return localUserVol;
+        }
     }
 
     public void setLocalVolumePercent(int v) {
-        localUserVol = Math.max(0, Math.min(100, v));
+        int clamped = Math.max(0, Math.min(100, v));
+        localUserVol = clamped;
+        hostVol = clamped;
+        if (clamped > 0) hostMuted = false;
+        lastHostVolAppliedMs = System.currentTimeMillis();
+        applyDeviceStreamVolume(clamped);
         try {
-            sendJson(new JSONObject().put("t", "myvol").put("vol", localUserVol).put("muted", localUserVol == 0));
+            sendJson(new JSONObject().put("t", "myvol").put("vol", clamped).put("muted", clamped == 0));
         } catch (Exception ignored) {}
     }
 
@@ -892,6 +940,42 @@ public class PartyClient {
                     rxWifiLock.setReferenceCounted(false);
                 }
                 if (rxWifiLock != null && !rxWifiLock.isHeld()) rxWifiLock.acquire();
+                if (!volReceiverRegistered) {
+                    if (volReceiver == null) {
+                        volReceiver = new android.content.BroadcastReceiver() {
+                            @Override public void onReceive(Context c, android.content.Intent intent) {
+                                if (state != CONNECTED || intent == null) return;
+                                if (!"android.media.VOLUME_CHANGED_ACTION".equals(intent.getAction())) return;
+                                if (System.currentTimeMillis() - lastHostVolAppliedMs < 350L) return;
+                                int streamType = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1);
+                                if (streamType != AudioManager.STREAM_MUSIC) return;
+                                int pct = readDeviceStreamVolumePct();
+                                if (pct != localUserVol) {
+                                    localUserVol = pct;
+                                    hostVol = pct;
+                                    if (pct > 0) hostMuted = false;
+                                    try {
+                                        sendJson(new JSONObject().put("t", "myvol").put("vol", pct).put("muted", pct == 0));
+                                    } catch (Exception ignored) {}
+                                    notifyTrack();
+                                }
+                            }
+                        };
+                    }
+                    android.content.IntentFilter vf = new android.content.IntentFilter("android.media.VOLUME_CHANGED_ACTION");
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        ctx.registerReceiver(volReceiver, vf, Context.RECEIVER_EXPORTED);
+                    } else {
+                        ctx.registerReceiver(volReceiver, vf);
+                    }
+                    volReceiverRegistered = true;
+                }
+                int devPct = readDeviceStreamVolumePct();
+                localUserVol = devPct;
+                hostVol = devPct;
+                try {
+                    sendJson(new JSONObject().put("t", "myvol").put("vol", devPct).put("muted", devPct == 0));
+                } catch (Exception ignored) {}
             }
         } catch (Throwable ignored) {}
         PartySyncService.updateNotification(ctx);
