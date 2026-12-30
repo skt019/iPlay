@@ -218,10 +218,42 @@ public class PartySyncManager {
     }
 
     public static final String ONLINE_WEB_BASE = "https://skt019.github.io/iPlay/party.html?room=";
+    private static final String KEY_ONLINE_WEB_BASE = "online_web_base_url";
+
+    public static String getSavedOnlineWebBase(Context ctx) {
+        try {
+            String v = ctx.getSharedPreferences("iplay_sync_prefs", Context.MODE_PRIVATE)
+                    .getString(KEY_ONLINE_WEB_BASE, "");
+            if (v != null && !v.trim().isEmpty()) return normalizeOnlineWebBase(v.trim());
+        } catch (Throwable ignored) {}
+        return ONLINE_WEB_BASE;
+    }
+
+    public static void setSavedOnlineWebBase(Context ctx, String rawUrl) {
+        String clean = (rawUrl == null || rawUrl.trim().isEmpty()) ? "" : normalizeOnlineWebBase(rawUrl.trim());
+        ctx.getSharedPreferences("iplay_sync_prefs", Context.MODE_PRIVATE)
+                .edit().putString(KEY_ONLINE_WEB_BASE, clean).apply();
+    }
+
+    private static String normalizeOnlineWebBase(String input) {
+        String u = input.trim();
+        if (!u.startsWith("http://") && !u.startsWith("https://")) u = "https://" + u;
+        if (u.contains("?room=")) return u;
+        if (u.endsWith(".html")) return u + "?room=";
+        if (u.endsWith("/")) return u + "party.html?room=";
+        return u + "/party.html?room=";
+    }
 
     public String getOnlineShareWebUrl() {
         if (!isOnlineMode || onlineRoomCode == null || onlineRoomCode.isEmpty()) return "";
-        return ONLINE_WEB_BASE + onlineRoomCode;
+        return getSavedOnlineWebBase(appCtx) + onlineRoomCode;
+    }
+
+    /** Instant sync push invoked whenever host changes track, plays, pauses, or seeks. */
+    public void forcePushOnlineSync() {
+        if (!isHost || !isOnlineMode) return;
+        onlineLastDeliveredMsg = "";
+        pushOnlineStateAsync();
     }
 
     public String getCurrentTrackTitle() {

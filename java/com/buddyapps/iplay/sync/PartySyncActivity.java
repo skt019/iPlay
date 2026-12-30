@@ -437,6 +437,15 @@ public class PartySyncActivity extends Activity {
         olBtnRow.addView(makeSmallChip("Share Link", false, v -> shareOnlineUrl(false)));
         olBtnRow.addView(makeSmallChip("WhatsApp", false, v -> shareOnlineUrl(true)));
         onlineCard.addView(olBtnRow);
+
+        LinearLayout olHostRow = new LinearLayout(this);
+        olHostRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams ohrLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ohrLp.topMargin = UiHelper.dp(this, 6);
+        olHostRow.setLayoutParams(ohrLp);
+        olHostRow.addView(makeSmallChip("Custom Web URL", false, v -> showCustomOnlineWebUrlDialog()));
+        olHostRow.addView(makeSmallChip("Netlify Drop", false, v -> openNetlifyDrop()));
+        onlineCard.addView(olHostRow);
         refreshOnlineShareCard();
         contentHost.addView(onlineCard);
 
@@ -1162,6 +1171,42 @@ public class PartySyncActivity extends Activity {
             startActivity(whatsappOnly ? si : android.content.Intent.createChooser(si, "Share iPlay Online Party Link"));
         } catch (Throwable ignored) {
             startActivity(android.content.Intent.createChooser(si.setPackage(null), "Share iPlay Online Party Link"));
+        }
+    }
+
+    private void showCustomOnlineWebUrlDialog() {
+        final EditText et = new EditText(this);
+        et.setHint("https://your-site.netlify.app");
+        et.setText(com.buddyapps.iplay.PartySyncManager.getSavedOnlineWebBase(this).replace("party.html?room=", ""));
+        et.setSingleLine(true);
+        et.setTextColor(UiHelper.TEXT_PRIMARY);
+        et.setPadding(UiHelper.dp(this, 14), UiHelper.dp(this, 12), UiHelper.dp(this, 14), UiHelper.dp(this, 12));
+        new AlertDialog.Builder(this)
+                .setTitle("🌐 Online Party Website URL")
+                .setMessage("Paste your Netlify Drop / Cloudflare Pages / GitHub Pages URL hosting party.html (leave empty for default GitHub Pages).")
+                .setView(et)
+                .setPositiveButton("Save", (d, w) -> {
+                    String val = et.getText() != null ? et.getText().toString().trim() : "";
+                    com.buddyapps.iplay.PartySyncManager.setSavedOnlineWebBase(this, val);
+                    refreshOnlineShareCard();
+                    Toast.makeText(this, "Online share URL updated!", Toast.LENGTH_SHORT).show();
+                })
+                .setNeutralButton("Reset Default", (d, w) -> {
+                    com.buddyapps.iplay.PartySyncManager.setSavedOnlineWebBase(this, "");
+                    refreshOnlineShareCard();
+                    Toast.makeText(this, "Reset to default GitHub Pages URL", Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void openNetlifyDrop() {
+        try {
+            android.content.Intent bi = new android.content.Intent(
+                    android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://app.netlify.com/drop"));
+            startActivity(bi);
+        } catch (Throwable ignored) {
+            Toast.makeText(this, "Open https://app.netlify.com/drop in your browser", Toast.LENGTH_LONG).show();
         }
     }
 

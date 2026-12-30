@@ -168,8 +168,19 @@ public class PartySyncController {
         this.ctx = ctx;
         this.player = PartySyncEngine.get(ctx);
         this.player.addListener(new PartySyncEngine.Listener() {
-            @Override public void onTrackChanged(VideoItem item) {}
-            @Override public void onPlayStateChanged(boolean playing) { PartySyncService.updateNotification(PartySyncController.this.ctx); }
+            @Override public void onTrackChanged(VideoItem item) {
+                try {
+                    com.buddyapps.iplay.PartySyncManager mgr = com.buddyapps.iplay.PartySyncManager.getActiveInstance();
+                    if (mgr != null && mgr.isHost() && mgr.isOnlineMode()) mgr.forcePushOnlineSync();
+                } catch (Throwable ignored) {}
+            }
+            @Override public void onPlayStateChanged(boolean playing) {
+                PartySyncService.updateNotification(PartySyncController.this.ctx);
+                try {
+                    com.buddyapps.iplay.PartySyncManager mgr = com.buddyapps.iplay.PartySyncManager.getActiveInstance();
+                    if (mgr != null && mgr.isHost() && mgr.isOnlineMode()) mgr.forcePushOnlineSync();
+                } catch (Throwable ignored) {}
+            }
             @Override public void onQueueChanged() {}
             @Override public void onRepeatShuffleChanged() {}
             @Override public void onMicChanged(boolean active) {
