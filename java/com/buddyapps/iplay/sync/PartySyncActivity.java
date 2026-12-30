@@ -586,7 +586,7 @@ public class PartySyncActivity extends Activity {
 
         Button discBtn = new Button(this);
         discBtn.setAllCaps(false);
-        discBtn.setText("Disconnect Speaker");
+        discBtn.setText("Disconnect · Resume Local Music");
         discBtn.setTextColor(Color.WHITE);
         discBtn.setBackground(UiHelper.borderedRectPx(this, Color.rgb(220, 38, 38), Color.rgb(248, 113, 113), 1, 12));
         LinearLayout.LayoutParams dbLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 42));
@@ -766,7 +766,7 @@ public class PartySyncActivity extends Activity {
         if (hostToggleBtn == null) return;
         boolean hosting = ctrl.isHosting();
         if (hosting) {
-            hostToggleBtn.setText("⏹ Stop Party Host");
+            hostToggleBtn.setText("⏹ Stop Share · Music Keeps Playing");
             hostToggleBtn.setTextColor(Color.WHITE);
             hostToggleBtn.setBackground(UiHelper.borderedRectPx(this, Color.rgb(220, 38, 38), Color.rgb(248, 113, 113), 1, 14));
             String ip = NetUtil.getPrimaryIp(this);

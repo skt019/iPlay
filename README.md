@@ -27,7 +27,7 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 
 ## Contents
 
-- [Latest Release — v12.20.0](#latest-release--v12200)
+- [Latest Release — v12.21.0](#latest-release--v12210)
 - [Three Editions — iPlay Pro, iPlay TV & iPlay Lite](#android-download)
 - [Why Choose iPlay Pro?](#why-choose-iplay-pro)
 - [App Highlights](#app-highlights)
@@ -45,20 +45,20 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 - **No App Required for Friends:** Anyone on the same Wi-Fi or Hotspot opens the link in Chrome/Safari and listens from a **pure AMOLED true-black (`#000000`) single-screen speaker web page** featuring the official iPlay logo vinyl disc, HiDPI 3-mode neon visualizer (Bars / Wave / Mirror), Smooth/Balanced/Fast selector, and one-tap Copy / Share / WhatsApp link bar.
 - **Built for Real Parties:** Up to **20 speakers**, Live Mic with auto-ducking, shared 5-band EQ, per-speaker volume/mute, real-time monotonic clock pacing, and locked/screen-off background speaker playback.
 
-## Latest Release — v12.20.0
+## Latest Release — v12.21.0
 
-**iPlay v12.20.0** fixes the music-to-file playback handoff bug, unveils a brand-new **Gen Z AMOLED website** highlighting **Offline 20-Phone Party Sync**, and keeps everything lean and ad-free:
+**iPlay v12.21.0** makes leaving Music Share seamless, fixes shared-queue track removal, and adds a fresh **Acid Pop** AMOLED theme — still 100% free, ad-free, and offline-first:
 
-- **Critical Playback Handoff Fix:** Opening any video, IPTV stream, or new song while music plays now stops the old music immediately and swaps tracks synchronously with zero stale-queue snap-back in `onResume()`.
-- **Smart Party Sync Switching:** Choosing your own song disconnects speaker-receiver mode cleanly so playback responds instantly.
-- **Gen Z AMOLED Website Redesign:** Pure-black neon bento layout with an interactive **20-Speaker Offline Party Sync simulator**, kinetic marquee, and cleaner repository (~120 MB old APK clutter removed).
-- **Also includes:** Live TV `● LIVE` badge & Quick Source Switcher bar, Edit Song & Tags Studio (Issue #65) with live 1:1 cover cropper, and real ID3v2.3 MP3 writing.
+- **Music Share Exit Handoff:** Stopping Party Host or Disconnecting a Speaker hands the exact song, queue and position back to iPlay's normal Music Player so playback never stops.
+- **Shared Queue Editing Fix:** Removing a song while hosting Music Share updates host + all receivers cleanly instead of breaking playback.
+- **Acid Pop AMOLED Theme:** Pure-black neon lime + hot-pink palette in Theme Studio.
+- **Also includes:** Critical music-to-file playback handoff fix, Live TV `● LIVE` badge & Quick Source Switcher bar, Edit Song & Tags Studio (Issue #65) with live 1:1 cover cropper, and real ID3v2.3 MP3 writing.
 
 ## Android Download
 
 <div align="center">
 
-<a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v12.0.0.apk"><img src="assets/badges/badge_apk.svg" alt="Direct APK" height="54" /></a>
+<a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v12.21.0.apk"><img src="assets/badges/badge_apk.svg" alt="Direct APK" height="54" /></a>
 <a href="https://github.com/skt019/iPlay/releases/latest"><img src="assets/badges/badge_github.svg" alt="GitHub Releases" height="54" /></a>
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.buddyapps.iplay%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fskt019%2FiPlay%22%2C%22author%22%3A%22skt019%22%2C%22name%22%3A%22iPlay%22%7D"><img src="assets/badges/badge_obtainium.png" alt="Obtainium" height="54" /></a>
 <a href="https://orionstore.pages.dev/"><img src="assets/badges/badge_orion.svg" alt="Orion Store" height="54" /></a>
@@ -70,11 +70,11 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 Tap an option below to download **iPlay Pro**, **iPlay TV**, or **iPlay Lite**:
 
 <details>
-<summary><img src="assets/platforms/android.svg" alt="" width="24" /> <strong> iPlay Pro — Phone &amp; Tablet (v12.0.0)</strong></summary>
+<summary><img src="assets/platforms/android.svg" alt="" width="24" /> <strong> iPlay Pro — Phone &amp; Tablet (v12.21.0)</strong></summary>
 
 Full-freedom universal multi-ABI APK for Android 7.0+ (`minSdkVersion 24`, `targetSdkVersion 36`). Auto-updates strictly to `iPlay Pro`.
 
-[Download iPlay Pro](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v12.0.0.apk) · [All releases](https://github.com/skt019/iPlay/releases) · [APKPure](https://apkpure.net/iplay/com.buddyapps.iplay)
+[Download iPlay Pro](https://github.com/skt019/iPlay/releases/latest/download/iPlay-v12.21.0.apk) · [All releases](https://github.com/skt019/iPlay/releases) · [APKPure](https://apkpure.net/iplay/com.buddyapps.iplay)
 </details>
 
 <details>

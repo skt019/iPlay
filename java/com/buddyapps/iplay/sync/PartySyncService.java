@@ -102,7 +102,7 @@ public class PartySyncService extends Service {
         } else if (ACTION_NEXT.equals(action)) {
             pc.player.next();
         } else if (ACTION_STOP.equals(action)) {
-            pc.stopAllPartyModes();
+            pc.stopAllPartyModesWithHandoff();
             try { stopForeground(true); } catch (Exception ignored) {}
             stopSelf();
             return START_NOT_STICKY;

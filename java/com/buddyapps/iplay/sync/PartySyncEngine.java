@@ -251,6 +251,42 @@ public class PartySyncEngine {
         startTrack(index, 0L, true);
     }
 
+    /** Removes a track from the shared queue cleanly so deleting a song never breaks Music Share playback. */
+    public boolean removeQueueItem(int pos) {
+        boolean removedCurrent = false;
+        boolean wasPlaying = isPlaying();
+        int nextIndex;
+        synchronized (queue) {
+            if (pos < 0 || pos >= queue.size()) return false;
+            VideoItem removed = queue.remove(pos);
+            preShuffleQueue.remove(removed);
+            if (queue.isEmpty()) {
+                index = -1;
+                mainHandler.post(this::stopAll);
+                notifyQueueChanged();
+                PartySyncController.notifyMiniBar();
+                return true;
+            }
+            if (pos < index) {
+                index--;
+                nextIndex = -1;
+            } else if (pos == index) {
+                removedCurrent = true;
+                if (index >= queue.size()) index = 0;
+                nextIndex = index;
+            } else {
+                nextIndex = -1;
+            }
+        }
+        notifyQueueChanged();
+        if (removedCurrent) {
+            final int target = nextIndex;
+            mainHandler.post(() -> startTrack(target, 0L, wasPlaying));
+        }
+        PartySyncController.notifyMiniBar();
+        return true;
+    }
+
     public void playPause() {
         if (!hasTrack()) return;
         if (isPlaying()) pause(); else resume();

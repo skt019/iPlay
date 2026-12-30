@@ -28,6 +28,7 @@ public class PartySyncController {
     private static volatile Runnable miniBarCallback;
     private static final Handler mainHandler = new Handler(Looper.getMainLooper());
     private volatile String lastStartError = "";
+    private static volatile boolean suppressAutoIntercept = false;
 
     public static void setUiRefreshCallback(Runnable r) {
         miniBarCallback = r;
@@ -53,12 +54,13 @@ public class PartySyncController {
             int resumePosMs,
             boolean autoPlay) {
         PartySyncController pc = instance;
+        if (suppressAutoIntercept) return false;
         if (uris == null || uris.isEmpty()) return false;
         int safeIdx = Math.max(0, Math.min(startIndex, uris.size() - 1));
         String selUri = uris.get(safeIdx);
         // Disconnect speaker-receiver mode cleanly when user chooses their own song
         if (pc != null && pc.isReceiving()) {
-            pc.disconnectReceiving();
+            pc.disconnectReceivingQuietly();
         }
         // Let live HTTP radio/streams continue playing through MusicPlaybackService
         if (selUri == null || selUri.isEmpty()
@@ -149,11 +151,19 @@ public class PartySyncController {
         }
     }
 
+    /** Leaves Music Share but keeps the current song playing in iPlay's normal Music Player. */
+    public static void stopPartyKeepLocalMusic() {
+        PartySyncController pc = instance;
+        if (pc != null) {
+            try { pc.stopAllPartyModesWithHandoff(); } catch (Throwable ignored) {}
+        }
+    }
+
     /** Disconnects speaker-receiving mode if active so the user can open their own audio file. */
     public static void disconnectReceivingIfActive() {
         PartySyncController pc = instance;
         if (pc != null && pc.isReceiving()) {
-            try { pc.disconnectReceiving(); } catch (Throwable ignored) {}
+            try { pc.disconnectReceivingQuietly(); } catch (Throwable ignored) {}
         }
     }
 
@@ -182,6 +192,7 @@ public class PartySyncController {
     private PartyClient client;
     private final CopyOnWriteArrayList<Callbacks> callbacks = new CopyOnWriteArrayList<>();
     private volatile boolean hosting = false;
+    private volatile boolean resumeLocalAfterDisconnect = false;
     private final CopyOnWriteArrayList<PartyClient.DiscoveredHost> latestHosts = new CopyOnWriteArrayList<>();
 
     private PartySyncController(Context ctx) {
@@ -304,16 +315,68 @@ public class PartySyncController {
         }
     }
 
+    /** Stops hosting and seamlessly resumes the same song in iPlay's normal Music Player. */
     public void stopHosting() {
+        stopHosting(true);
+    }
+
+    public void stopHosting(boolean handoffToLocalMusic) {
+        final boolean wasHosting = isHosting();
+        final boolean shouldHandoff = handoffToLocalMusic && wasHosting && player.hasTrack();
+        final boolean wasPlaying = shouldHandoff && player.isPlaying();
+        final int handoffPosMs = shouldHandoff
+                ? (int) Math.max(0L, Math.min(player.getPositionMs(), Integer.MAX_VALUE)) : 0;
         player.stopMic();
         player.stopAll();
         hosting = false;
         if (server != null) server.stop();
         player.detachPartyServer();
+        if (shouldHandoff) handoffToLocalMusic(wasPlaying, handoffPosMs);
         for (Callbacks c : callbacks) c.onPeersChanged(new ArrayList<PartyServer.PeerInfo>());
         for (Callbacks c : callbacks) c.onHostStateChanged(false);
         PartySyncService.updateNotification(ctx);
         notifyMiniBar();
+    }
+
+    /**
+     * When the user removes a song from Music Share / stops hosting, hand the queue and exact
+     * position back to iPlay's MusicPlaybackService so the normal music player keeps working.
+     */
+    private void handoffToLocalMusic(boolean wasPlaying, int posMs) {
+        try {
+            List<VideoItem> q;
+            int idx;
+            synchronized (player.queue) {
+                q = new ArrayList<>(player.queue);
+                idx = player.index;
+            }
+            if (q.isEmpty() || idx < 0 || idx >= q.size()) return;
+            VideoItem cur = q.get(idx);
+            if (cur == null || cur.uriString == null || cur.uriString.isEmpty()
+                    || cur.uriString.startsWith("http://") || cur.uriString.startsWith("https://")) return;
+            List<String> uris = new ArrayList<>();
+            List<String> titles = new ArrayList<>();
+            List<String> artists = new ArrayList<>();
+            List<Boolean> flags = new ArrayList<>();
+            List<Long> albumIds = new ArrayList<>();
+            for (VideoItem v : q) {
+                if (v == null || v.uriString == null || v.uriString.isEmpty()) continue;
+                uris.add(v.uriString);
+                titles.add(v.title != null && !v.title.isEmpty() ? v.title : (v.displayName != null ? v.displayName : "Music"));
+                artists.add(v.artist != null ? v.artist : "iPlay Music");
+                flags.add(Boolean.TRUE);
+                albumIds.add(v.albumId);
+            }
+            if (uris.isEmpty()) return;
+            int safeIdx = Math.max(0, Math.min(idx, uris.size() - 1));
+            suppressAutoIntercept = true;
+            try {
+                MusicPlaybackService.playQueue(ctx, uris, titles, artists, flags, albumIds, null,
+                        safeIdx, 1f, posMs, wasPlaying);
+            } finally {
+                suppressAutoIntercept = false;
+            }
+        } catch (Throwable ignored) {}
     }
 
     public PartyClient ensureClient() {
@@ -345,26 +408,51 @@ public class PartySyncController {
 
     public void connectTo(String ip, int port) {
         PartyClient c = ensureClient();
-        if (isHosting()) stopHosting();
+        if (isHosting()) stopHosting(false);
         try {
             MusicPlaybackService svc = MusicPlaybackService.getInstance();
-            if (svc != null && svc.isPlaying()) svc.togglePlayPause();
+            resumeLocalAfterDisconnect = svc != null && svc.hasQueue() && svc.isPlaying();
+            if (resumeLocalAfterDisconnect) svc.togglePlayPause();
         } catch (Throwable ignored) {}
         if (player.isPlaying()) player.pause();
         c.connectTo(ip, port);
     }
 
+    /** Explicit user disconnect from speaker mode: resumes local music if it was playing before. */
     public void disconnectReceiving() {
+        disconnectReceiving(true);
+    }
+
+    /** Programmatic disconnect when the user chooses another song/video; never starts local playback. */
+    public void disconnectReceivingQuietly() {
+        disconnectReceiving(false);
+    }
+
+    private void disconnectReceiving(boolean handoffToLocalMusic) {
+        if (handoffToLocalMusic && resumeLocalAfterDisconnect) {
+            resumeLocalAfterDisconnect = false;
+            try {
+                MusicPlaybackService svc = MusicPlaybackService.getInstance();
+                if (svc != null && svc.hasQueue() && !svc.isPlaying()) svc.togglePlayPause();
+            } catch (Throwable ignored) {}
+        }
         if (client != null) {
             client.disconnect();
             for (Callbacks c : callbacks) c.onClientStateChanged();
         }
         PartySyncService.updateNotification(ctx);
+        notifyMiniBar();
     }
 
     public void stopAllPartyModes() {
-        if (isHosting()) stopHosting();
-        disconnectReceiving();
+        if (isHosting()) stopHosting(false);
+        disconnectReceivingQuietly();
+    }
+
+    /** Leaves all Party Sync modes while restoring normal local music playback. */
+    public void stopAllPartyModesWithHandoff() {
+        if (isHosting()) stopHosting(true);
+        else disconnectReceiving(true);
     }
 
     public void setPeerVolume(int id, int vol, boolean muted) {

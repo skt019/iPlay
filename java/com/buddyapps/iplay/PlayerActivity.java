@@ -8739,10 +8739,17 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                                     }
                                     showHud("⏭ Moved to Play Next");
                                 } else {
-                                    if (isServiceAudioActive()) {
+                                    if (isPartySyncHostActive()) {
+                                        com.buddyapps.iplay.sync.PartySyncEngine eng =
+                                                com.buddyapps.iplay.sync.PartySyncController.get(PlayerActivity.this).player;
+                                        eng.removeQueueItem(position);
+                                        syncQueueFromPartySync(eng);
+                                        showHud("Removed from Music Share");
+                                    } else if (isServiceAudioActive()) {
                                         MusicPlaybackService svc = MusicPlaybackService.getInstance();
                                         svc.removeQueueItem(position);
                                         syncQueueFromService(svc);
+                                        showHud("Removed from queue");
                                     } else {
                                         queueUris.remove(position);
                                         queueTitles.remove(position);
@@ -8750,8 +8757,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                                         queueIsAudio.remove(position);
                                         queueAlbumIds.remove(position);
                                         if (position < currentIndex) currentIndex--;
+                                        showHud("Removed from queue");
                                     }
-                                    showHud("Removed from queue");
                                 }
                                 hdr.setText("Up Next (" + queueTitles.size() + ")");
                                 adapter.notifyDataSetChanged();
@@ -8779,6 +8786,24 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         queueIsAudio.clear(); queueIsAudio.addAll(svc.getQueueIsAudio());
         queueAlbumIds.clear(); queueAlbumIds.addAll(svc.getQueueAlbumIds());
         currentIndex = svc.getCurrentIndex();
+    }
+
+    private void syncQueueFromPartySync(com.buddyapps.iplay.sync.PartySyncEngine eng) {
+        if (eng == null) return;
+        queueUris.clear(); queueTitles.clear(); queueArtists.clear();
+        queueIsAudio.clear(); queueAlbumIds.clear();
+        synchronized (eng.queue) {
+            for (VideoItem v : eng.queue) {
+                if (v == null || v.uriString == null) continue;
+                queueUris.add(v.uriString);
+                queueTitles.add(v.title != null ? v.title : v.displayName);
+                queueArtists.add(v.artist != null ? v.artist : "");
+                queueIsAudio.add(Boolean.TRUE);
+                queueAlbumIds.add(v.albumId);
+            }
+        }
+        currentIndex = queueUris.isEmpty() ? 0 : Math.max(0, Math.min(eng.index, queueUris.size() - 1));
+        refreshHeaderState();
     }
 
     private void hideOverlay() {

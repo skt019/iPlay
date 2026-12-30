@@ -199,6 +199,17 @@ public class UiHelper {
             txtPri = Color.parseColor("#F4F6FA");
             txtSec = Color.parseColor("#989DB3");
             border = Color.parseColor("#272A3D");
+        } else if (SettingsStore.THEME_ACID.equals(t)) {
+            bgDark = Color.parseColor("#000000");
+            bgCard = Color.parseColor("#0B0D08");
+            bgElev = Color.parseColor("#14180E");
+            bgNav = Color.parseColor("#000000");
+            accent = Color.parseColor("#C6FF00");
+            accentDim = Color.parseColor("#202B00");
+            purple = Color.parseColor("#FF2E88");
+            txtPri = Color.parseColor("#F7FFE5");
+            txtSec = Color.parseColor("#9CA88F");
+            border = Color.parseColor("#26321A");
         } else if (SettingsStore.THEME_COBALT.equals(t)) {
             bgDark = Color.parseColor("#080B12");
             bgCard = Color.parseColor("#111622");

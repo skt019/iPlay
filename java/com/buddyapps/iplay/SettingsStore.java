@@ -23,13 +23,14 @@ public class SettingsStore {
     public static final String THEME_EMERALD = "Emerald Studio";
     public static final String THEME_AMBER = "Sunset Amber";
     public static final String THEME_CYBER = "Cyber Neon";
+    public static final String THEME_ACID = "Acid Pop";
     public static final String THEME_COBALT = "Dolby Cobalt";
     public static final String THEME_ROSEGOLD = "Rose Gold";
     public static final String THEME_LIGHT = "Light Clean";
     public static final String THEME_LAVENDER = "Soft Lavender";
     public static final String[] THEMES = {
             THEME_MIDNIGHT, THEME_DARK_BLACK_AMOLED, THEME_OBSIDIAN_GOLD, THEME_GLASS, THEME_OCEAN, THEME_PURPLE,
-            THEME_CRIMSON, THEME_EMERALD, THEME_AMBER, THEME_CYBER,
+            THEME_CRIMSON, THEME_EMERALD, THEME_AMBER, THEME_CYBER, THEME_ACID,
             THEME_COBALT, THEME_ROSEGOLD, THEME_LIGHT, THEME_LAVENDER
     };
 

@@ -480,7 +480,7 @@ public class SettingsActivity extends Activity {
                     });
             addSectionHeader("Themes & Player Appearance");
             addActionRow("🎨 App Theme Studio",
-                    "Current: " + settings.getTheme() + " • Visual wireframe theme cards (15 themes)",
+                    "Current: " + settings.getTheme() + " • Visual wireframe theme cards (" + SettingsStore.THEMES.length + " themes)",
                     new Runnable() {
                         @Override public void run() { showThemeStudioDialog(); }
                     });
