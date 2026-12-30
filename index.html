@@ -1,1092 +1,739 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="google-site-verification" content="TGaLz_e752OFoqh91qp4E4BRhA23yv8VCprAqLJ2VtQ" />
-  <meta name="theme-color" content="#05070a" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="iPlay" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>iPlay v12.20.0 — Offline 20-Phone Party Sync, Video, Music & Live TV</title>
+  <meta name="description" content="iPlay Pro, TV & Lite: Ad-free AMOLED media studio for Android featuring 100% offline 20-phone Party Sync (zero internet, zero app needed for browsers), LibVLC video player, Edit Tags Studio, Sound Lab & Live TV." />
+  <meta name="theme-color" content="#000000" />
+  <link rel="icon" href="icon.png" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <title>iPlay Pro — Free Ad-Free Android Video, Music, IPTV &amp; Radio Player</title>
-  <meta name="description" content="Download iPlay Pro (com.buddyapps.iplay) by Santosh Thakur — a free, open-source, ad-free AMOLED video, music, Live IPTV (XMLTV TV Guide), and Radio player for Android and Android TV." />
-  <meta name="keywords" content="iPlay, iPlay Pro, iPlay Android, video player APK, ad-free media player, AMOLED music player, IPTV XMLTV player, Android TV media player, LibVLC RMVB player, skt019" />
-  <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="iPlay Pro" />
-  <meta property="og:title" content="iPlay Pro — Free Ad-Free Android Video, Music, IPTV &amp; Radio Player" />
-  <meta property="og:description" content="Video, Music, Live TV with XMLTV Guide, Radio, Spatial Audio, and customizable navigation in one open-source Android app." />
+  <meta property="og:title" content="iPlay v12.20.0 — Turn 20 Phones Into One Offline Speaker" />
+  <meta property="og:description" content="No internet. No ads. No login. Share music live over Wi-Fi/Hotspot to up to 20 phones or any browser, plus 4K Video, Live TV & Edit Tags Studio." />
   <meta property="og:image" content="https://skt019.github.io/iPlay/screenshots/iplay-pro-promo-banner.jpg" />
-  <meta property="og:url" content="https://skt019.github.io/iPlay/" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="iPlay Pro — Android Video, Music, IPTV &amp; Radio Player" />
-  <meta name="twitter:description" content="Free, open-source, zero-tracker AMOLED media studio for Android and Android TV." />
-  <meta name="twitter:image" content="https://skt019.github.io/iPlay/screenshots/iplay-pro-promo-banner.jpg" />
-  <link rel="canonical" href="https://skt019.github.io/iPlay/" />
-  <meta name="robots" content="index,follow,max-image-preview:large" />
-  <link rel="icon" type="image/png" href="icon.png" />
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": "WebSite",
-        "name": "iPlay Pro",
-        "alternateName": ["iPlay", "iPlay Media Studio"],
-        "url": "https://skt019.github.io/iPlay/"
-      },
-      {
-        "@type": "SoftwareApplication",
-        "name": "iPlay Pro",
-        "alternateName": ["iPlay", "com.buddyapps.iplay"],
-        "operatingSystem": "Android 8.0+, Android TV",
-        "applicationCategory": "MultimediaApplication",
-        "applicationSubCategory": "Video & Audio Player",
-        "description": "iPlay Pro is a free, open-source, ad-free AMOLED video, music, Live IPTV (XMLTV TV Guide) and Radio player for Android and Android TV.",
-        "image": "https://skt019.github.io/iPlay/icon.png",
-        "screenshot": [
-          "https://skt019.github.io/iPlay/screenshots/01-themes-showcase.png",
-          "https://skt019.github.io/iPlay/screenshots/04-video-formats.png",
-          "https://skt019.github.io/iPlay/screenshots/09-iptv-live-hub.png",
-          "https://skt019.github.io/iPlay/screenshots/10-music-dolby-studio.png"
-        ],
-        "downloadUrl": "https://github.com/skt019/iPlay/releases/latest/download/iPlay-v12.19.0.apk",
-        "softwareVersion": "12.19.0",
-        "license": "https://github.com/skt019/iPlay/blob/main/LICENSE",
-        "url": "https://skt019.github.io/iPlay/",
-        "sameAs": [
-          "https://github.com/skt019/iPlay",
-          "https://github.com/skt019/iPlay/releases"
-        ],
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "USD",
-          "availability": "https://schema.org/InStock"
-        },
-        "featureList": "Universal video playback (MP4, MKV, HEVC, AV1, RMVB), Hero Music Studio, Live IPTV with XMLTV TV Guide, Live Radio with recording, Smart TV Cast, Private PIN Vault, Customizable Bottom Navigation",
-        "author": {"@type": "Person", "name": "Santosh Thakur", "url": "https://github.com/skt019"}
-      }
-    ]
-  }
-  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Syne:wght@700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #05070a;
-      --panel: rgba(13, 18, 27, 0.82);
-      --panel-2: rgba(19, 25, 38, 0.72);
-      --line: rgba(170, 211, 255, 0.13);
-      --text: #f5f8ff;
-      --muted: #9aa8bc;
-      --cyan: #51c8ff;
-      --blue: #5d79ff;
-      --violet: #bb83ff;
-      --green: #5ee5bd;
-      --orange: #ffb86b;
-      --pink: #f56bb9;
+      --bg: #000000;
+      --surface: rgba(16, 18, 26, 0.78);
+      --surface-solid: #0d0f16;
+      --border: rgba(255, 255, 255, 0.10);
+      --border-hi: rgba(255, 255, 255, 0.22);
+      --text: #f5f7ff;
+      --muted: #9aa3b8;
+      --lime: #c6ff00;
+      --cyan: #00f0ff;
+      --pink: #ff2e88;
+      --violet: #9b5cff;
+      --red: #ff3b5c;
+      --radius: 24px;
     }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
+    html { scroll-behavior: smooth; background: var(--bg); color: var(--text); }
     body {
-      min-height: 100vh;
-      overflow-x: hidden;
+      font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+      background: #000000;
       color: var(--text);
-      background:
-        radial-gradient(circle at 18% 8%, rgba(79, 177, 255, .10), transparent 24rem),
-        radial-gradient(circle at 82% 24%, rgba(171, 111, 255, .10), transparent 28rem),
-        linear-gradient(180deg, #05070a 0%, #070912 52%, #040507 100%);
-      font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      overflow-x: hidden;
+      min-height: 100vh;
+      line-height: 1.5;
       -webkit-font-smoothing: antialiased;
     }
-    body::before {
-      content: "";
+
+    /* Ambient Mesh Auroras */
+    .aurora {
       position: fixed;
       inset: 0;
+      z-index: -2;
       pointer-events: none;
-      z-index: -1;
-      opacity: .18;
-      background-image:
-        linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
-      background-size: 54px 54px;
-      mask-image: linear-gradient(to bottom, #000, transparent 82%);
+      overflow: hidden;
     }
-    a { color: inherit; }
-    .orb {
-      position: fixed;
-      width: 24rem;
-      height: 24rem;
-      border-radius: 999px;
-      filter: blur(95px);
-      opacity: .12;
-      pointer-events: none;
-      z-index: -1;
-      animation: drift 14s ease-in-out infinite alternate;
+    .blob {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(110px);
+      opacity: 0.28;
+      animation: drift 16s ease-in-out infinite alternate;
     }
-    .orb.a { background: #3ab7ff; top: 5rem; left: -12rem; }
-    .orb.b { background: #9d68ff; right: -15rem; top: 34rem; animation-delay: -6s; }
-    .orb.c { background: #5ee5bd; left: 38%; bottom: -18rem; animation-delay: -10s; }
+    .b1 { width: 460px; height: 460px; background: var(--pink); top: -120px; left: -120px; }
+    .b2 { width: 520px; height: 520px; background: var(--cyan); top: 18%; right: -160px; animation-delay: -5s; }
+    .b3 { width: 420px; height: 420px; background: var(--lime); bottom: -140px; left: 26%; opacity: 0.16; animation-delay: -9s; }
     @keyframes drift {
-      to { transform: translate3d(42px, -28px, 0) scale(1.12); }
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(35px, 45px) scale(1.12); }
     }
-    .wrap { width: min(1180px, calc(100% - 32px)); margin: 0 auto; }
-    .nav {
-      position: sticky;
-      top: 14px;
-      z-index: 1000;
-      height: 68px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-top: 14px;
-      padding: 8px 10px 8px 12px;
-      border: 1px solid var(--line);
-      border-radius: 18px;
-      background: rgba(7, 10, 16, .76);
-      box-shadow: 0 18px 60px rgba(0,0,0,.48), inset 0 1px rgba(255,255,255,.06);
-      backdrop-filter: blur(22px) saturate(150%);
+    .grain {
+      position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0.04;
+      background-image: radial-gradient(rgba(255,255,255,0.9) 0.7px, transparent 0.7px);
+      background-size: 18px 18px;
     }
-    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 800; }
-    .brand img { width: 42px; height: 42px; border-radius: 12px; }
-    .brand-name { font-size: 1.2rem; letter-spacing: -.03em; }
-    .version {
-      border: 1px solid rgba(81,200,255,.28);
-      border-radius: 999px;
-      color: var(--cyan);
-      background: rgba(81,200,255,.08);
-      padding: 4px 9px;
-      font-size: .72rem;
-      font-weight: 800;
-    }
-    .nav-links { display: flex; align-items: center; gap: 6px; }
-    .nav-links a {
-      text-decoration: none;
-      color: var(--muted);
-      font-size: .86rem;
-      font-weight: 700;
-      padding: 9px 11px;
-      border-radius: 10px;
-      transition: .2s ease;
-    }
-    .nav-links a:hover { color: white; background: rgba(255,255,255,.055); transform: translateY(-1px); }
-    .nav-links .download {
-      color: #071019;
-      background: linear-gradient(135deg, #86dcff, #9ea2ff);
-      box-shadow: 0 8px 26px rgba(81,200,255,.16);
-      margin-left: 4px;
-    }
-    .nav-download { position: relative; margin-left: 4px; }
-    .nav-download-btn {
-      list-style: none;
-      cursor: pointer;
-      border: 0;
-      font-family: inherit;
-      color: #071019;
-      background: linear-gradient(135deg, #86dcff, #9ea2ff);
-      box-shadow: 0 8px 26px rgba(81,200,255,.16);
-      font-size: .86rem;
-      font-weight: 800;
-      padding: 9px 13px;
-      border-radius: 10px;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: .2s ease;
-    }
-    .nav-download-btn:hover { transform: translateY(-1px); }
-    .nav-download-menu {
-      position: absolute;
-      right: 0;
-      top: calc(100% + 8px);
-      min-width: 240px;
-      padding: 8px;
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      background: rgba(11, 15, 24, .98);
-      backdrop-filter: blur(16px);
-      box-shadow: 0 18px 46px rgba(0,0,0,.55);
-      display: none;
-      grid-template-columns: 1fr;
-      gap: 4px;
-      z-index: 999;
-    }
-    .nav-download.open .nav-download-menu { display: grid; }
-    .nav-download-menu a {
-      display: flex !important;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 12px;
-      border-radius: 10px;
-      color: var(--text);
-      text-decoration: none;
-      font-size: .84rem;
-      font-weight: 700;
-    }
-    .nav-download-menu a:hover { background: rgba(81,200,255,.14); }
-    .nav-download-menu img { width: 20px; height: 20px; flex-shrink: 0; }
-    .nav-download-menu small { display: block; color: var(--muted); font-size: .72rem; font-weight: 600; }
-    .btn.tv-btn {
-      border: 1px solid rgba(81,200,255,.35);
-      color: #e8f5ff;
-      background: linear-gradient(135deg, rgba(81,200,255,.16), rgba(187,131,255,.16));
-    }
-    .btn.tv-btn:hover { background: linear-gradient(135deg, rgba(81,200,255,.26), rgba(187,131,255,.24)); }
-    .btn.lite-btn {
-      border: 1px solid rgba(94,229,189,.38);
-      color: #e8fff7;
-      background: linear-gradient(135deg, rgba(94,229,189,.16), rgba(81,200,255,.14));
-    }
-    .btn.lite-btn:hover { background: linear-gradient(135deg, rgba(94,229,189,.26), rgba(81,200,255,.22)); }
-    .btn-icon { width: 18px; height: 18px; display: inline-block; flex-shrink: 0; }
-    .platform-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 14px;
-    }
-    .platform-card {
-      min-width: 0;
-      overflow: hidden;
-      border: 1px solid var(--line);
-      border-radius: 20px;
-      background: linear-gradient(145deg, rgba(18,24,36,.92), rgba(8,11,17,.92));
-      box-shadow: inset 0 1px rgba(255,255,255,.05);
-      transition: .25s ease;
-    }
-    .platform-card:hover, .platform-card[open] {
-      border-color: rgba(81,200,255,.32);
-      transform: translateY(-3px);
-      box-shadow: 0 18px 42px rgba(0,0,0,.28);
-    }
-    .platform-card summary {
-      min-height: 164px;
-      display: grid;
-      grid-template-columns: 52px 1fr 18px;
-      align-items: center;
-      gap: 12px;
-      padding: 20px;
-      list-style: none;
-      cursor: pointer;
-    }
-    .platform-card summary::-webkit-details-marker { display: none; }
-    .platform-logo {
-      width: 48px;
-      height: 48px;
-      display: grid;
-      place-items: center;
-      border: 1px solid rgba(255,255,255,.10);
-      border-radius: 15px;
-      background: rgba(255,255,255,.055);
-    }
-    .platform-logo img { width: 30px; height: 30px; display: block; }
-    .platform-copy { min-width: 0; }
-    .platform-copy strong { display: block; font-size: 1rem; letter-spacing: -.025em; }
-    .platform-copy span { display: block; margin-top: 5px; color: var(--muted); font-size: .77rem; line-height: 1.4; }
-    .platform-chevron { color: #8ea1b8; transition: transform .2s ease; }
-    .platform-card[open] .platform-chevron { transform: rotate(180deg); }
-    .platform-details {
-      padding: 0 20px 20px;
-      color: var(--muted);
-      font-size: .84rem;
-      line-height: 1.6;
-    }
-    .platform-details p { margin-bottom: 12px; }
-    .platform-action {
-      min-height: 42px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
+
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 0 18px; }
+
+    /* Sticky Floating Pill Nav */
+    header {
+      position: sticky; top: 12px; z-index: 50;
       padding: 0 14px;
-      border: 1px solid rgba(81,200,255,.28);
-      border-radius: 11px;
-      background: rgba(81,200,255,.10);
-      color: #c8efff;
-      font-size: .82rem;
-      font-weight: 850;
-      text-decoration: none;
-      transition: .2s ease;
     }
-    .platform-action:hover { background: rgba(81,200,255,.18); transform: translateY(-1px); }
-    .platform-state {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      color: #ffc98c;
-      font-size: .78rem;
-      font-weight: 800;
-    }
-    .platform-state::before {
-      content: "";
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: currentColor;
-      box-shadow: 0 0 12px currentColor;
-    }
-    .release-bar {
-      margin: 18px 0;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      padding: 12px 14px;
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      background: linear-gradient(90deg, rgba(81,200,255,.055), rgba(187,131,255,.055));
-      color: #b9c5d6;
-      font-size: .86rem;
-    }
-    .release-bar strong { color: var(--cyan); }
-    .release-bar a { color: var(--green); text-decoration: none; font-weight: 800; white-space: nowrap; }
-    .hero {
-      min-height: 620px;
-      display: grid;
-      grid-template-columns: 1.08fr .92fr;
-      align-items: center;
-      gap: 48px;
-      padding: 58px 48px;
-      overflow: hidden;
-      border: 1px solid var(--line);
-      border-radius: 32px;
-      background:
-        radial-gradient(circle at 76% 38%, rgba(96,125,255,.16), transparent 18rem),
-        linear-gradient(145deg, rgba(18,24,36,.94), rgba(8,10,16,.94));
-      box-shadow: 0 36px 100px rgba(0,0,0,.58), inset 0 1px rgba(255,255,255,.07);
-    }
-    .eyebrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 18px;
-      color: #c8eaff;
-      font-size: .76rem;
-      font-weight: 800;
-      letter-spacing: .09em;
-      text-transform: uppercase;
-    }
-    .eyebrow i {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--green);
-      box-shadow: 0 0 20px var(--green);
-    }
-    h1 {
-      max-width: 670px;
-      font-size: clamp(3.1rem, 7vw, 6.1rem);
-      line-height: .91;
-      letter-spacing: -.075em;
-    }
-    .gradient-text {
-      background: linear-gradient(100deg, #72d7ff 8%, #82a1ff 48%, #c69cff 92%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-    }
-    .hero-copy {
-      max-width: 650px;
-      margin-top: 24px;
-      color: var(--muted);
-      font-size: 1.02rem;
-      line-height: 1.72;
-    }
-    .hero-copy strong { color: #edf6ff; }
-    .cta-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 28px; }
-    .btn {
-      height: 52px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 9px;
-      border-radius: 13px;
-      padding: 0 18px;
-      text-decoration: none;
-      font-weight: 850;
-      transition: .24s cubic-bezier(.2,.8,.2,1);
-    }
-    .btn.primary {
-      color: #071019;
-      background: linear-gradient(135deg, #77ddff, #8e98ff 72%, #b095ff);
-      box-shadow: 0 16px 36px rgba(89,163,255,.18);
-    }
-    .btn.secondary {
-      border: 1px solid var(--line);
-      color: #dbe7f7;
-      background: rgba(255,255,255,.045);
-    }
-    .btn:hover { transform: translateY(-3px) scale(1.015); }
-    .hero-meta { margin-top: 18px; color: #7d8aa0; font-size: .78rem; }
-    .hero-meta code { color: #c7d1df; }
-    .device-wrap {
-      position: relative;
-      min-height: 520px;
-      display: grid;
-      place-items: center;
-      perspective: 1200px;
-    }
-    .device-glow {
-      position: absolute;
-      width: 260px;
-      height: 390px;
-      border-radius: 50%;
-      background: linear-gradient(135deg, rgba(78,193,255,.28), rgba(177,125,255,.22));
-      filter: blur(50px);
-      animation: breathe 4s ease-in-out infinite alternate;
-    }
-    @keyframes breathe { to { transform: scale(1.12); opacity: .75; } }
-    .phone {
-      position: relative;
-      width: 310px;
-      height: 510px;
-      padding: 10px;
-      border: 1px solid rgba(215,235,255,.20);
-      border-radius: 38px;
-      background: linear-gradient(145deg, #1a2230, #090b10 42%, #202735);
-      box-shadow:
-        -28px 38px 70px rgba(0,0,0,.64),
-        18px 10px 60px rgba(83,132,230,.12),
-        inset 0 1px 1px rgba(255,255,255,.18);
-      transform: rotateY(-8deg) rotateX(3deg) rotateZ(1deg);
-      animation: floatPhone 5.5s ease-in-out infinite alternate;
-    }
-    @keyframes floatPhone {
-      to { transform: rotateY(-4deg) rotateX(1deg) rotateZ(-1deg) translateY(-12px); }
-    }
-    .phone::before {
-      content: "";
-      position: absolute;
-      top: 18px;
-      left: 50%;
-      width: 76px;
-      height: 18px;
-      transform: translateX(-50%);
+    .nav {
+      max-width: 1152px; margin: 0 auto;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 10px 14px 10px 12px;
       border-radius: 999px;
-      background: #050609;
-      z-index: 3;
+      background: rgba(8, 10, 16, 0.78);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65);
     }
-    .phone-screen {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      border-radius: 29px;
-      background: #080a0e;
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #fff; }
+    .brand img { width: 34px; height: 34px; border-radius: 10px; box-shadow: 0 0 18px rgba(0,240,255,0.35); }
+    .brand-name { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.12rem; letter-spacing: -0.02em; }
+    .ver-pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem; font-weight: 700;
+      padding: 3px 8px; border-radius: 999px;
+      background: rgba(198, 255, 0, 0.14); color: var(--lime);
+      border: 1px solid rgba(198, 255, 0, 0.35);
+      display: inline-flex; align-items: center; gap: 5px;
     }
-    .phone-screen img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .float-chip {
-      position: absolute;
-      z-index: 4;
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      background: rgba(12,16,24,.90);
-      box-shadow: 0 16px 30px rgba(0,0,0,.42);
-      backdrop-filter: blur(12px);
-      font-size: .72rem;
-      font-weight: 800;
-      color: #dfeaff;
-      padding: 9px 11px;
-      animation: chipFloat 4s ease-in-out infinite alternate;
+    .dot-live {
+      width: 6px; height: 6px; border-radius: 50%; background: var(--lime);
+      box-shadow: 0 0 10px var(--lime); animation: pulse 1.6s infinite;
     }
-    .float-chip.one { right: -34px; top: 118px; }
-    .float-chip.two { left: -34px; bottom: 120px; animation-delay: -2s; }
-    @keyframes chipFloat { to { transform: translateY(-10px); } }
-    .ticker {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      border: 1px solid var(--line);
-      border-radius: 18px;
-      margin: 18px 0 0;
-      background: rgba(10,14,21,.72);
-      overflow: hidden;
+    @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.75); } }
+    .nav-links { display: flex; align-items: center; gap: 18px; }
+    .nav-links a {
+      color: var(--muted); text-decoration: none; font-size: 0.88rem; font-weight: 600;
+      transition: color 0.18s ease;
     }
-    .ticker div {
-      min-height: 112px;
-      display: grid;
-      align-content: center;
-      padding: 18px;
-      border-right: 1px solid var(--line);
+    .nav-links a:hover { color: #fff; }
+    .nav-cta {
+      text-decoration: none; color: #000 !important; background: var(--lime);
+      padding: 8px 16px; border-radius: 999px; font-weight: 700; font-size: 0.84rem;
+      box-shadow: 0 0 22px rgba(198, 255, 0, 0.35);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+      white-space: nowrap;
     }
-    .ticker div:last-child { border-right: 0; }
-    .ticker strong { font-size: 1.28rem; letter-spacing: -.03em; }
-    .ticker span { color: var(--muted); font-size: .78rem; margin-top: 5px; }
-    .section { padding: 92px 0 0; }
-    .section-head {
-      max-width: 760px;
-      margin-bottom: 28px;
+    .nav-cta:hover { transform: translateY(-1px) scale(1.03); box-shadow: 0 0 30px rgba(198, 255, 0, 0.55); }
+
+    /* Hero */
+    .hero {
+      display: grid; grid-template-columns: 1.12fr 0.88fr;
+      gap: 30px; align-items: center;
+      padding: 46px 0 32px;
     }
     .kicker {
-      color: var(--cyan);
-      text-transform: uppercase;
-      letter-spacing: .13em;
-      font-size: .72rem;
-      font-weight: 900;
-      margin-bottom: 12px;
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 13px; border-radius: 999px;
+      border: 1px solid rgba(255, 46, 136, 0.45);
+      background: rgba(255, 46, 136, 0.12);
+      color: #ff8dc2; font-size: 0.78rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.08em;
+      margin-bottom: 18px;
     }
-    .section h2 {
-      font-size: clamp(2.1rem, 4vw, 4rem);
-      line-height: 1;
-      letter-spacing: -.055em;
+    h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(2.3rem, 5.4vw, 4.1rem);
+      font-weight: 800; line-height: 1.02; letter-spacing: -0.04em;
+      margin-bottom: 18px;
     }
-    .section-head p { color: var(--muted); margin-top: 15px; line-height: 1.7; }
-    .features {
-      display: grid;
-      grid-template-columns: repeat(12, 1fr);
-      gap: 14px;
+    .grad {
+      background: linear-gradient(95deg, var(--lime) 0%, var(--cyan) 48%, var(--pink) 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
     }
-    .feature {
+    .hero-sub {
+      color: var(--muted); font-size: clamp(1rem, 1.8vw, 1.15rem);
+      max-width: 540px; margin-bottom: 24px;
+    }
+    .hero-sub strong { color: #fff; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 22px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 9px;
+      padding: 13px 22px; border-radius: 16px; font-weight: 700; font-size: 0.94rem;
+      text-decoration: none; cursor: pointer; border: 1px solid transparent;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+    }
+    .btn:hover { transform: translateY(-2px); }
+    .btn-lime { background: var(--lime); color: #050708; box-shadow: 0 12px 34px rgba(198,255,0,0.28); }
+    .btn-ghost { background: rgba(255,255,255,0.06); color: #fff; border-color: var(--border-hi); }
+    .btn-pink { background: linear-gradient(120deg, var(--pink), var(--violet)); color: #fff; box-shadow: 0 12px 34px rgba(255,46,136,0.28); }
+    .btn img { width: 18px; height: 18px; filter: brightness(0); }
+    .btn-ghost img, .btn-pink img { filter: invert(1); }
+
+    .hero-stats {
+      display: flex; flex-wrap: wrap; gap: 10px;
+    }
+    .stat-chip {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.74rem;
+      padding: 6px 11px; border-radius: 10px;
+      background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+      color: #d6ddf0;
+    }
+    .stat-chip b { color: var(--cyan); }
+
+    /* Interactive Party Sync Simulator Card */
+    .party-sim {
       position: relative;
-      min-height: 250px;
-      grid-column: span 4;
+      border-radius: 28px;
+      padding: 22px;
+      background: linear-gradient(160deg, rgba(22, 24, 38, 0.92), rgba(7, 8, 12, 0.96));
+      border: 1px solid rgba(0, 240, 255, 0.28);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.78), 0 0 60px rgba(0, 240, 255, 0.10);
       overflow: hidden;
-      padding: 24px;
-      border: 1px solid var(--line);
-      border-radius: 22px;
-      background: linear-gradient(145deg, rgba(18,24,36,.90), rgba(8,11,17,.88));
-      box-shadow: inset 0 1px rgba(255,255,255,.045);
-      transition: .28s cubic-bezier(.2,.8,.2,1);
     }
-    .feature.wide { grid-column: span 8; }
-    .feature:hover {
-      transform: translateY(-8px);
-      border-color: rgba(81,200,255,.28);
-      box-shadow: 0 24px 55px rgba(0,0,0,.34);
+    .party-sim::before {
+      content: ''; position: absolute; inset: 0; pointer-events: none;
+      background: radial-gradient(circle at 85% 15%, rgba(255,46,136,0.20), transparent 48%),
+                  radial-gradient(circle at 12% 85%, rgba(198,255,0,0.12), transparent 46%);
     }
-    .feature-icon {
-      width: 44px;
-      height: 44px;
-      display: grid;
-      place-items: center;
-      border: 1px solid var(--line);
-      border-radius: 13px;
-      background: rgba(255,255,255,.045);
-      margin-bottom: 28px;
-      font-size: 1.2rem;
-      box-shadow: inset 0 1px rgba(255,255,255,.08);
+    .sim-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; position: relative; }
+    .sim-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; font-weight: 700;
+      color: var(--cyan); background: rgba(0,240,255,0.12);
+      border: 1px solid rgba(0,240,255,0.35); border-radius: 999px; padding: 4px 10px;
     }
-    .feature h3 { font-size: 1.25rem; letter-spacing: -.035em; margin-bottom: 10px; }
-    .feature p { color: var(--muted); line-height: 1.68; font-size: .91rem; }
-    .feature p strong { color: #dceeff; }
-    .feature::after {
-      content: "";
-      position: absolute;
-      width: 150px;
-      height: 150px;
-      right: -70px;
-      bottom: -90px;
-      border-radius: 50%;
-      background: var(--accent, var(--cyan));
-      filter: blur(55px);
-      opacity: .12;
+    .sim-url {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; color: var(--muted);
     }
-    .showcase {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 16px;
+    .sim-grid {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
+      margin: 14px 0 16px; position: relative;
     }
-    .shot {
-      position: relative;
-      overflow: hidden;
-      border: 1px solid var(--line);
-      border-radius: 20px;
-      background: #090b10;
-      cursor: zoom-in;
-      box-shadow: 0 20px 48px rgba(0,0,0,.28);
-      transition: .32s cubic-bezier(.2,.8,.2,1);
+    .spk {
+      aspect-ratio: 1; border-radius: 13px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.62rem; color: #56607a;
+      transition: all 0.25s cubic-bezier(.2,.9,.3,1.2);
     }
-    .shot img { width: 100%; aspect-ratio: 960/1460; object-fit: cover; display: block; transition: .45s ease; }
-    .shot span {
-      position: absolute;
-      left: 12px;
-      right: 12px;
-      bottom: 12px;
-      border: 1px solid rgba(255,255,255,.10);
-      border-radius: 11px;
-      background: rgba(5,8,12,.78);
-      backdrop-filter: blur(12px);
-      padding: 10px 12px;
-      color: #edf5ff;
-      font-size: .78rem;
-      font-weight: 800;
-      transform: translateY(4px);
-      transition: .25s ease;
+    .spk.on {
+      color: #fff;
+      background: linear-gradient(145deg, rgba(0,240,255,0.22), rgba(255,46,136,0.22));
+      border-color: rgba(198,255,0,0.65);
+      box-shadow: 0 0 16px rgba(0,240,255,0.25);
+      transform: scale(1.03);
     }
-    .shot:hover { transform: translateY(-8px) perspective(700px) rotateX(2deg); border-color: rgba(81,200,255,.28); }
-    .shot:hover img { transform: scale(1.025); }
-    .shot:hover span { transform: translateY(0); }
-    .bottom-grid {
-      display: grid;
-      grid-template-columns: 1.25fr .75fr;
-      gap: 16px;
+    .spk.host {
+      background: linear-gradient(145deg, var(--lime), var(--cyan));
+      color: #000; border-color: #fff; font-weight: 700;
+      box-shadow: 0 0 22px rgba(198,255,0,0.45);
     }
-    .panel {
-      border: 1px solid var(--line);
-      border-radius: 22px;
-      background: linear-gradient(145deg, rgba(18,24,36,.90), rgba(8,11,17,.88));
-      padding: 28px;
+    .eq-bars { display: flex; align-items: flex-end; gap: 2px; height: 12px; }
+    .eq-bars i {
+      width: 2.5px; border-radius: 2px; background: currentColor; height: 3px;
+      display: block;
     }
-    .panel h3 { font-size: 1.45rem; letter-spacing: -.04em; margin-bottom: 16px; }
-    .release-list { list-style: none; display: grid; gap: 12px; }
-    .release-list li {
-      display: grid;
-      grid-template-columns: 28px 1fr;
-      align-items: start;
-      gap: 10px;
-      padding: 13px 14px;
-      border: 1px solid rgba(170,211,255,.09);
-      border-radius: 14px;
-      background: rgba(255,255,255,.025);
-      color: var(--muted);
-      line-height: 1.55;
-      font-size: .9rem;
-      transition: border-color .2s ease, background .2s ease, transform .2s ease;
+    .spk.on .eq-bars i, .spk.host .eq-bars i {
+      animation: bounce 0.68s ease-in-out infinite alternate;
     }
-    .release-list li:hover {
-      transform: translateX(3px);
-      border-color: rgba(81,200,255,.22);
-      background: rgba(81,200,255,.04);
+    .eq-bars i:nth-child(2) { animation-delay: 0.14s !important; }
+    .eq-bars i:nth-child(3) { animation-delay: 0.28s !important; }
+    @keyframes bounce { from { height: 3px; } to { height: 12px; } }
+    .sim-ctrl { position: relative; }
+    .sim-row { display: flex; justify-content: space-between; font-size: 0.82rem; font-weight: 600; margin-bottom: 6px; }
+    .sim-row span:last-child { font-family: 'JetBrains Mono', monospace; color: var(--lime); }
+    input[type="range"] {
+      width: 100%; accent-color: var(--lime); cursor: pointer; height: 6px;
     }
-    .release-list li::before {
-      content: "✓";
-      width: 25px;
-      height: 25px;
-      display: grid;
-      place-items: center;
-      border: 1px solid rgba(81,200,255,.2);
-      border-radius: 9px;
-      background: rgba(81,200,255,.08);
-      color: var(--cyan);
-      font-size: .74rem;
-      font-weight: 900;
+    .sim-pills { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; position: relative; }
+    .sim-toggle {
+      font-size: 0.72rem; font-weight: 700; padding: 6px 11px; border-radius: 999px;
+      border: 1px solid var(--border-hi); background: rgba(255,255,255,0.05); color: #dce3f5;
+      cursor: pointer; transition: 0.16s ease;
     }
-    .release-list strong { color: #edf6ff; }
-    .copy-box {
-      margin-top: 10px;
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      background: #080b10;
-      padding: 14px;
-      color: #b8c5d7;
-      font: 12px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace;
-      white-space: pre-wrap;
+    .sim-toggle.active { background: var(--pink); border-color: #ff8ec2; color: #fff; box-shadow: 0 0 16px rgba(255,46,136,0.45); }
+
+    /* Kinetic Marquee */
+    .marquee {
+      margin: 22px 0 14px;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      background: rgba(198,255,0,0.06);
+      overflow: hidden; white-space: nowrap; padding: 12px 0;
     }
-    .copy-btn {
-      width: 100%;
-      height: 44px;
-      margin-top: 12px;
-      border: 1px solid var(--line);
-      border-radius: 11px;
-      background: rgba(255,255,255,.06);
-      color: #edf6ff;
-      font-weight: 800;
-      cursor: pointer;
-    }
-    footer {
-      margin-top: 92px;
-      min-height: 100px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 20px;
-      border-top: 1px solid var(--line);
-      color: #8290a3;
-      font-size: .82rem;
-    }
-    footer a { text-decoration: none; }
-    .rainbow-dev {
-      font-weight: 800;
-      letter-spacing: .3px;
-      background: linear-gradient(90deg, #ff4d4d, #ffa938, #ffe94a, #39e58c, #38bdf8, #8b5cf6, #ec4899, #ff4d4d);
-      background-size: 260% 100%;
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-      animation: devRainbow 4.5s linear infinite;
-    }
-    .hb-heart {
+    .marquee-track {
       display: inline-block;
-      margin: 0 3px;
-      color: #ff2d55;
-      -webkit-text-fill-color: initial;
-      text-shadow: 0 0 8px rgba(255, 45, 85, .85);
-      animation: devBeat 1.25s ease-in-out infinite;
+      animation: scroll 28s linear infinite;
+      font-family: 'Syne', sans-serif; font-weight: 800; font-size: 0.86rem;
+      letter-spacing: 0.12em; text-transform: uppercase; color: var(--lime);
     }
-    @keyframes devRainbow { 0% { background-position: 0% 50%; } 100% { background-position: 260% 50%; } }
-    @keyframes devBeat {
-      0%, 100% { transform: scale(1); opacity: .74; text-shadow: 0 0 4px rgba(255,45,85,.5); }
-      18% { transform: scale(1.34); opacity: 1; text-shadow: 0 0 12px rgba(255,45,85,1); }
-      34% { transform: scale(.96); opacity: .82; }
-      50% { transform: scale(1.24); opacity: 1; text-shadow: 0 0 10px rgba(255,45,85,.95); }
+    .marquee-track span { margin: 0 22px; }
+    .marquee-track .sep { color: var(--pink); }
+    @keyframes scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+    /* Section Title */
+    .sec { padding: 48px 0 12px; }
+    .sec-tag {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; font-weight: 700;
+      color: var(--cyan); text-transform: uppercase; letter-spacing: 0.14em; margin-bottom: 8px;
     }
-    footer a:hover { color: white; }
-    .lightbox {
-      position: fixed;
-      inset: 0;
-      z-index: 100;
-      display: grid;
-      place-items: center;
-      background: rgba(2,3,5,.88);
-      backdrop-filter: blur(18px);
-      opacity: 0;
-      pointer-events: none;
-      transition: .25s ease;
+    h2 {
+      font-family: 'Syne', sans-serif; font-size: clamp(1.7rem, 3.6vw, 2.55rem);
+      font-weight: 800; letter-spacing: -0.03em; margin-bottom: 10px;
     }
-    .lightbox.open { opacity: 1; pointer-events: auto; }
-    .lightbox img {
-      max-width: min(92vw, 720px);
-      max-height: 88vh;
-      border-radius: 18px;
-      border: 1px solid var(--line);
-      box-shadow: 0 30px 100px #000;
+    .sec-desc { color: var(--muted); max-width: 620px; margin-bottom: 24px; }
+
+    /* Bento Grid */
+    .bento {
+      display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px;
     }
-    .reveal { opacity: 0; transform: translateY(24px); transition: .75s cubic-bezier(.2,.8,.2,1); }
-    .reveal.visible { opacity: 1; transform: none; }
-    @media (max-width: 960px) {
-      .nav-links > a:not(.download) { display: none; }
-      .hero { grid-template-columns: 1fr; text-align: center; min-height: auto; }
-      .hero-copy { margin-inline: auto; }
-      .cta-row, .eyebrow { justify-content: center; }
-      .device-wrap { min-height: 480px; }
-      .phone { width: 280px; height: 460px; }
-      .ticker { grid-template-columns: repeat(2, 1fr); }
-      .ticker div:nth-child(2) { border-right: 0; }
-      .ticker div:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
-      .feature { grid-column: span 6; }
-      .feature.wide { grid-column: span 12; }
-      .showcase { grid-template-columns: repeat(2, 1fr); }
-      .bottom-grid { grid-template-columns: 1fr; }
-      .platform-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .card {
+      position: relative; border-radius: var(--radius); padding: 24px;
+      background: var(--surface); border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      overflow: hidden;
+      transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
     }
-    @media (max-width: 620px) {
-      .wrap { width: min(100% - 20px, 1180px); }
-      .nav { top: 8px; height: 62px; }
-      .brand img { width: 38px; height: 38px; }
-      .brand-name { display: none; }
-      .hero { padding: 38px 16px 24px; border-radius: 24px; }
-      h1 { font-size: clamp(2.9rem, 15vw, 4.5rem); }
-      .hero-copy { font-size: .94rem; }
-      .cta-row .btn { width: 100%; }
-      .device-wrap { min-height: 420px; }
-      .phone { width: 240px; height: 400px; }
-      .float-chip.one { right: -2px; }
-      .float-chip.two { left: -2px; }
-      .ticker strong { font-size: 1.05rem; }
-      .ticker div { min-height: 96px; padding: 12px; }
-      .section { padding-top: 68px; }
-      .feature, .feature.wide { grid-column: span 12; min-height: 220px; }
-      .showcase { grid-template-columns: 1fr; }
-      .platform-grid { grid-template-columns: 1fr; }
-      .platform-card summary { min-height: 116px; }
-      .release-bar { align-items: flex-start; flex-direction: column; }
-      footer { flex-direction: column; justify-content: center; text-align: center; }
+    .card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(255,255,255,0.28);
+      box-shadow: 0 22px 60px rgba(0,0,0,0.65);
+    }
+    .span-8 { grid-column: span 8; }
+    .span-4 { grid-column: span 4; }
+    .span-6 { grid-column: span 6; }
+    .span-12 { grid-column: span 12; }
+    .card-party {
+      background: linear-gradient(135deg, rgba(198,255,0,0.12), rgba(0,240,255,0.10) 55%, rgba(255,46,136,0.12));
+      border-color: rgba(198,255,0,0.34);
+    }
+    .card-icon {
+      width: 44px; height: 44px; border-radius: 14px;
+      display: flex; align-items: center; justify-content: center; font-size: 1.35rem;
+      background: rgba(255,255,255,0.08); border: 1px solid var(--border-hi);
+      margin-bottom: 14px;
+    }
+    .card h3 { font-family: 'Syne', sans-serif; font-size: 1.32rem; font-weight: 800; margin-bottom: 8px; }
+    .card p { color: var(--muted); font-size: 0.94rem; }
+    .steps {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 18px;
+    }
+    .step {
+      background: rgba(0,0,0,0.45); border: 1px solid var(--border);
+      border-radius: 16px; padding: 13px;
+    }
+    .step-n {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 700;
+      color: var(--lime); margin-bottom: 4px;
+    }
+    .step strong { display: block; font-size: 0.9rem; margin-bottom: 2px; }
+    .step span { font-size: 0.78rem; color: var(--muted); }
+    .tag-row { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; }
+    .pill {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; font-weight: 700;
+      padding: 4px 10px; border-radius: 999px;
+      background: rgba(255,255,255,0.06); border: 1px solid var(--border); color: #dce3f5;
+    }
+    .pill.red { background: rgba(255,59,92,0.16); border-color: rgba(255,59,92,0.45); color: #ff8aa0; }
+    .pill.cyan { background: rgba(0,240,255,0.14); border-color: rgba(0,240,255,0.4); color: var(--cyan); }
+    .pill.lime { background: rgba(198,255,0,0.14); border-color: rgba(198,255,0,0.4); color: var(--lime); }
+
+    /* Screenshots */
+    .shots {
+      display: flex; gap: 14px; overflow-x: auto; padding: 6px 2px 16px;
+      scroll-snap-type: x mandatory; scrollbar-width: none;
+    }
+    .shots::-webkit-scrollbar { display: none; }
+    .shots img {
+      height: 290px; width: auto; border-radius: 20px;
+      border: 1px solid var(--border-hi);
+      box-shadow: 0 18px 46px rgba(0,0,0,0.7);
+      scroll-snap-align: start; flex-shrink: 0;
+      transition: transform 0.2s ease;
+    }
+    .shots img:hover { transform: scale(1.03); }
+
+    /* Downloads */
+    .dl-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .dl-card {
+      border-radius: var(--radius); padding: 22px;
+      background: var(--surface-solid); border: 1px solid var(--border);
+      display: flex; flex-direction: column; justify-content: space-between; gap: 16px;
+    }
+    .dl-card.featured {
+      border-color: rgba(198,255,0,0.45);
+      box-shadow: 0 0 42px rgba(198,255,0,0.10);
+    }
+    .dl-head { display: flex; align-items: center; gap: 12px; }
+    .dl-head img { width: 38px; height: 38px; padding: 8px; border-radius: 12px; background: rgba(255,255,255,0.08); filter: invert(1); }
+    .dl-head h3 { font-family: 'Syne', sans-serif; font-size: 1.15rem; font-weight: 800; }
+    .dl-head small { color: var(--muted); font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; }
+    .dl-card p { font-size: 0.88rem; color: var(--muted); }
+    .dl-btn {
+      display: block; text-align: center; text-decoration: none;
+      padding: 11px 16px; border-radius: 14px; font-weight: 700; font-size: 0.9rem;
+      background: rgba(255,255,255,0.09); color: #fff; border: 1px solid var(--border-hi);
+      transition: 0.16s ease;
+    }
+    .dl-card.featured .dl-btn { background: var(--lime); color: #000; border-color: var(--lime); }
+    .dl-btn:hover { transform: translateY(-2px); filter: brightness(1.08); }
+
+    /* What's New & Share */
+    .split { display: grid; grid-template-columns: 1.3fr 0.7fr; gap: 16px; margin-top: 18px; }
+    .wn-list { list-style: none; display: grid; gap: 10px; margin-top: 12px; }
+    .wn-list li {
+      padding-left: 18px; position: relative; font-size: 0.9rem; color: #cfd6ea;
+    }
+    .wn-list li::before {
+      content: '▸'; position: absolute; left: 0; color: var(--lime); font-weight: 700;
+    }
+    .wn-list strong { color: #fff; }
+    .share-box {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.74rem;
+      background: #05070c; border: 1px dashed var(--border-hi);
+      border-radius: 14px; padding: 12px; color: var(--cyan);
+      word-break: break-word; margin: 12px 0;
+    }
+
+    /* Footer with Signature Small Rainbow Heartbeat */
+    footer {
+      margin-top: 56px; padding: 28px 18px 40px;
+      border-top: 1px solid var(--border);
+      text-align: center;
+    }
+    .foot-links {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 18px;
+      margin-bottom: 16px; font-size: 0.85rem;
+    }
+    .foot-links a { color: var(--muted); text-decoration: none; font-weight: 600; }
+    .foot-links a:hover { color: #fff; }
+    .ecg-wrap {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      margin: 10px auto 6px; max-width: 320px;
+    }
+    .ecg-svg { width: 100%; height: 22px; }
+    .ecg-path {
+      fill: none; stroke: #ff2e4c; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+      stroke-dasharray: 260; stroke-dashoffset: 260;
+      filter: drop-shadow(0 0 6px rgba(255,46,76,0.85));
+      animation: ecg 2.4s ease-in-out infinite;
+    }
+    @keyframes ecg {
+      0% { stroke-dashoffset: 260; opacity: 0.3; }
+      55% { stroke-dashoffset: 0; opacity: 1; }
+      100% { stroke-dashoffset: -260; opacity: 0.25; }
+    }
+    .dev-credit {
+      font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em;
+      background: linear-gradient(90deg, #ff3b5c, #ffb800, #c6ff00, #00f0ff, #9b5cff, #ff3b5c);
+      background-size: 240% auto;
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      animation: rainbow 4.5s linear infinite;
+    }
+    @keyframes rainbow { to { background-position: 240% center; } }
+
+    .reveal { opacity: 0; transform: translateY(20px); transition: opacity 0.6s ease, transform 0.6s cubic-bezier(.2,.8,.2,1); }
+    .reveal.in { opacity: 1; transform: none; }
+
+    @media (max-width: 920px) {
+      .hero { grid-template-columns: 1fr; padding-top: 28px; }
+      .nav-links { display: none; }
+      .span-8, .span-4, .span-6 { grid-column: span 12; }
+      .steps, .dl-grid, .split { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 480px) {
+      .sim-grid { gap: 6px; }
+      .shots img { height: 240px; }
     }
   </style>
 </head>
 <body>
-  <div class="orb a"></div>
-  <div class="orb b"></div>
-  <div class="orb c"></div>
-  <main class="wrap">
+  <div class="aurora"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+  <div class="grain"></div>
+
+  <header>
     <nav class="nav">
       <a class="brand" href="#">
         <img src="icon.png" alt="iPlay" />
         <span class="brand-name">iPlay</span>
-        <span class="version">v12.19.0</span>
+        <span class="ver-pill"><i class="dot-live"></i> v12.20.0</span>
       </a>
       <div class="nav-links">
+        <a href="#party">Party Sync</a>
         <a href="#features">Features</a>
-        <a href="#showcase">Showcase</a>
-        <a href="#release">What’s New</a>
-        <div class="nav-download" id="navDownloadMenu">
-          <button type="button" class="nav-download-btn" id="navDownloadBtn" aria-expanded="false" aria-haspopup="true">Download ▾</button>
-          <div class="nav-download-menu" id="navDownloadOptions">
-            <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v12.19.0.apk">
-              <img src="assets/platforms/android.svg" alt="" />
-              <span>iPlay Pro<small>Phone &amp; Tablet APK · v12.19.0</small></span>
-            </a>
-            <a href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v12.19.0.apk">
-              <img src="assets/platforms/android-tv.svg" alt="" />
-              <span>iPlay TV<small>Android TV Edition · v12.19.0</small></span>
-            </a>
-            <a href="https://github.com/skt019/iPlay-Lite/releases/latest/download/iPlay-Lite-v1.0.7.apk">
-              <img src="assets/platforms/android.svg" alt="" />
-              <span>iPlay Lite<small>1.1 MB · 100% Offline · v1.0.7</small></span>
-            </a>
-          </div>
-        </div>
+        <a href="#gallery">Gallery</a>
+        <a href="#whats-new">What’s New</a>
       </div>
+      <a class="nav-cta" href="#downloads">Get APK ↓</a>
     </nav>
+  </header>
 
-    <div class="release-bar">
-      <div><strong>🎉 Offline Zero-App Party Sync:</strong> Share music live from one phone to <strong>up to 20 phones or ANY browser over Wi-Fi / Hotspot</strong> (<code>http://&lt;Host-IP&gt;:47891</code>) — 100% offline, no login, no internet needed!</div>
-      <a href="#downloads">Get iPlay v12.19.0 →</a>
-    </div>
-    <div class="release-bar" style="margin-top:10px">
-      <div><strong>Latest releases:</strong> Choose <strong>iPlay Pro</strong>, <strong>iPlay TV (Beta)</strong> (<code>v12.19.0</code> — Live TV Quick Switcher, Edit Song &amp; Tags Studio &amp; Offline Party Sync), or <strong>iPlay Lite</strong> (<code>v1.0.7</code>).</div>
-      <a href="#downloads">Download Options ↓</a>
-    </div>
-
+  <main class="wrap">
     <section class="hero">
-      <div class="reveal">
-        <div class="eyebrow"><i></i> No track · No ads · Open source</div>
-        <h1>iPlay Pro, TV &amp; Lite.<br><span class="gradient-text">Every screen.</span></h1>
-        <p class="hero-copy">
-          <strong>iPlay Pro</strong> is the full-freedom AMOLED phone studio, <strong>iPlay TV</strong> brings Leanback &amp; D-pad playback for Android TV, and <strong>iPlay Lite</strong> gives you a 1.1 MB 100% offline player with 5-Band EQ &amp; 3D.
+      <div>
+        <div class="kicker">⚡ 100% Offline • No Ads • Open Source</div>
+        <h1>1 Phone In.<br /><span class="grad">20 Speakers Out.</span></h1>
+        <p class="hero-sub">
+          Turn every phone in your squad into one massive, lag-free sound system over <strong>Wi-Fi or Hotspot</strong> — zero internet, zero login, zero ads. Friends can even join straight from <strong>any browser</strong> with one link.
         </p>
         <div class="cta-row">
-          <a class="btn primary" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v12.19.0.apk">
-            <img class="btn-icon" src="assets/platforms/android.svg" alt="" />
-            iPlay Pro
+          <a class="btn btn-lime" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v12.20.0.apk">
+            <img src="assets/platforms/android.svg" alt="" /> Download iPlay Pro
           </a>
-          <a class="btn tv-btn" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v12.19.0.apk">
-            <img class="btn-icon" src="assets/platforms/android-tv.svg" alt="" />
-            iPlay TV (Beta)
-          </a>
-          <a class="btn lite-btn" href="https://github.com/skt019/iPlay-Lite/releases/latest/download/iPlay-Lite-v1.0.7.apk">
-            <img class="btn-icon" src="assets/platforms/android.svg" alt="" />
-            iPlay Lite
-          </a>
-          <a class="btn secondary" href="https://github.com/skt019/iPlay" target="_blank" rel="noopener">Pro GitHub</a>
+          <a class="btn btn-pink" href="#party">Explore Party Mode ⚡</a>
+          <a class="btn btn-ghost" href="https://github.com/skt019/iPlay" target="_blank" rel="noopener">GitHub Repo</a>
         </div>
-        <div class="hero-meta">Android 7.0+ · Full Multi-ABI &amp; Lite Editions · MIT License · Independent Repos &amp; Auto-Updates</div>
+        <div class="hero-stats">
+          <span class="stat-chip"><b>20</b> Speakers Max</span>
+          <span class="stat-chip"><b>0 MB</b> Mobile Data</span>
+          <span class="stat-chip"><b>4K</b> LibVLC Engine</span>
+          <span class="stat-chip"><b>200+</b> Live TV Lists</span>
+        </div>
       </div>
 
-      <div class="device-wrap reveal">
-        <div class="device-glow"></div>
-        <div class="phone">
-          <div class="phone-screen">
-            <img src="screenshots/01-themes-showcase.png" alt="iPlay AMOLED interface" />
+      <!-- Interactive Offline Party Sync Simulator -->
+      <div class="party-sim" aria-label="Interactive 20-Speaker Offline Party Sync Preview">
+        <div class="sim-top">
+          <span class="sim-badge"><i class="dot-live"></i> OFFLINE HOTSPOT LIVE</span>
+          <span class="sim-url">http://192.168.43.1:47891</span>
+        </div>
+        <div class="sim-grid" id="spkGrid"></div>
+        <div class="sim-ctrl">
+          <div class="sim-row">
+            <span>Connected Squad Speakers</span>
+            <span id="spkCountLbl">12 / 20 Phones</span>
+          </div>
+          <input type="range" min="1" max="20" value="12" id="spkSlider" />
+          <div class="sim-pills">
+            <button type="button" class="sim-toggle active" data-t="bass">Bass Lab</button>
+            <button type="button" class="sim-toggle" data-t="mic">Live Mic Duck</button>
+            <button type="button" class="sim-toggle active" data-t="browser">Browser Guests</button>
           </div>
         </div>
-        <div class="float-chip one">7 Spatial Engines</div>
-        <div class="float-chip two">XMLTV TV Guide</div>
       </div>
     </section>
-
-    <div class="ticker reveal">
-      <div><strong>Custom Nav</strong><span>Reorder, show or hide tabs</span></div>
-      <div><strong>Universal</strong><span>Video + music codec support</span></div>
-      <div><strong>Live TV</strong><span>IPTV, EPG and favourites</span></div>
-      <div><strong>Privacy</strong><span>Zero trackers and ads</span></div>
-    </div>
-
-    <section class="section" id="downloads">
-      <div class="section-head reveal">
-        <div class="kicker">Pick your edition &amp; platform</div>
-        <h2>One tap to the right version.</h2>
-        <p>Choose between full-freedom <strong>iPlay Pro</strong> (Mobile &amp; Android TV) or ultra-lightweight offline <strong>iPlay Lite</strong>. Each edition uses its own dedicated GitHub repository and updates independently.</p>
-      </div>
-      <div class="platform-grid">
-        <details class="platform-card reveal" open>
-          <summary>
-            <span class="platform-logo"><img src="assets/platforms/android.svg" alt="" /></span>
-            <span class="platform-copy"><strong>iPlay Pro</strong><span>Phone &amp; Tablet · v12.19.0</span></span>
-            <span class="platform-chevron" aria-hidden="true">⌄</span>
-          </summary>
-          <div class="platform-details">
-            <p><span class="platform-state" style="color:var(--green)">Available · v12.19.0</span><br />Full-freedom multi-ABI APK (LibVLC, 7 Spatial Sound Lab engines + Headphone IEM tuning, IPTV Broadcast Studio with JSON/M3U &amp; Radio). Auto-updates strictly to <strong>iPlay Pro</strong> APK via <code>skt019/iPlay</code>.</p>
-            <a class="platform-action" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v12.19.0.apk">Download iPlay Pro</a>
-            <a class="platform-action" href="https://apkpure.net/iplay/com.buddyapps.iplay" target="_blank" rel="noopener" style="margin-left:8px">APKPure</a>
-            <a class="platform-action" href="https://github.com/skt019/iPlay" target="_blank" rel="noopener">GitHub Repo</a>
-          </div>
-        </details>
-        <details class="platform-card reveal" open>
-          <summary>
-            <span class="platform-logo"><img src="assets/platforms/android-tv.svg" alt="" /></span>
-            <span class="platform-copy"><strong>iPlay TV (Beta)</strong><span>Android TV &amp; Remote · v12.19.0</span></span>
-            <span class="platform-chevron" aria-hidden="true">⌄</span>
-          </summary>
-          <div class="platform-details">
-            <p><span class="platform-state" style="color:#f59e0b">Beta · v12.19.0</span><br />Dedicated Leanback TV APK (ARM32/ARM64/x86/x86_64) with reworked D-pad focus rings &amp; non-trapping Settings/OSD controls (real TV hardware testing ongoing). Auto-updates strictly to <strong>iPlay TV</strong> APK.</p>
-            <a class="platform-action" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-TV-v12.19.0.apk">Download iPlay TV</a>
-            <a class="platform-action" href="https://github.com/skt019/iPlay/releases/latest" target="_blank" rel="noopener">TV Releases</a>
-          </div>
-        </details>
-        <details class="platform-card reveal" open>
-          <summary>
-            <span class="platform-logo"><img src="assets/platforms/android.svg" alt="" /></span>
-            <span class="platform-copy"><strong>iPlay Lite</strong><span>1.1 MB (&lt;10 MB) · Offline · v1.0.7</span></span>
-            <span class="platform-chevron" aria-hidden="true">⌄</span>
-          </summary>
-          <div class="platform-details">
-            <p><span class="platform-state" style="color:#5ee5bd">Available · v1.0.7 (~1.1 MB)</span><br />Lightweight Video &amp; Music player with 5-Band EQ &amp; 3D Surround, anti-clipping audio safety, developer attribution, and zero IPTV/Radio/Sound Lab bloat. Auto-updates strictly to <strong>iPlay Lite</strong> via <code>skt019/iPlay-Lite</code>.</p>
-            <a class="platform-action" href="https://github.com/skt019/iPlay-Lite/releases/latest/download/iPlay-Lite-v1.0.7.apk">Download iPlay Lite</a>
-            <a class="platform-action" href="https://github.com/skt019/iPlay-Lite" target="_blank" rel="noopener">Lite Repo</a>
-          </div>
-        </details>
-      </div>
-    </section>
-
-    <section class="section" id="features">
-      <div class="section-head reveal">
-        <div class="kicker">Built for everything</div>
-        <h2>One screen is never enough.</h2>
-        <p>iPlay keeps the important tools close: cinema playback, live television, music, radio, spatial sound and personal media.</p>
-      </div>
-      <div class="features">
-        <article class="feature wide reveal" style="--accent:#51c8ff">
-          <div class="feature-icon">TV</div>
-          <h3>Live IPTV &amp; TV Guide</h3>
-          <p>Browse categories, favourites and live channels. Use <strong>XMLTV EPG</strong> for Today/Tomorrow schedules, current programmes and a channel-specific <strong>Go Live</strong> action.</p>
-        </article>
-        <article class="feature reveal" style="--accent:#bb83ff">
-          <div class="feature-icon">7.1</div>
-          <h3>Sound Lab</h3>
-          <p>Seven spatial engine studios with distinct controls, EQ signatures and virtual speaker stages.</p>
-        </article>
-        <article class="feature reveal" style="--accent:#f56bb9">
-          <div class="feature-icon">♫</div>
-          <h3>Hero Music</h3>
-          <p>Full-bleed artwork, live visualizers, lyrics, favourites, codec details and background playback.</p>
-        </article>
-        <article class="feature reveal" style="--accent:#5ee5bd">
-          <div class="feature-icon">RAD</div>
-          <h3>Live Radio</h3>
-          <p>Discover, search and save stations. Station artwork loads automatically, and live streams can be recorded locally.</p>
-        </article>
-        <article class="feature wide reveal" style="--accent:#38bdf8">
-          <div class="feature-icon">20×</div>
-          <h3>Offline Music Share — No App Needed (Up to 20 Speakers)</h3>
-          <p>Turn one phone into a live party host and share music to <strong>up to 20 Android phones OR any web browser using just a single link</strong> (<code>http://&lt;host-ip&gt;:47891</code>) — <strong>no app install, no login, no internet required</strong>! Includes pure AMOLED single-screen web speaker with live visualizer, Live Mic, shared 5-band EQ, locked background speaker playback, and Music-only auto-sync.</p>
-        </article>
-        <article class="feature wide reveal" style="--accent:#ffb86b">
-          <div class="feature-icon">HD</div>
-          <h3>Video that plays your way</h3>
-          <p>Universal codec playback, side-edge volume and brightness gestures, crop fill, PiP, seek controls, codecs and playback statistics. <strong>Legacy formats including RMVB/RM</strong> are supported.</p>
-        </article>
-      </div>
-    </section>
-
-    <section class="section" id="showcase">
-      <div class="section-head reveal">
-        <div class="kicker">Inside iPlay</div>
-        <h2>Designed for touch.</h2>
-        <p>Explore the app experience in high-detail screenshots.</p>
-      </div>
-      <div class="showcase">
-        <div class="shot reveal" data-img="screenshots/01-themes-showcase.png"><img src="screenshots/01-themes-showcase.png" alt="iPlay themes" loading="lazy"><span>AMOLED &amp; Theme Studio</span></div>
-        <div class="shot reveal" data-img="screenshots/02-ui-themes-grid.png"><img src="screenshots/02-ui-themes-grid.png" alt="iPlay UI themes" loading="lazy"><span>UI &amp; Theme Gallery</span></div>
-        <div class="shot reveal" data-img="screenshots/03-customizable-interface.png"><img src="screenshots/03-customizable-interface.png" alt="iPlay customization" loading="lazy"><span>Customizable Interface</span></div>
-        <div class="shot reveal" data-img="screenshots/04-video-formats.png"><img src="screenshots/04-video-formats.png" alt="iPlay video formats" loading="lazy"><span>Universal Video Formats</span></div>
-        <div class="shot reveal" data-img="screenshots/05-gesture-controls.png"><img src="screenshots/05-gesture-controls.png" alt="iPlay gestures" loading="lazy"><span>Gesture Controls</span></div>
-        <div class="shot reveal" data-img="screenshots/06-subtitles-sync.png"><img src="screenshots/06-subtitles-sync.png" alt="iPlay subtitles" loading="lazy"><span>Subtitles &amp; Sync</span></div>
-        <div class="shot reveal" data-img="screenshots/07-private-vault.png"><img src="screenshots/07-private-vault.png" alt="iPlay private vault" loading="lazy"><span>Private PIN Vault</span></div>
-        <div class="shot reveal" data-img="screenshots/08-adfree-open-source.png"><img src="screenshots/08-adfree-open-source.png" alt="iPlay open source" loading="lazy"><span>Ad-Free Open Source</span></div>
-        <div class="shot reveal" data-img="screenshots/09-iptv-live-hub.png"><img src="screenshots/09-iptv-live-hub.png" alt="iPlay IPTV" loading="lazy"><span>Live IPTV Hub</span></div>
-        <div class="shot reveal" data-img="screenshots/10-music-dolby-studio.png"><img src="screenshots/10-music-dolby-studio.png" alt="iPlay music studio" loading="lazy"><span>Music &amp; Atmos Studio</span></div>
-      </div>
-    </section>
-
-    <section class="section" id="release">
-      <div class="bottom-grid">
-        <article class="panel reveal">
-          <div class="kicker">A little more you</div>
-          <h3>What’s New</h3>
-          <p style="color:var(--muted);line-height:1.7;margin:-4px 0 20px">Major updates in iPlay.</p>
-          <ul class="release-list">
-            <li><strong>Live TV IPTV UI &amp; Graphics Upgrade:</strong> Glowing <code>● LIVE</code> badge, one-tap Quick Source Switcher bar (India, Regional &amp; Public, FAST TV, Favourites), richer ObsidianDark specular channel tiles, crisp white rounded logos, and smooth press-scale feedback.</li>
-            <li><strong>Offline-Only Party Sync (Lean &amp; Private):</strong> Removed online relay/upload clutter so Party Sync stays 100% offline, fast, and private over Wi-Fi / Hotspot — supporting up to 20 phones + local browser speaker.</li>
-            <li><strong>Edit Song &amp; Tags Studio (Issue #65):</strong> Long-press cover art, tap <code>⋮</code>, or jump straight from Lyrics &amp; Audio Specs to edit Title/Artist/Album, frame covers with the live 1:1 cropper, Export, or Clear — with real ID3v2.3 MP3 writing.</li>
-            <li><strong>Repo &amp; Website Cleanup:</strong> Removed old leftover APK clutter, refreshed README &amp; website assets for smoother GitHub Pages deployments.</li>
-          </ul>
-          <div style="margin-top:20px">
-            <a class="platform-action" href="https://github.com/skt019/iPlay/releases/tag/v12.19.0">Pro &amp; TV release notes</a>
-            <a class="platform-action" href="https://github.com/skt019/iPlay-Lite/releases/tag/v1.0.7" style="margin-left:8px">Lite release notes</a>
-          </div>
-        </article>
-        <article class="panel reveal">
-          <div class="kicker">Share iPlay</div>
-          <h3>Send it to a friend</h3>
-          <div class="copy-box" id="shareText">iPlay Pro &amp; iPlay TV (Beta) v12.19.0 · iPlay Lite v1.0.7
-No Track · No Ads · Open Source
-iPlay Pro: Phone/Tablet Studio + IPTV + 7.1 Sound Lab
-iPlay TV: Android TV Leanback &amp; D-Pad Edition
-iPlay Lite: 1.1 MB 100% Offline + 5-Band EQ &amp; 3D
-https://skt019.github.io/iPlay/</div>
-          <button class="copy-btn" id="copyBtn" type="button">Copy Share Text</button>
-        </article>
-      </div>
-    </section>
-
-    <footer>
-      <div>© 2026 iPlay · Developer: <span class="rainbow-dev">Santosh</span><span class="hb-heart">❤️</span><span class="rainbow-dev">Thakur</span></div>
-      <div>
-        <a href="https://github.com/skt019/iPlay">GitHub</a> ·
-        <a href="privacy.html">Privacy</a> ·
-        <a href="https://github.com/skt019/iPlay/blob/main/LICENSE">MIT License</a>
-      </div>
-    </footer>
   </main>
 
-  <div class="lightbox" id="lightbox" role="dialog" aria-label="Screenshot preview">
-    <img id="lightboxImg" src="" alt="Expanded iPlay screenshot" />
+  <div class="marquee" aria-hidden="true">
+    <div class="marquee-track">
+      <span>20-Phone Offline Party Sync</span><span class="sep">✦</span>
+      <span>Zero Internet Required</span><span class="sep">✦</span>
+      <span>Browser Speaker Link</span><span class="sep">✦</span>
+      <span>Edit Song &amp; Tags Studio</span><span class="sep">✦</span>
+      <span>Live TV Quick Switcher</span><span class="sep">✦</span>
+      <span>7.1 Sound Lab</span><span class="sep">✦</span>
+      <span>No Ads • No Trackers</span><span class="sep">✦</span>
+      <span>20-Phone Offline Party Sync</span><span class="sep">✦</span>
+      <span>Zero Internet Required</span><span class="sep">✦</span>
+      <span>Browser Speaker Link</span><span class="sep">✦</span>
+      <span>Edit Song &amp; Tags Studio</span><span class="sep">✦</span>
+      <span>Live TV Quick Switcher</span><span class="sep">✦</span>
+      <span>7.1 Sound Lab</span><span class="sep">✦</span>
+      <span>No Ads • No Trackers</span><span class="sep">✦</span>
+    </div>
   </div>
+
+  <div class="wrap">
+    <!-- Offline Party Sync Spotlight -->
+    <section class="sec" id="party">
+      <div class="sec-tag">// Flagship Feature</div>
+      <h2>House Party? Hostel Jam? Road Trip?</h2>
+      <p class="sec-desc">No Bluetooth pairing limits. No pricey party boxes. No Wi-Fi bill. Host once on iPlay and blast the exact same beat across up to 20 phones in real time.</p>
+
+      <div class="bento">
+        <article class="card card-party span-8 reveal">
+          <div class="card-icon">🔊</div>
+          <h3>Offline Zero-App Party Sync</h3>
+          <p>Start a host on one phone’s hotspot or shared Wi-Fi. Friends either tap <strong>Join</strong> inside iPlay or open <code>http://&lt;Host-IP&gt;:47891</code> in Chrome/Safari — no app install needed!</p>
+          <div class="steps">
+            <div class="step"><div class="step-n">01 / CONNECT</div><strong>Same Wi-Fi or Hotspot</strong><span>Works in buses, roofs, hostels &amp; zero-signal spots.</span></div>
+            <div class="step"><div class="step-n">02 / HOST</div><strong>Tap Party Icon</strong><span>One tap auto-syncs your active track to everyone.</span></div>
+            <div class="step"><div class="step-n">03 / VIBE</div><strong>Up to 20 Speakers</strong><span>Two-way volume, Live Mic ducking &amp; shared Sound Lab EQ.</span></div>
+          </div>
+          <div class="tag-row">
+            <span class="pill lime">Screen-Off Background Play</span>
+            <span class="pill cyan">Local Browser Web Speaker</span>
+            <span class="pill">Shared 5-Band EQ &amp; Bass</span>
+          </div>
+        </article>
+
+        <article class="card span-4 reveal">
+          <div class="card-icon">🏷</div>
+          <h3>Edit Song &amp; Tags Studio</h3>
+          <p>Long-press any album cover (or tap <code>⋮</code>) to open the AMOLED Tag Studio: live square preview, 1:1 drag/zoom/rotate cropper, Export, Clear &amp; real ID3v2.3 MP3 writing.</p>
+          <div class="tag-row">
+            <span class="pill">Issue #65 Shipped</span>
+            <span class="pill cyan">Instant Cache Refresh</span>
+          </div>
+        </article>
+
+        <article class="card span-6 reveal" id="features">
+          <div class="card-icon">📡</div>
+          <h3>Live TV IPTV Hub</h3>
+          <p>Refreshed ObsidianDark hub with a glowing <strong>● LIVE</strong> pill, one-tap Quick Switcher (<strong>India</strong>, <strong>Regional &amp; Public</strong>, <strong>FAST TV</strong>, <strong>Favourites</strong>), bright white rounded logo wells, and 200+ global open-source playlists.</p>
+          <div class="tag-row">
+            <span class="pill red">● LIVE Hub</span>
+            <span class="pill">1080p–240p Quality Switch</span>
+            <span class="pill">6h Smart Cache</span>
+          </div>
+        </article>
+
+        <article class="card span-6 reveal">
+          <div class="card-icon">🎬</div>
+          <h3>All-Format Video + 7.1 Sound Lab</h3>
+          <p>LibVLC multi-ABI engine plays MKV, HEVC, FLAC &amp; streams with gesture controls, A-B loop, subtitle delay, 9-mode visualizers, 3-Deck CoverFlow, and buttery playback handoff between music &amp; video.</p>
+          <div class="tag-row">
+            <span class="pill cyan">8D Spatial Orbit</span>
+            <span class="pill lime">Fixed Instant File Handoff</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Screenshots Gallery -->
+    <section class="sec" id="gallery">
+      <div class="sec-tag">// Inside The App</div>
+      <h2>Built AMOLED-Dark From Day One</h2>
+      <div class="shots">
+        <img src="screenshots/10-music-dolby-studio.png" alt="iPlay Music Dolby Studio" loading="lazy" />
+        <img src="screenshots/09-iptv-live-hub.png" alt="iPlay Live TV Hub" loading="lazy" />
+        <img src="screenshots/01-themes-showcase.png" alt="iPlay Themes Showcase" loading="lazy" />
+        <img src="screenshots/04-video-formats.png" alt="iPlay Video Formats" loading="lazy" />
+        <img src="screenshots/05-gesture-controls.png" alt="iPlay Gesture Controls" loading="lazy" />
+        <img src="screenshots/07-private-vault.png" alt="iPlay Private Vault" loading="lazy" />
+      </div>
+    </section>
+
+    <!-- Downloads -->
+    <section class="sec" id="downloads">
+      <div class="sec-tag">// Pick Your Build</div>
+      <h2>Three Editions. Zero Bloat.</h2>
+      <div class="dl-grid">
+        <article class="dl-card featured reveal">
+          <div>
+            <div class="dl-head">
+              <img src="assets/platforms/android.svg" alt="" />
+              <div><h3>iPlay Pro</h3><small>Phone &amp; Tablet · v12.20.0</small></div>
+            </div>
+            <p style="margin-top:12px">Full studio APK with 20-speaker Offline Party Sync, LibVLC, 7.1 Sound Lab, Edit Tags Studio &amp; Live TV IPTV hub.</p>
+          </div>
+          <a class="dl-btn" href="https://github.com/skt019/iPlay/releases/latest/download/iPlay-v12.20.0.apk">Download iPlay Pro APK</a>
+        </article>
+
+        <article class="dl-card reveal">
+          <div>
+            <div class="dl-head">
+              <img src="assets/platforms/android-tv.svg" alt="" />
+              <div><h3>iPlay TV (Beta)</h3><small>Android TV · D-Pad Ready</small></div>
+            </div>
+            <p style="margin-top:12px">Leanback TV edition built for remotes with crisp focus rings, IPTV browsing, and big-screen video playback.</p>
+          </div>
+          <a class="dl-btn" href="https://github.com/skt019/iPlay/releases/latest">View TV Releases</a>
+        </article>
+
+        <article class="dl-card reveal">
+          <div>
+            <div class="dl-head">
+              <img src="assets/platforms/android.svg" alt="" />
+              <div><h3>iPlay Lite</h3><small>1.1 MB · v1.0.7</small></div>
+            </div>
+            <p style="margin-top:12px">Ultra-light 100% offline player with 5-band EQ, 3D audio &amp; zero permissions fluff for everyday playback.</p>
+          </div>
+          <a class="dl-btn" href="https://github.com/skt019/iPlay-Lite/releases/latest/download/iPlay-Lite-v1.0.7.apk">Download Lite APK</a>
+        </article>
+      </div>
+    </section>
+
+    <!-- What's New & Share -->
+    <section class="sec" id="whats-new">
+      <div class="split">
+        <article class="card reveal">
+          <div class="sec-tag" style="margin-bottom:4px">// Changelog v12.20.0</div>
+          <h3>What’s New</h3>
+          <ul class="wn-list">
+            <li><strong>Critical File-Open Fix:</strong> Music no longer stays stuck or blocks opening videos, IPTV channels, or new songs. Switching to a video stops background music &amp; Party Sync instantly; switching songs swaps synchronously with zero snap-back.</li>
+            <li><strong>Smart Party Sync Mode:</strong> Choosing your own song cleanly exits speaker-receiver mode so playback responds right away.</li>
+            <li><strong>Gen Z Website Redesign:</strong> Fresh pure-black neon bento site with interactive 20-speaker Offline Party Sync simulator &amp; cleaner GitHub repo (~120 MB old APK clutter removed).</li>
+            <li><strong>Also in recent drops:</strong> Live TV <code>● LIVE</code> Quick Source Switcher, Edit Song &amp; Tags Studio (Issue #65) with 1:1 cover cropper, and real ID3v2.3 writing.</li>
+          </ul>
+          <div class="tag-row" style="margin-top:16px">
+            <a class="pill lime" style="text-decoration:none" href="https://github.com/skt019/iPlay/releases/tag/v12.20.0">Release Notes →</a>
+          </div>
+        </article>
+
+        <article class="card reveal">
+          <div class="sec-tag" style="margin-bottom:4px">// Pass It On</div>
+          <h3>Send to the Squad</h3>
+          <p>Drop this link in the group chat before the party starts:</p>
+          <div class="share-box" id="shareText">iPlay v12.20.0 — 20-Phone Offline Party Sync + Video + Live TV (No Ads!)
+https://skt019.github.io/iPlay/</div>
+          <button type="button" class="btn btn-lime" style="width:100%;justify-content:center;padding:11px" id="copyShareBtn">Copy Link</button>
+        </article>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    <div class="foot-links">
+      <a href="https://github.com/skt019/iPlay">GitHub</a>
+      <a href="https://github.com/skt019/iPlay/releases/latest">Releases</a>
+      <a href="https://github.com/skt019/iPlay/issues">Issues</a>
+      <a href="privacy.html">Privacy</a>
+    </div>
+    <div class="ecg-wrap" aria-hidden="true">
+      <svg class="ecg-svg" viewBox="0 0 260 24" preserveAspectRatio="none">
+        <path class="ecg-path" d="M0,12 L84,12 L94,12 L101,4 L109,21 L117,2 L125,18 L131,12 L145,12 L260,12" />
+      </svg>
+    </div>
+    <div class="dev-credit">Santosh ❤️ Thakur</div>
+  </footer>
 
   <script>
     (function () {
-      var reveals = document.querySelectorAll('.reveal');
-      if ('IntersectionObserver' in window) {
-        var observer = new IntersectionObserver(function (entries) {
-          entries.forEach(function (entry) {
-            if (entry.isIntersecting) {
-              entry.target.classList.add('visible');
-              observer.unobserve(entry.target);
-            }
-          });
-        }, { threshold: 0.12 });
-        reveals.forEach(function (el) { observer.observe(el); });
-      } else {
-        reveals.forEach(function (el) { el.classList.add('visible'); });
-      }
+      const grid = document.getElementById('spkGrid');
+      const slider = document.getElementById('spkSlider');
+      const lbl = document.getElementById('spkCountLbl');
 
-      var lb = document.getElementById('lightbox');
-      var lbImg = document.getElementById('lightboxImg');
-      document.querySelectorAll('.shot[data-img]').forEach(function (card) {
-        card.addEventListener('click', function () {
-          lbImg.src = card.getAttribute('data-img');
-          lb.classList.add('open');
-        });
-      });
-      lb.addEventListener('click', function () {
-        lb.classList.remove('open');
-        lbImg.src = '';
-      });
-
-      var copyBtn = document.getElementById('copyBtn');
-      copyBtn.addEventListener('click', function () {
-        var text = document.getElementById('shareText').innerText;
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(function () {
-            copyBtn.textContent = 'Copied!';
-            setTimeout(function () { copyBtn.textContent = 'Copy Share Text'; }, 1800);
-          });
-        }
-      });
-      var navDl = document.getElementById('navDownloadMenu');
-      var navDlBtn = document.getElementById('navDownloadBtn');
-      var navDlOpts = document.getElementById('navDownloadOptions');
-      function closeNavDownload() {
-        if (!navDl) return;
-        navDl.classList.remove('open');
-        if (navDlBtn) navDlBtn.setAttribute('aria-expanded', 'false');
-      }
-      if (navDl && navDlBtn) {
-        navDlBtn.addEventListener('click', function (e) {
-          e.preventDefault();
-          e.stopPropagation();
-          var willOpen = !navDl.classList.contains('open');
-          navDl.classList.toggle('open', willOpen);
-          navDlBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-        });
-        document.addEventListener('click', function (e) {
-          if (navDl.classList.contains('open') && !navDl.contains(e.target)) closeNavDownload();
-        });
-        document.addEventListener('keydown', function (e) {
-          if (e.key === 'Escape') closeNavDownload();
-        });
-        if (navDlOpts) {
-          navDlOpts.querySelectorAll('a').forEach(function (a) {
-            a.addEventListener('click', closeNavDownload);
-          });
+      function buildSpeakers() {
+        grid.innerHTML = '';
+        for (let i = 1; i <= 20; i++) {
+          const el = document.createElement('div');
+          el.className = 'spk' + (i === 1 ? ' host' : '');
+          el.dataset.idx = i;
+          el.innerHTML = '<div class="eq-bars"><i></i><i></i><i></i></div><span>' + (i === 1 ? 'HOST' : 'S' + i) + '</span>';
+          grid.appendChild(el);
         }
       }
+
+      function updateSpeakers(count) {
+        lbl.textContent = count + ' / 20 Phones';
+        grid.querySelectorAll('.spk').forEach(el => {
+          const idx = Number(el.dataset.idx);
+          if (idx === 1) { el.className = 'spk host'; return; }
+          el.className = 'spk' + (idx <= count ? ' on' : '');
+        });
+      }
+
+      buildSpeakers();
+      updateSpeakers(Number(slider.value));
+      slider.addEventListener('input', () => updateSpeakers(Number(slider.value)));
+
+      document.querySelectorAll('.sim-toggle').forEach(btn => {
+        btn.addEventListener('click', () => btn.classList.toggle('active'));
+      });
+
+      const copyBtn = document.getElementById('copyShareBtn');
+      const shareTxt = document.getElementById('shareText').textContent;
+      copyBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(shareTxt);
+          copyBtn.textContent = 'Copied! Send it ⚡';
+          setTimeout(() => copyBtn.textContent = 'Copy Link', 2000);
+        } catch {
+          copyBtn.textContent = 'Select & Copy';
+        }
+      });
+
+      const io = new IntersectionObserver(entries => {
+        entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+      }, { threshold: 0.12 });
+      document.querySelectorAll('.reveal').forEach(el => io.observe(el));
     })();
   </script>
 </body>

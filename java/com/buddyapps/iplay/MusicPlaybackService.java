@@ -127,9 +127,16 @@ public class MusicPlaybackService extends Service {
             float speed,
             int resumePosMs,
             boolean autoPlay) {
-        if (com.buddyapps.iplay.sync.PartySyncController.tryInterceptQueue(
+        int safeIdx = (uris != null && !uris.isEmpty())
+                ? Math.max(0, Math.min(startIndex, uris.size() - 1)) : 0;
+        boolean targetIsAudio = (isAudioFlags == null || safeIdx >= isAudioFlags.size())
+                || Boolean.TRUE.equals(isAudioFlags.get(safeIdx));
+        if (targetIsAudio && com.buddyapps.iplay.sync.PartySyncController.tryInterceptQueue(
                 ctx, uris, titles, artists, albumIds, startIndex, resumePosMs, autoPlay)) {
             return;
+        }
+        if (!targetIsAudio) {
+            com.buddyapps.iplay.sync.PartySyncController.stopIfActive();
         }
         PlayerActivity.dismissPipIfActive();
         synchronized (pendingUris) {
@@ -151,6 +158,18 @@ public class MusicPlaybackService extends Service {
             pendingAutoPlay = autoPlay;
         }
         SettingsStore st = new SettingsStore(ctx);
+        MusicPlaybackService existing = instance;
+        if (existing != null && android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            // Swap track synchronously on main thread so old song stops instantly and
+            // PlayerActivity.onResume() never snaps back to the stale previous queue.
+            existing.loadPendingAndPlay();
+            if (isBgAllowed(st)) {
+                Intent fgIntent = new Intent(ctx, MusicPlaybackService.class);
+                fgIntent.setAction(ACTION_SYNC_FG);
+                startAppropriate(ctx, fgIntent, true);
+            }
+            return;
+        }
         Intent intent = new Intent(ctx, MusicPlaybackService.class);
         intent.setAction(ACTION_PLAY_PENDING);
         startAppropriate(ctx, intent, isBgAllowed(st));
@@ -613,6 +632,13 @@ public class MusicPlaybackService extends Service {
             cachedArtUri = "";
             cachedArtBitmap = null;
             stationFallbackArt = null;
+            // Clear pending queue immediately after copying so duplicate start intents never replay old state.
+            pendingUris.clear();
+            pendingTitles.clear();
+            pendingArtists.clear();
+            pendingIsAudio.clear();
+            pendingAlbumIds.clear();
+            pendingArtUrls.clear();
         }
         int reqSeek = -1;
         synchronized (pendingUris) {

@@ -27,7 +27,7 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 
 ## Contents
 
-- [Latest Release — v12.19.0](#latest-release--v12190)
+- [Latest Release — v12.20.0](#latest-release--v12200)
 - [Three Editions — iPlay Pro, iPlay TV & iPlay Lite](#android-download)
 - [Why Choose iPlay Pro?](#why-choose-iplay-pro)
 - [App Highlights](#app-highlights)
@@ -45,14 +45,14 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 - **No App Required for Friends:** Anyone on the same Wi-Fi or Hotspot opens the link in Chrome/Safari and listens from a **pure AMOLED true-black (`#000000`) single-screen speaker web page** featuring the official iPlay logo vinyl disc, HiDPI 3-mode neon visualizer (Bars / Wave / Mirror), Smooth/Balanced/Fast selector, and one-tap Copy / Share / WhatsApp link bar.
 - **Built for Real Parties:** Up to **20 speakers**, Live Mic with auto-ducking, shared 5-band EQ, per-speaker volume/mute, real-time monotonic clock pacing, and locked/screen-off background speaker playback.
 
-## Latest Release — v12.19.0
+## Latest Release — v12.20.0
 
-**iPlay v12.19.0** upgrades the Live TV IPTV hub, streamlines Party Sync back to lean 100% offline Wi-Fi/Hotspot sync, ships the complete **Edit Song &amp; Tags Studio (Issue #65)**, and cleans up repository clutter:
+**iPlay v12.20.0** fixes the music-to-file playback handoff bug, unveils a brand-new **Gen Z AMOLED website** highlighting **Offline 20-Phone Party Sync**, and keeps everything lean and ad-free:
 
-- **Live TV IPTV UI Upgrade:** Glowing `● LIVE` badge, one-tap Quick Source Switcher bar (**India**, **Regional &amp; Public**, **FAST TV**, **Favourites**), richer ObsidianDark specular channel tiles, bright white rounded logo wells, and silky press-scale feedback.
-- **Edit Song &amp; Tags Studio (Issue #65):** Long-press cover art (single cover or CoverFlow), tap `⋮`, or jump from Lyrics &amp; Audio Specs for live square cover preview, interactive 1:1 drag/pinch/zoom/rotate cropper, Export to gallery, Clear/Delete, and real ID3v2.3 MP3 writing with safe scoped-storage fallback.
-- **Lean Offline-Only Party Sync:** Removed online MQTT/upload code &amp; `party.html` — Party Sync runs 100% offline over Wi-Fi / Hotspot (up to 20 phones + local browser speaker at `http://<Host-IP>:47891`).
-- **Repository &amp; Website Cleanup:** Removed ~120 MB of old root APK files (`base.apk`, `iPlay-v9.*.apk`), refreshed `index.html`, and streamlined documentation.
+- **Critical Playback Handoff Fix:** Opening any video, IPTV stream, or new song while music plays now stops the old music immediately and swaps tracks synchronously with zero stale-queue snap-back in `onResume()`.
+- **Smart Party Sync Switching:** Choosing your own song disconnects speaker-receiver mode cleanly so playback responds instantly.
+- **Gen Z AMOLED Website Redesign:** Pure-black neon bento layout with an interactive **20-Speaker Offline Party Sync simulator**, kinetic marquee, and cleaner repository (~120 MB old APK clutter removed).
+- **Also includes:** Live TV `● LIVE` badge & Quick Source Switcher bar, Edit Song & Tags Studio (Issue #65) with live 1:1 cover cropper, and real ID3v2.3 MP3 writing.
 
 ## Android Download
 

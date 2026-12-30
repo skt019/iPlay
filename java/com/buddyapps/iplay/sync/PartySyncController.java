@@ -56,6 +56,10 @@ public class PartySyncController {
         if (uris == null || uris.isEmpty()) return false;
         int safeIdx = Math.max(0, Math.min(startIndex, uris.size() - 1));
         String selUri = uris.get(safeIdx);
+        // Disconnect speaker-receiver mode cleanly when user chooses their own song
+        if (pc != null && pc.isReceiving()) {
+            pc.disconnectReceiving();
+        }
         // Let live HTTP radio/streams continue playing through MusicPlaybackService
         if (selUri == null || selUri.isEmpty()
                 || selUri.startsWith("http://") || selUri.startsWith("https://")) {
@@ -135,6 +139,22 @@ public class PartySyncController {
     public static boolean isSessionActive() {
         PartySyncController pc = instance;
         return pc != null && (pc.isHosting() || pc.isReceiving());
+    }
+
+    /** Stops any active Party Sync hosting or speaker-receiving session cleanly (e.g., when opening a video/file). */
+    public static void stopIfActive() {
+        PartySyncController pc = instance;
+        if (pc != null) {
+            try { pc.stopAllPartyModes(); } catch (Throwable ignored) {}
+        }
+    }
+
+    /** Disconnects speaker-receiving mode if active so the user can open their own audio file. */
+    public static void disconnectReceivingIfActive() {
+        PartySyncController pc = instance;
+        if (pc != null && pc.isReceiving()) {
+            try { pc.disconnectReceiving(); } catch (Throwable ignored) {}
+        }
     }
 
     public static PartySyncController get(Context ctx) {

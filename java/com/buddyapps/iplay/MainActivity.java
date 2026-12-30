@@ -1426,7 +1426,8 @@ public class MainActivity extends Activity {
                                 saved.currentIndex, 1.0f, saved.positionMs, true);
                     }
                 }
-                if (com.buddyapps.iplay.sync.PartySyncController.isSessionActive()) {
+                if (com.buddyapps.iplay.sync.PartySyncController.isSessionActive()
+                        && MusicPlaybackService.getInstance() == null) {
                     startActivity(new Intent(MainActivity.this, com.buddyapps.iplay.sync.PartySyncActivity.class));
                     return;
                 }
@@ -5092,6 +5093,20 @@ public class MainActivity extends Activity {
             artUrls.add(v.artUrl != null ? v.artUrl : "");
         }
         QueueTransfer.setWithArt(uris, titles, artists, audioFlags, albumIds, artUrls, startIndex);
+        int safeIdx = Math.max(0, Math.min(startIndex, audioFlags.length - 1));
+        if (!audioFlags[safeIdx]) {
+            // Stop any background music / party sync immediately when opening a video or IPTV stream.
+            com.buddyapps.iplay.sync.PartySyncController.stopIfActive();
+            try {
+                PartySyncManager pm = PartySyncManager.getActiveInstance();
+                if (pm != null) pm.stopAll();
+            } catch (Throwable ignored) {}
+            if (MusicPlaybackService.getInstance() != null) {
+                MusicPlaybackService.stopPlayback(this);
+            }
+        } else {
+            com.buddyapps.iplay.sync.PartySyncController.disconnectReceivingIfActive();
+        }
         Intent intent = new Intent(this, PlayerActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         intent.putExtra(PlayerActivity.EXTRA_START_INDEX, startIndex);

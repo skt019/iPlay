@@ -139,6 +139,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private static final int REQ_PICK_LRC = 4403;
     private static final int REQ_PICK_COVER = 4404;
     private EditTagsDialogHelper.EditSession activeEditTagsSession;
+    private boolean pendingNewIntentPlay = false;
     private static final String ACTION_PIP_CONTROL = "com.buddyapps.iplay.PIP_CONTROL";
     private static final String EXTRA_PIP_CMD = "pip_cmd";
     private static final int PIP_CMD_TOGGLE = 1;
@@ -991,12 +992,16 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         if (isCurrentAudio()) {
             MusicPlaybackService.setListener(serviceListener);
             com.buddyapps.iplay.sync.PartySyncController.get(this).player.addListener(partySyncUiListener);
-            if (isPartySyncHostActive()) {
+            if (pendingNewIntentPlay) {
+                pendingNewIntentPlay = false;
+            } else if (isPartySyncHostActive()) {
                 VideoItem curItem = com.buddyapps.iplay.sync.PartySyncController.get(this).player.getCurrentSong();
                 if (curItem != null) partySyncUiListener.onTrackChanged(curItem);
             } else if (MusicPlaybackService.getInstance() != null && MusicPlaybackService.getInstance().hasQueue()) {
                 syncFromServiceUi();
             }
+        } else {
+            pendingNewIntentPlay = false;
         }
         refreshHeaderState();
         updateModeVisibility();
@@ -1124,9 +1129,12 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             return;
         }
         saveCurrentPosition();
+        pendingNewIntentPlay = true;
         parseIntent(intent);
         if (!queueUris.isEmpty()) {
             playAtIndex(currentIndex);
+        } else {
+            pendingNewIntentPlay = false;
         }
     }
 
@@ -6380,11 +6388,15 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
         final boolean audio = isCurrentAudio();
         if (audio) {
+            com.buddyapps.iplay.sync.PartySyncController.disconnectReceivingIfActive();
             MusicPlaybackService.setListener(serviceListener);
             MusicPlaybackService.playQueue(
                     this, queueUris, queueTitles, queueArtists,
                     queueIsAudio, queueAlbumIds, queueArtUrls, currentIndex, SPEEDS[speedIndex]);
-            if (MusicPlaybackService.getInstance() != null) {
+            if (isPartySyncHostActive()) {
+                VideoItem curSync = com.buddyapps.iplay.sync.PartySyncController.get(this).player.getCurrentSong();
+                if (curSync != null) partySyncUiListener.onTrackChanged(curSync);
+            } else if (MusicPlaybackService.getInstance() != null) {
                 MusicPlaybackService.getInstance().setPlaybackPitch(currentPitch);
             }
             if (settings.isBackgroundAudio() && !settings.isZeroBackgroundBattery()) {
@@ -6392,6 +6404,12 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             }
             return;
         }
+        // Opening a Video / IPTV / non-audio file: always stop active music & party sync immediately!
+        com.buddyapps.iplay.sync.PartySyncController.stopIfActive();
+        try {
+            PartySyncManager pm = PartySyncManager.getActiveInstance();
+            if (pm != null) pm.stopAll();
+        } catch (Throwable ignored) {}
         if (MusicPlaybackService.getInstance() != null) {
             MusicPlaybackService.stopPlayback(this);
         }
