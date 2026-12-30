@@ -4061,6 +4061,11 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                         openLyricsPicker();
                     }
                 })
+                .setNegativeButton("🏷 Edit Tags", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        openEditTagsDialog(false);
+                    }
+                })
                 .setPositiveButton("Close", null)
                 .show();
     }
@@ -5376,12 +5381,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             }
             @Override public void onLog(String msg) { showHud(msg); }
         });
-        String status = "Status: " + mgr.getStatusText()
-                + (mgr.isOnlineMode() && !mgr.getOnlineRoomCode().isEmpty()
-                ? ("\nRoom Code: " + mgr.getOnlineRoomCode()) : "");
+        String status = "Status: " + mgr.getStatusText();
         final String[] items = {"👥 Offline Music Sync (Up to 20 Speakers)",
-                "🎉 Host Party on Wi-Fi (Browser)", "🌐 Host Online Room (6-digit code)",
-                "🔍 Find Nearby Hosts", "🔑 Join by Room Code", "⏹ Stop Party"};
+                "🎉 Host Party on Wi-Fi (Browser)",
+                "🔍 Find Nearby Hosts", "⏹ Stop Party"};
         new android.app.AlertDialog.Builder(this)
                 .setTitle("Music Share & Party")
                 .setMessage(status)
@@ -5396,10 +5399,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                                 startActivity(syncI);
                                 break;
                             case 1: mgr.startWifiHost(fallback, startIdx); showHud("🎉 Wi-Fi Party started"); break;
-                            case 2: mgr.startOnlineHost(fallback, startIdx); showHud("🌐 Online Party room created"); break;
-                            case 3: mgr.startDiscovery(); showHud("🔍 Scanning for nearby parties…"); break;
-                            case 4: showPartyJoinCodeDialog(mgr); break;
-                            case 5: mgr.stopAll(); PartySyncManager.setHostPlaybackDelegate(null);
+                            case 2: mgr.startDiscovery(); showHud("🔍 Scanning for nearby parties…"); break;
+                            case 3: mgr.stopAll(); PartySyncManager.setHostPlaybackDelegate(null);
                                 showHud("Party stopped"); break;
                         }
                     }

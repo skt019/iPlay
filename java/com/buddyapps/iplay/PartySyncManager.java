@@ -217,43 +217,9 @@ public class PartySyncManager {
         return "http://" + ip + ":" + HTTP_PORT + "/";
     }
 
-    public static final String ONLINE_WEB_BASE = "https://skt019.github.io/iPlay/party.html?room=";
-    private static final String KEY_ONLINE_WEB_BASE = "online_web_base_url";
-
-    public static String getSavedOnlineWebBase(Context ctx) {
-        try {
-            String v = ctx.getSharedPreferences("iplay_sync_prefs", Context.MODE_PRIVATE)
-                    .getString(KEY_ONLINE_WEB_BASE, "");
-            if (v != null && !v.trim().isEmpty()) return normalizeOnlineWebBase(v.trim());
-        } catch (Throwable ignored) {}
-        return ONLINE_WEB_BASE;
-    }
-
-    public static void setSavedOnlineWebBase(Context ctx, String rawUrl) {
-        String clean = (rawUrl == null || rawUrl.trim().isEmpty()) ? "" : normalizeOnlineWebBase(rawUrl.trim());
-        ctx.getSharedPreferences("iplay_sync_prefs", Context.MODE_PRIVATE)
-                .edit().putString(KEY_ONLINE_WEB_BASE, clean).apply();
-    }
-
-    private static String normalizeOnlineWebBase(String input) {
-        String u = input.trim();
-        if (!u.startsWith("http://") && !u.startsWith("https://")) u = "https://" + u;
-        if (u.contains("?room=")) return u;
-        if (u.endsWith(".html")) return u + "?room=";
-        if (u.endsWith("/")) return u + "party.html?room=";
-        return u + "/party.html?room=";
-    }
-
+    /** Online Music Share removed in v12.19.0 — Party Sync runs cleanly offline over Wi-Fi/Hotspot. */
     public String getOnlineShareWebUrl() {
-        if (!isOnlineMode || onlineRoomCode == null || onlineRoomCode.isEmpty()) return "";
-        return getSavedOnlineWebBase(appCtx) + onlineRoomCode;
-    }
-
-    /** Instant sync push invoked whenever host changes track, plays, pauses, or seeks. */
-    public void forcePushOnlineSync() {
-        if (!isHost || !isOnlineMode) return;
-        onlineLastDeliveredMsg = "";
-        pushOnlineStateAsync();
+        return "";
     }
 
     public String getCurrentTrackTitle() {
@@ -396,15 +362,7 @@ public class PartySyncManager {
     }
 
     public void startOnlineHost(List<VideoItem> fallbackPlaylist, int fallbackIndex) {
-        MusicPlaybackService svc = MusicPlaybackService.getInstance();
-        if (svc != null && svc.hasQueue()) {
-            startHostInternal(null, 0, true, svc);
-        } else if (fallbackPlaylist != null && !fallbackPlaylist.isEmpty()) {
-            startHostInternal(fallbackPlaylist,
-                    Math.max(0, Math.min(fallbackPlaylist.size() - 1, fallbackIndex)), true, null);
-        } else {
-            startHostInternal(null, 0, true, null);
-        }
+        log("Offline Party Sync is active — use Wi-Fi / Hotspot mode.");
     }
 
     public void startHost(List<VideoItem> playlist, int startIndex, boolean onlineMode) {
@@ -1214,6 +1172,11 @@ public class PartySyncManager {
     }
 
     public void joinOnlineRoom(final String code) {
+        log("Online room mode removed — join over Wi-Fi / Hotspot instead.");
+        return;
+    }
+
+    private void joinOnlineRoomLegacyDisabled(final String code) {
         final String cleanCode = code != null ? code.replaceAll("[^0-9A-Za-z]", "") : "";
         if (cleanCode.isEmpty()) return;
         stopAll();

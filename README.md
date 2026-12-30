@@ -27,7 +27,7 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 
 ## Contents
 
-- [Latest Release — v12.0.0](#latest-release--v1200)
+- [Latest Release — v12.19.0](#latest-release--v12190)
 - [Three Editions — iPlay Pro, iPlay TV & iPlay Lite](#android-download)
 - [Why Choose iPlay Pro?](#why-choose-iplay-pro)
 - [App Highlights](#app-highlights)
@@ -45,14 +45,14 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 - **No App Required for Friends:** Anyone on the same Wi-Fi or Hotspot opens the link in Chrome/Safari and listens from a **pure AMOLED true-black (`#000000`) single-screen speaker web page** featuring the official iPlay logo vinyl disc, HiDPI 3-mode neon visualizer (Bars / Wave / Mirror), Smooth/Balanced/Fast selector, and one-tap Copy / Share / WhatsApp link bar.
 - **Built for Real Parties:** Up to **20 speakers**, Live Mic with auto-ducking, shared 5-band EQ, per-speaker volume/mute, real-time monotonic clock pacing, and locked/screen-off background speaker playback.
 
-## Latest Release — v12.13.0
+## Latest Release — v12.19.0
 
-**iPlay v12.13.0** fixes the critical video &amp; IPTV open crash, brightens channel logos for crisp legibility, and adds a second India Live TV list (**India — Regional &amp; Public**) alongside **India**:
+**iPlay v12.19.0** upgrades the Live TV IPTV hub, streamlines Party Sync back to lean 100% offline Wi-Fi/Hotspot sync, ships the complete **Edit Song &amp; Tags Studio (Issue #65)**, and cleans up repository clutter:
 
-- **Critical Crash Fix (Video &amp; IPTV Playback):** Replaced `queueTopBtn.setText(GLYPH_QUEUE)` with `setButtonGlyph(...)` in `PlayerActivity` so opening any local video or IPTV stream never throws `Resources.NotFoundException`.
-- **Bright, Crisp Channel Logos:** Upgraded Live TV channel logo wells to clean bright white (`#FFFFFF`) rounded tiles with `ARGB_8888` decoding (preserving transparent PNG alpha), smart `Referer` headers, and richer high-contrast monograms.
-- **Two India Live TV Lists:** Added **India — Regional &amp; Public (`IN_PUB`)** right beneath **India (`IN`)** in the searchable Country Picker, loading official `iptv-org` India &amp; regional language playlists (Hindi, Bhojpuri, Tamil, Telugu, Bengali, Malayalam, Punjabi, Marathi, Kannada, Gujarati, Odia, Urdu, Assamese, Sports, News &amp; Entertainment) with 6-hour caching.
-- **Also includes:** ObsidianDark &amp; CinematicRed Live TV UI, 200+ Country Picker, Free FAST TV, Animated Cache &amp; Storage Studio, Issues #63–#64 fixes, and Zero-App Party Sync (up to 20 speakers).
+- **Live TV IPTV UI Upgrade:** Glowing `● LIVE` badge, one-tap Quick Source Switcher bar (**India**, **Regional &amp; Public**, **FAST TV**, **Favourites**), richer ObsidianDark specular channel tiles, bright white rounded logo wells, and silky press-scale feedback.
+- **Edit Song &amp; Tags Studio (Issue #65):** Long-press cover art (single cover or CoverFlow), tap `⋮`, or jump from Lyrics &amp; Audio Specs for live square cover preview, interactive 1:1 drag/pinch/zoom/rotate cropper, Export to gallery, Clear/Delete, and real ID3v2.3 MP3 writing with safe scoped-storage fallback.
+- **Lean Offline-Only Party Sync:** Removed online MQTT/upload code &amp; `party.html` — Party Sync runs 100% offline over Wi-Fi / Hotspot (up to 20 phones + local browser speaker at `http://<Host-IP>:47891`).
+- **Repository &amp; Website Cleanup:** Removed ~120 MB of old root APK files (`base.apk`, `iPlay-v9.*.apk`), refreshed `index.html`, and streamlined documentation.
 
 ## Android Download
 

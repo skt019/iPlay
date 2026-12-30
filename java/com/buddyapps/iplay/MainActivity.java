@@ -2745,13 +2745,29 @@ public class MainActivity extends Activity {
             liveTitle.setTypeface(null, Typeface.BOLD);
             hdrRow.addView(liveTitle);
 
+            TextView liveBadgeTv = new TextView(this);
+            liveBadgeTv.setText("● LIVE");
+            liveBadgeTv.setTextColor(Color.parseColor("#FF5C6C"));
+            liveBadgeTv.setTextSize(9.5f);
+            liveBadgeTv.setTypeface(null, Typeface.BOLD);
+            liveBadgeTv.setLetterSpacing(0.06f);
+            liveBadgeTv.setPadding(UiHelper.dp(this, 6), UiHelper.dp(this, 2),
+                    UiHelper.dp(this, 6), UiHelper.dp(this, 2));
+            liveBadgeTv.setBackground(UiHelper.borderedRectPx(
+                    this, Color.argb(42, 229, 9, 20), Color.argb(135, 229, 9, 20), 1, 8));
+            LinearLayout.LayoutParams lbLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lbLp.leftMargin = UiHelper.dp(this, 7);
+            liveBadgeTv.setLayoutParams(lbLp);
+            hdrRow.addView(liveBadgeTv);
+
             TextView chCountTv = new TextView(this);
-            chCountTv.setText(iptvCountryLoading ? "loading…" : (totalCh + " ch"));
+            chCountTv.setText(iptvCountryLoading ? "syncing…" : (totalCh + " ch"));
             chCountTv.setTextColor(MB_TEXT_SEC);
             chCountTv.setTextSize(11.5f);
             LinearLayout.LayoutParams ccLp = new LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            ccLp.leftMargin = UiHelper.dp(this, 8);
+            ccLp.leftMargin = UiHelper.dp(this, 7);
             chCountTv.setLayoutParams(ccLp);
             hdrRow.addView(chCountTv);
 
@@ -2835,6 +2851,64 @@ public class MainActivity extends Activity {
             });
             hdrRow.addView(gearBtn);
             subHeaderBox.addView(hdrRow);
+
+            // 1b. One-Tap Quick Source Switcher (India / Regional & Public / FAST TV / Favourites)
+            android.widget.HorizontalScrollView qsScroll = new android.widget.HorizontalScrollView(this);
+            qsScroll.setHorizontalScrollBarEnabled(false);
+            LinearLayout.LayoutParams qssLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            qssLp.topMargin = UiHelper.dp(this, 7);
+            qsScroll.setLayoutParams(qssLp);
+            LinearLayout qsRow = new LinearLayout(this);
+            qsRow.setOrientation(LinearLayout.HORIZONTAL);
+            final String[][] quickLists = {
+                    {"IN", "India", "🇮🇳", "🇮🇳 India"},
+                    {IptvStore.COUNTRY_INDIA_PUBLIC, "India — Regional & Public", "📺", "📺 Regional"},
+                    {IptvStore.COUNTRY_FAST, "Free FAST TV", "🎬", "🎬 FAST TV"},
+                    {"__FAV__", "Favourites", "★", "★ Fav (" + favCount + ")"}
+            };
+            for (final String[] ql : quickLists) {
+                final boolean isFavChip = "__FAV__".equals(ql[0]);
+                boolean active = isFavChip ? iptvFavOnly : (!iptvFavOnly && ql[0].equalsIgnoreCase(curCountryCode));
+                TextView pill = new TextView(this);
+                pill.setText(ql[3]);
+                pill.setTextSize(11.3f);
+                pill.setTypeface(null, Typeface.BOLD);
+                pill.setTextColor(active ? Color.WHITE : Color.parseColor("#CFD6E4"));
+                pill.setPadding(UiHelper.dp(this, 11), UiHelper.dp(this, 5),
+                        UiHelper.dp(this, 11), UiHelper.dp(this, 5));
+                pill.setBackground(active
+                        ? UiHelper.borderedRectPx(this, Color.parseColor("#E50914"), Color.argb(180, 255, 110, 120), 1, 18)
+                        : UiHelper.borderedRectPx(this, Color.parseColor("#181A24"), Color.argb(46, 255, 255, 255), 1, 18));
+                LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                plp.rightMargin = UiHelper.dp(this, 6);
+                pill.setLayoutParams(plp);
+                UiHelper.attachPressScale(pill);
+                UiHelper.attachTvFocusHighlight(pill, 18);
+                pill.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        if (isFavChip) {
+                            iptvFavOnly = !iptvFavOnly;
+                            iptvViewMode = 1;
+                            rebuildSubHeader();
+                            rebuildVisibleRows();
+                        } else {
+                            iptvStore.setActiveCountry(ql[0], ql[1], ql[2]);
+                            iptvCategoryFilter = "All";
+                            iptvFavOnly = false;
+                            iptvViewMode = 1;
+                            iptvLoadedCountryCode = "";
+                            iptvCountryChannels.clear();
+                            rebuildSubHeader();
+                            rebuildVisibleRows();
+                        }
+                    }
+                });
+                qsRow.addView(pill);
+            }
+            qsScroll.addView(qsRow);
+            subHeaderBox.addView(qsScroll);
 
             // 2. MovieBox-Tv Inline Search Bar (rounded 12dp ObsidianCard)
             LinearLayout searchBox = new LinearLayout(this);
@@ -6992,14 +7066,15 @@ public class MainActivity extends Activity {
             h.card = new LinearLayout(MainActivity.this);
             h.card.setOrientation(isGrid ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
             h.card.setGravity(isGrid ? Gravity.CENTER_HORIZONTAL : Gravity.CENTER_VERTICAL);
-            // Advanced MovieBox-Tv ObsidianCard gradient tile with subtle glass border & shadow
+            // Advanced ObsidianCard specular gradient tile with subtle glass border & tactile press
             android.graphics.drawable.GradientDrawable cardGrad = new android.graphics.drawable.GradientDrawable(
                     android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                    new int[]{Color.parseColor("#1D1E28"), Color.parseColor("#121218")});
+                    new int[]{Color.parseColor("#242636"), Color.parseColor("#11121A")});
             cardGrad.setCornerRadius(UiHelper.dp(MainActivity.this, cols >= 3 ? 13 : 15));
-            cardGrad.setStroke(UiHelper.dp(MainActivity.this, 1), Color.argb(48, 255, 255, 255));
+            cardGrad.setStroke(UiHelper.dp(MainActivity.this, 1), Color.argb(62, 255, 255, 255));
             h.card.setBackground(cardGrad);
-            h.card.setElevation(UiHelper.dp(MainActivity.this, 3));
+            h.card.setElevation(UiHelper.dp(MainActivity.this, 4));
+            UiHelper.attachPressScale(h.card);
             int pad = UiHelper.dp(MainActivity.this, !isGrid ? 10 : 7);
             h.card.setPadding(pad, pad, pad, pad);
 
