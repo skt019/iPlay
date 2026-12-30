@@ -1071,18 +1071,20 @@ public class PartySyncManager {
     private String uploadTrackOnline(VideoItem item) {
         String u = uploadToCatbox(item);
         if (u != null && !u.isEmpty()) return u;
-        return uploadToTempSh(item);
+        log("↩️ Primary relay slow/unavailable — trying tmpfiles.org backup…");
+        return uploadToTmpfiles(item);
     }
 
     private String uploadToCatbox(VideoItem item) {
-        return multipartUpload("https://catbox.moe/user/api.php", "fileToUpload", item, "fileupload");
+        return multipartUpload("https://catbox.moe/user/api.php", "fileToUpload", item, "fileupload", false);
     }
 
-    private String uploadToTempSh(VideoItem item) {
-        return multipartUpload("https://temp.sh/upload", "file", item, null);
+    private String uploadToTmpfiles(VideoItem item) {
+        return multipartUpload("https://tmpfiles.org/api/v1/upload", "file", item, null, true);
     }
 
-    private String multipartUpload(String endpoint, String fieldName, VideoItem item, String reqTypeVal) {
+    private String multipartUpload(String endpoint, String fieldName, VideoItem item,
+                                   String reqTypeVal, boolean parseTmpfilesJson) {
         HttpURLConnection conn = null;
         InputStream in = null;
         ParcelFileDescriptor pfd = null;
@@ -1103,31 +1105,44 @@ public class PartySyncManager {
             String boundary = "----iPlayParty" + System.currentTimeMillis();
             String ext = guessExtension(item);
             String fname = "iplay_track." + ext;
+            String mime = detectAudioMime(item);
+
+            StringBuilder headSb = new StringBuilder();
+            if (reqTypeVal != null) {
+                headSb.append("--").append(boundary).append("\r\n");
+                headSb.append("Content-Disposition: form-data; name=\"reqtype\"\r\n\r\n");
+                headSb.append(reqTypeVal).append("\r\n");
+            }
+            headSb.append("--").append(boundary).append("\r\n");
+            headSb.append("Content-Disposition: form-data; name=\"").append(fieldName)
+                    .append("\"; filename=\"").append(fname).append("\"\r\n");
+            headSb.append("Content-Type: ").append(mime).append("\r\n\r\n");
+            byte[] headBytes = headSb.toString().getBytes(StandardCharsets.UTF_8);
+            byte[] tailBytes = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8);
 
             conn = (HttpURLConnection) new URL(endpoint).openConnection();
             conn.setDoOutput(true);
-            conn.setConnectTimeout(8000);
-            conn.setReadTimeout(60000);
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(90000);
             conn.setRequestMethod("POST");
-            conn.setChunkedStreamingMode(16384);
+            // Fixed-length avoids nginx/catbox dropping chunked POST uploads from Android HttpURLConnection!
+            if (sz > 0L) {
+                long totalLen = headBytes.length + sz + tailBytes.length;
+                conn.setFixedLengthStreamingMode(totalLen);
+            } else {
+                conn.setChunkedStreamingMode(16384);
+            }
             conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
             conn.setRequestProperty("User-Agent", "curl/8.5.0");
 
             try (DataOutputStream dos = new DataOutputStream(conn.getOutputStream())) {
-                if (reqTypeVal != null) {
-                    dos.writeBytes("--" + boundary + "\r\n");
-                    dos.writeBytes("Content-Disposition: form-data; name=\"reqtype\"\r\n\r\n");
-                    dos.writeBytes(reqTypeVal + "\r\n");
-                }
-                dos.writeBytes("--" + boundary + "\r\n");
-                dos.writeBytes("Content-Disposition: form-data; name=\"" + fieldName + "\"; filename=\"" + fname + "\"\r\n");
-                dos.writeBytes("Content-Type: " + detectAudioMime(item) + "\r\n\r\n");
+                dos.write(headBytes);
                 byte[] buf = new byte[16384];
                 int n;
                 while ((n = in.read(buf)) > 0) {
                     dos.write(buf, 0, n);
                 }
-                dos.writeBytes("\r\n--" + boundary + "--\r\n");
+                dos.write(tailBytes);
                 dos.flush();
             }
 
@@ -1139,9 +1154,24 @@ public class PartySyncManager {
                 while ((ln = br.readLine()) != null) sb.append(ln);
                 br.close();
                 String resp = sb.toString().trim();
+                if (parseTmpfilesJson) {
+                    try {
+                        org.json.JSONObject jo = new org.json.JSONObject(resp);
+                        org.json.JSONObject data = jo.optJSONObject("data");
+                        String pageUrl = data != null ? data.optString("url", "") : "";
+                        if (!pageUrl.isEmpty()) {
+                            return pageUrl.replace("https://tmpfiles.org/", "https://tmpfiles.org/dl/")
+                                    .replace("http://tmpfiles.org/", "https://tmpfiles.org/dl/");
+                        }
+                    } catch (Throwable ignored) {}
+                    return null;
+                }
                 return resp.startsWith("http") ? resp : null;
+            } else {
+                log("⚠️ Upload relay HTTP " + code);
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            log("⚠️ Upload error: " + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()));
         } finally {
             try { if (in != null) in.close(); } catch (Throwable ignored) {}
             try { if (pfd != null) pfd.close(); } catch (Throwable ignored) {}
