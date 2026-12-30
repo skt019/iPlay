@@ -975,7 +975,7 @@ public class PartySyncManager {
                     }
                     updateHostStatusSummary();
                     notifyState();
-                    try { Thread.sleep(2000); } catch (InterruptedException e) { break; }
+                    try { Thread.sleep(1500); } catch (InterruptedException e) { break; }
                 }
             }
         }, "iPlay-OnlineHost");
@@ -1048,8 +1048,9 @@ public class PartySyncManager {
             return;
         }
 
-        // Avoid redundant publish when paused unless upload just finished
-        String dedupSig = hostTrackKey + "|" + isHostPlayingNow() + "|" + (audioUrl != null ? audioUrl : "") + "|" + (getCurrentHostPosMs() / 4000L);
+        // Tighten online sync pulse (1.5s buckets + immediate push when playing/track/url changes)
+        String dedupSig = curKey + "|" + isHostPlayingNow() + "|" + (audioUrl != null ? audioUrl : "")
+                + "|" + (getCurrentHostPosMs() / 1500L);
         if (dedupSig.equals(onlineLastDeliveredMsg)) return;
 
         synchronized (mqttWriteLock) {

@@ -165,6 +165,7 @@
       <span>🔊</span>
       <input id="volSlider" type="range" min="0" max="100" value="90" />
       <span id="volLbl" style="width:32px;font-size:10px">90%</span>
+      <button class="sbtn" id="syncBtn" title="Snap to Host Live Position">↻ Sync</button>
     </div>
 
     <button class="cta-btn" id="listenBtn">Tap to Start Listening Live</button>
@@ -219,6 +220,8 @@
   let lastAudioUrl = "";
   let lastEpochMs = 0;
   let lastPosMs = 0;
+  let lastHeartbeatAt = 0;
+  let lastDriftSec = 0;
   let ws = null;
   let brokerIdx = 0;
   let pingTimer = null;
@@ -298,6 +301,7 @@
 
   function applyState(o) {
     if (!o || typeof o !== "object") return;
+    lastHeartbeatAt = Date.now();
     const title = o.title || "iPlay Live Song";
     const artist = (o.artist || "iPlay") + (o.host ? (" • " + o.host) : "");
     trackTitle.textContent = title;
@@ -310,7 +314,8 @@
       setStatus("wait", "Host uploading…");
       return;
     }
-    setStatus(hostPlaying ? "live" : "wait", (hostPlaying ? "LIVE • " : "PAUSED • ") + roomCode);
+    const driftLbl = (hostPlaying && userUnlocked) ? (" ±" + Math.abs(lastDriftSec).toFixed(1) + "s") : "";
+    setStatus(hostPlaying ? "live" : "wait", (hostPlaying ? "LIVE • " : "PAUSED • ") + roomCode + driftLbl);
     if (url !== lastAudioUrl) {
       lastAudioUrl = url;
       audio.src = url;
@@ -319,12 +324,15 @@
     syncAudioPlayback();
   }
 
-  function syncAudioPlayback() {
+  function syncAudioPlayback(forceSnap) {
     if (!lastAudioUrl) return;
     const estSec = Math.max(0, (lastPosMs + (hostPlaying ? Math.max(0, Date.now() - lastEpochMs) : 0)) / 1000);
     if (audio.readyState >= 1 && Number.isFinite(audio.duration) && estSec < audio.duration - 0.5) {
-      if (Math.abs((audio.currentTime || 0) - estSec) > 1.8) {
-        try { audio.currentTime = estSec; } catch (_) {}
+      const drift = (audio.currentTime || 0) - estSec;
+      lastDriftSec = drift;
+      // Tighter real-time sync: snap when drift > 0.9s (or forced via Sync button)
+      if (forceSnap || Math.abs(drift) > 0.9) {
+        try { audio.currentTime = estSec; lastDriftSec = 0; } catch (_) {}
       }
     }
     if (hostPlaying && userUnlocked) {
@@ -399,6 +407,11 @@
     audio.volume = v / 100;
     volLbl.textContent = v + "%";
   };
+  $("syncBtn").onclick = () => {
+    if (!lastAudioUrl) { toast("Waiting for host song…"); return; }
+    syncAudioPlayback(true);
+    toast("Synced to host live position ✓");
+  };
   $("joinBtn").onclick = () => connectRoom(roomInput.value);
   roomInput.onkeydown = e => { if (e.key === "Enter") connectRoom(roomInput.value); };
   document.querySelectorAll(".chip").forEach(btn => {
@@ -431,6 +444,9 @@
     durTime.textContent = fmt(dur);
     progFill.style.width = (dur > 0 ? Math.min(100, (cur / dur) * 100) : 0) + "%";
     if (hostPlaying && userUnlocked && audio.paused && lastAudioUrl) syncAudioPlayback();
+    if (lastHeartbeatAt > 0 && (Date.now() - lastHeartbeatAt) > 20000) {
+      setStatus("wait", "Host idle • " + roomCode);
+    }
   }, 500);
 
   // Smooth HiDPI 3-mode neon visualizer
