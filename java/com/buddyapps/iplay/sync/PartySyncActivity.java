@@ -54,8 +54,10 @@ public class PartySyncActivity extends Activity {
     private ImageView headerIconIv;
 
     // Host views
-    private Button hostToggleBtn, micBtn, eqBtn, pickSongBtn;
+    private Button hostToggleBtn, micBtn, eqBtn, pickSongBtn, onlineToggleBtn;
     private TextView hostIpTv, hostUrlTv, hostTitleTv, hostArtistTv, hostTimeTv, hostDurTv, peersHeaderTv;
+    private TextView onlineStatusTv, onlineUrlTv;
+    private com.buddyapps.iplay.PartySyncManager onlineMgr;
     private TextView playPauseBtn, shuffleBtn, repeatBtn;
     private SeekBar hostSeek;
     private LinearLayout peersListBox;
@@ -378,6 +380,65 @@ public class PartySyncActivity extends Activity {
         hostCard.addView(netRow);
 
         contentHost.addView(hostCard);
+
+        // 1b. Online Internet Link Share Card (works anywhere on 4G/5G/any Wi-Fi via party.html!)
+        LinearLayout onlineCard = makeCard();
+        TextView olHead = new TextView(this);
+        olHead.setText("🌐 ONLINE LINK SHARE (INTERNET)");
+        olHead.setTextSize(11f);
+        olHead.setTypeface(null, Typeface.BOLD);
+        olHead.setTextColor(Color.parseColor("#22D3EE"));
+        onlineCard.addView(olHead);
+
+        TextView olHint = new TextView(this);
+        olHint.setText("Share a public web link — friends anywhere in the world open it in Chrome/Safari and listen live (no app needed!).");
+        olHint.setTextSize(11.5f);
+        olHint.setTextColor(UiHelper.TEXT_SECONDARY);
+        LinearLayout.LayoutParams ohLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ohLp.topMargin = UiHelper.dp(this, 4);
+        olHint.setLayoutParams(ohLp);
+        onlineCard.addView(olHint);
+
+        onlineToggleBtn = new Button(this);
+        onlineToggleBtn.setAllCaps(false);
+        onlineToggleBtn.setTextSize(13.5f);
+        onlineToggleBtn.setTypeface(null, Typeface.BOLD);
+        LinearLayout.LayoutParams obLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 44));
+        obLp.topMargin = UiHelper.dp(this, 10);
+        onlineToggleBtn.setLayoutParams(obLp);
+        onlineToggleBtn.setOnClickListener(v -> toggleOnlineLinkShare());
+        onlineCard.addView(onlineToggleBtn);
+
+        onlineStatusTv = new TextView(this);
+        onlineStatusTv.setTextSize(11.5f);
+        onlineStatusTv.setTextColor(UiHelper.TEXT_SECONDARY);
+        LinearLayout.LayoutParams osLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        osLp.topMargin = UiHelper.dp(this, 8);
+        onlineStatusTv.setLayoutParams(osLp);
+        onlineCard.addView(onlineStatusTv);
+
+        onlineUrlTv = new TextView(this);
+        onlineUrlTv.setTextSize(11.5f);
+        onlineUrlTv.setTextColor(Color.parseColor("#22D3EE"));
+        onlineUrlTv.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 8), UiHelper.dp(this, 10), UiHelper.dp(this, 8));
+        onlineUrlTv.setBackground(UiHelper.borderedRectPx(this, Color.argb(30, 34, 211, 238), Color.argb(95, 34, 211, 238), 1, 10));
+        LinearLayout.LayoutParams ouLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ouLp.topMargin = UiHelper.dp(this, 6);
+        onlineUrlTv.setLayoutParams(ouLp);
+        onlineUrlTv.setOnClickListener(v -> copyOnlineUrl());
+        onlineCard.addView(onlineUrlTv);
+
+        LinearLayout olBtnRow = new LinearLayout(this);
+        olBtnRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams obrLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        obrLp.topMargin = UiHelper.dp(this, 8);
+        olBtnRow.setLayoutParams(obrLp);
+        olBtnRow.addView(makeSmallChip("Copy Link", true, v -> copyOnlineUrl()));
+        olBtnRow.addView(makeSmallChip("Share Link", false, v -> shareOnlineUrl(false)));
+        olBtnRow.addView(makeSmallChip("WhatsApp", false, v -> shareOnlineUrl(true)));
+        onlineCard.addView(olBtnRow);
+        refreshOnlineShareCard();
+        contentHost.addView(onlineCard);
 
         // 2. Now Playing & Controls card
         LinearLayout npCard = makeCard();
@@ -1000,6 +1061,107 @@ public class PartySyncActivity extends Activity {
                 Toast.makeText(this, "Joining " + h.name + "…", Toast.LENGTH_SHORT).show();
             });
             hostsListBox.addView(row);
+        }
+    }
+
+    private void toggleOnlineLinkShare() {
+        com.buddyapps.iplay.PartySyncManager mgr = com.buddyapps.iplay.PartySyncManager.getActiveInstance();
+        if (mgr != null && mgr.isHost() && mgr.isOnlineMode()) {
+            mgr.stopAll();
+            onlineMgr = null;
+            refreshOnlineShareCard();
+            Toast.makeText(this, "Online link share stopped", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        List<VideoItem> srcQueue = new ArrayList<>();
+        int startIdx = 0;
+        if (ctrl.player.hasTrack()) {
+            synchronized (ctrl.player.queue) {
+                srcQueue.addAll(ctrl.player.queue);
+            }
+            startIdx = Math.max(0, ctrl.player.index);
+        } else {
+            srcQueue.addAll(PartySyncController.getLibrarySongs());
+        }
+        if (srcQueue.isEmpty()) {
+            Toast.makeText(this, "Pick or play a song first to share online", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        onlineMgr = new com.buddyapps.iplay.PartySyncManager(this);
+        onlineMgr.setListener(new com.buddyapps.iplay.PartySyncManager.Listener() {
+            @Override public void onStateChanged() {
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    refreshOnlineShareCard();
+                });
+            }
+            @Override public void onHostsDiscovered(List<com.buddyapps.iplay.PartySyncManager.DiscoveredHost> hosts) {}
+            @Override public void onLog(String msg) {
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (onlineStatusTv != null && msg != null) onlineStatusTv.setText(msg);
+                    refreshOnlineShareCard();
+                });
+            }
+        });
+        onlineMgr.startOnlineHost(srcQueue, startIdx);
+        refreshOnlineShareCard();
+        Toast.makeText(this, "Starting Online Party Link…", Toast.LENGTH_SHORT).show();
+    }
+
+    private void refreshOnlineShareCard() {
+        if (onlineToggleBtn == null) return;
+        com.buddyapps.iplay.PartySyncManager mgr = com.buddyapps.iplay.PartySyncManager.getActiveInstance();
+        boolean active = mgr != null && mgr.isHost() && mgr.isOnlineMode();
+        if (active) {
+            onlineToggleBtn.setText("Stop Online Link Share");
+            onlineToggleBtn.setTextColor(Color.WHITE);
+            onlineToggleBtn.setBackground(UiHelper.borderedRectPx(this, Color.rgb(190, 45, 55), Color.rgb(248, 113, 113), 1, 12));
+            String url = mgr.getOnlineShareWebUrl();
+            if (onlineUrlTv != null) {
+                onlineUrlTv.setVisibility(View.VISIBLE);
+                onlineUrlTv.setText(url);
+            }
+            if (onlineStatusTv != null && onlineStatusTv.getText().length() == 0) {
+                onlineStatusTv.setText("● Room " + mgr.getOnlineRoomCode() + " live worldwide!");
+            }
+        } else {
+            onlineToggleBtn.setText("🌐 Start Online Link Share");
+            onlineToggleBtn.setTextColor(Color.parseColor("#041219"));
+            onlineToggleBtn.setBackground(UiHelper.roundRectPx(this, Color.parseColor("#22D3EE"), 12));
+            if (onlineUrlTv != null) onlineUrlTv.setVisibility(View.GONE);
+            if (onlineStatusTv != null) onlineStatusTv.setText("Share a public link — works over 4G/5G & any browser.");
+        }
+    }
+
+    private void copyOnlineUrl() {
+        com.buddyapps.iplay.PartySyncManager mgr = com.buddyapps.iplay.PartySyncManager.getActiveInstance();
+        if (mgr == null || !mgr.isOnlineMode()) {
+            Toast.makeText(this, "Start Online Link Share first", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String url = mgr.getOnlineShareWebUrl();
+        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("iPlay Online Party", url));
+        Toast.makeText(this, "Copied: " + url, Toast.LENGTH_SHORT).show();
+    }
+
+    private void shareOnlineUrl(boolean whatsappOnly) {
+        com.buddyapps.iplay.PartySyncManager mgr = com.buddyapps.iplay.PartySyncManager.getActiveInstance();
+        if (mgr == null || !mgr.isOnlineMode()) {
+            Toast.makeText(this, "Start Online Link Share first", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String url = mgr.getOnlineShareWebUrl();
+        String msg = "🎵 Listen live with me on iPlay Party Sync (no app needed!):\n" + url;
+        android.content.Intent si = new android.content.Intent(android.content.Intent.ACTION_SEND);
+        si.setType("text/plain");
+        si.putExtra(android.content.Intent.EXTRA_TEXT, msg);
+        if (whatsappOnly) si.setPackage("com.whatsapp");
+        try {
+            startActivity(whatsappOnly ? si : android.content.Intent.createChooser(si, "Share iPlay Online Party Link"));
+        } catch (Throwable ignored) {
+            startActivity(android.content.Intent.createChooser(si.setPackage(null), "Share iPlay Online Party Link"));
         }
     }
 

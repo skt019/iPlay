@@ -217,7 +217,21 @@ public class PartySyncManager {
         return "http://" + ip + ":" + HTTP_PORT + "/";
     }
 
+    public static final String ONLINE_WEB_BASE = "https://skt019.github.io/iPlay/party.html?room=";
+
+    public String getOnlineShareWebUrl() {
+        if (!isOnlineMode || onlineRoomCode == null || onlineRoomCode.isEmpty()) return "";
+        return ONLINE_WEB_BASE + onlineRoomCode;
+    }
+
     public String getCurrentTrackTitle() {
+        try {
+            com.buddyapps.iplay.sync.PartySyncController pc = com.buddyapps.iplay.sync.PartySyncController.get(appCtx);
+            if (isHost && pc.isHosting() && pc.player.hasTrack()) {
+                VideoItem cur = pc.player.getCurrentSong();
+                if (cur != null && cur.title != null && !cur.title.isEmpty()) return cur.title;
+            }
+        } catch (Throwable ignored) {}
         if (isHost) {
             MusicPlaybackService svc = MusicPlaybackService.getInstance();
             if (svc != null && svc.hasQueue()) return svc.getCurrentTitle();
@@ -230,6 +244,10 @@ public class PartySyncManager {
     }
 
     public boolean isHostPlayingNow() {
+        try {
+            com.buddyapps.iplay.sync.PartySyncController pc = com.buddyapps.iplay.sync.PartySyncController.get(appCtx);
+            if (isHost && pc.isHosting() && pc.player.hasTrack()) return pc.player.isPlaying();
+        } catch (Throwable ignored) {}
         MusicPlaybackService svc = MusicPlaybackService.getInstance();
         if (isHost && svc != null && svc.hasQueue()) return svc.isPlaying();
         return hostPlaying;
@@ -387,11 +405,20 @@ public class PartySyncManager {
             String curU = (curItem != null && curItem.uriString != null) ? curItem.uriString : "";
             hostTrackKey = hostIndex + "_" + (curU.hashCode() & 0x7fffffff);
 
+            boolean partyHosting = false;
+            try {
+                partyHosting = online && com.buddyapps.iplay.sync.PartySyncController.get(appCtx).isHosting()
+                        && com.buddyapps.iplay.sync.PartySyncController.get(appCtx).player.hasTrack();
+            } catch (Throwable ignored) {}
             boolean alreadySameTrack = svc != null && svc.hasQueue()
                     && curItem != null && curItem.uriString != null
                     && curItem.uriString.equals(
                             svc.getQueueUris().get(Math.max(0, Math.min(svc.getCurrentIndex(), svc.getQueueUris().size() - 1))));
-            if (!alreadySameTrack) {
+            if (partyHosting) {
+                hostPlaying = com.buddyapps.iplay.sync.PartySyncController.get(appCtx).player.isPlaying();
+                hostPosMs = com.buddyapps.iplay.sync.PartySyncController.get(appCtx).player.getPositionMs();
+                hostAnchorEpochMs = System.currentTimeMillis();
+            } else if (!alreadySameTrack) {
                 List<String> uris = new ArrayList<>();
                 List<String> titles = new ArrayList<>();
                 List<String> artists = new ArrayList<>();
@@ -589,6 +616,10 @@ public class PartySyncManager {
     }
 
     private long getCurrentHostPosMs() {
+        try {
+            com.buddyapps.iplay.sync.PartySyncController pc = com.buddyapps.iplay.sync.PartySyncController.get(appCtx);
+            if (isHost && pc.isHosting() && pc.player.hasTrack()) return pc.player.getPositionMs();
+        } catch (Throwable ignored) {}
         MusicPlaybackService svc = MusicPlaybackService.getInstance();
         if (svc != null && svc.hasQueue()) return svc.getCurrentPosition();
         if (!hostPlaying) return hostPosMs;
@@ -964,6 +995,18 @@ public class PartySyncManager {
         synchronized (hostTracks) {
             cur = (hostIndex >= 0 && hostIndex < hostTracks.size()) ? hostTracks.get(hostIndex) : null;
         }
+        try {
+            com.buddyapps.iplay.sync.PartySyncController pc = com.buddyapps.iplay.sync.PartySyncController.get(appCtx);
+            if (pc.isHosting() && pc.player.hasTrack()) {
+                VideoItem liveItem = pc.player.getCurrentSong();
+                if (liveItem != null) {
+                    cur = liveItem;
+                    hostIndex = Math.max(0, pc.player.index);
+                    String lu = liveItem.uriString != null ? liveItem.uriString : "";
+                    hostTrackKey = hostIndex + "_" + (lu.hashCode() & 0x7fffffff);
+                }
+            }
+        } catch (Throwable ignored) {}
         String audioUrl = "";
         if (cur != null && cur.uriString != null && !cur.uriString.isEmpty()) {
             audioUrl = onlineUploadedUrls.get(cur.uriString);

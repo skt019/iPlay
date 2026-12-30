@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no" />
+<meta name="theme-color" content="#000000" />
+<title>iPlay Online Party Sync — Listen Live in Browser</title>
+<link rel="icon" href="icon.png" />
+<style>
+  :root{
+    --bg:#000000;--card:#000000;--elev:#0a0b0f;--line:#1b1f29;
+    --cyan:#22d3ee;--indigo:#818cf8;--pink:#f472b6;--green:#34d399;
+    --text:#f8fafc;--muted:#94a3b8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{
+    height:100dvh;max-height:100dvh;overflow:hidden;
+    background:#000;color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .shell{
+    width:100%;max-width:430px;height:100dvh;max-height:100dvh;
+    padding:10px 14px 10px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;
+    background:#000;overflow:hidden;
+  }
+  .topbar{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:7px 10px;border:1px solid var(--line);border-radius:16px;background:#000;flex-shrink:0;
+  }
+  .brand{display:flex;align-items:center;gap:8px;min-width:0}
+  .brand img{width:28px;height:28px;border-radius:9px;box-shadow:0 0 14px rgba(34,211,238,.28)}
+  .brand strong{font-size:14px;letter-spacing:.2px;display:block;line-height:1.1}
+  .brand small{font-size:9.5px;color:var(--cyan);display:block;letter-spacing:.35px;font-weight:700}
+  .status-pill{
+    display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;
+    border:1px solid var(--line);background:#07080c;font-size:10px;font-weight:700;color:var(--muted);white-space:nowrap;
+  }
+  .status-pill.live{color:var(--green);border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.09)}
+  .status-pill.wait{color:#fbbf24;border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.08)}
+  .dot{width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
+  .stage{
+    flex:1;min-height:0;border:1px solid var(--line);border-radius:22px;background:#000;
+    display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;
+    padding:12px 14px;position:relative;overflow:hidden;
+  }
+  .disc-wrap{
+    width:min(44vw,156px);aspect-ratio:1;border-radius:50%;padding:4px;
+    background:conic-gradient(from 0deg,rgba(34,211,238,.55),rgba(129,140,248,.45),rgba(244,114,182,.45),rgba(34,211,238,.55));
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 0 28px rgba(34,211,238,.18);
+  }
+  .disc{
+    width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 30% 25%,#1b2232 0%,#050609 55%,#000 100%);
+    display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.1);
+    animation:spin 12s linear infinite;animation-play-state:paused;
+  }
+  .disc.playing{animation-play-state:running}
+  .disc img{width:46%;height:46%;border-radius:50%;object-fit:cover;box-shadow:0 0 18px rgba(0,0,0,.9);border:2px solid rgba(255,255,255,.22)}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .meta{text-align:center;width:100%;padding:0 6px}
+  .title{font-size:17px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.2px}
+  .artist{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vis-box{width:100%;height:48px;border-radius:12px;overflow:hidden;position:relative;border:1px solid #141821;background:#030406}
+  canvas{width:100%;height:100%;display:block}
+  .mode-row{display:flex;gap:6px;justify-content:center}
+  .chip{
+    padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:#07080c;
+    color:var(--muted);font-size:10px;font-weight:700;cursor:pointer;
+  }
+  .chip.on{color:#041219;background:linear-gradient(90deg,var(--cyan),var(--indigo));border-color:transparent}
+  .prog-wrap{width:100%}
+  .prog-track{width:100%;height:5px;border-radius:999px;background:#161a24;overflow:hidden}
+  .prog-fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,var(--cyan),var(--indigo),var(--pink));box-shadow:0 0 10px rgba(34,211,238,.5)}
+  .times{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}
+  .vol-row{display:flex;align-items:center;gap:8px;width:100%}
+  .vol-row span{font-size:12px;color:var(--muted);width:22px;text-align:center}
+  input[type=range]{flex:1;accent-color:var(--cyan);height:4px;background:#1b1f29;border-radius:999px}
+  .cta-btn{
+    width:100%;padding:10px 14px;border:none;border-radius:14px;font-size:13px;font-weight:800;cursor:pointer;
+    color:#03131b;background:linear-gradient(90deg,var(--cyan),var(--indigo));
+    box-shadow:0 6px 20px rgba(34,211,238,.25);
+  }
+  .share-bar{
+    display:flex;align-items:center;gap:6px;padding:7px 9px;border:1px solid var(--line);
+    border-radius:14px;background:#000;flex-shrink:0;
+  }
+  .share-bar input{
+    flex:1;min-width:0;border:none;background:transparent;color:var(--text);font-size:11px;outline:none;
+  }
+  .sbtn{
+    padding:6px 9px;border-radius:10px;border:1px solid #232a3a;background:#090b10;
+    color:#f8fafc;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;
+  }
+  .sbtn.wa{color:#34d399;border-color:rgba(52,211,153,.35)}
+  .room-join{
+    display:flex;gap:6px;width:100%;align-items:center;
+  }
+  .room-join input{
+    flex:1;min-width:0;padding:8px 10px;border-radius:11px;border:1px solid var(--line);
+    background:#07080c;color:#fff;font-size:13px;letter-spacing:2px;text-align:center;outline:none;
+  }
+  .dev-foot{
+    text-align:center;font-size:9.5px;letter-spacing:.3px;padding:2px 0;flex-shrink:0;
+    display:flex;align-items:center;justify-content:center;gap:4px;
+  }
+  .rainbow{
+    font-weight:800;
+    background:linear-gradient(90deg,#22d3ee,#818cf8,#f472b6,#fbbf24,#34d399,#22d3ee);
+    background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;
+    animation:shine 4s linear infinite;
+  }
+  @keyframes shine{to{background-position:200% center}}
+  .hb{display:inline-block;color:#ef4444;animation:beat 1.1s ease-in-out infinite;text-shadow:0 0 8px rgba(239,68,68,.75)}
+  @keyframes beat{0%,100%{transform:scale(1)}18%{transform:scale(1.3)}34%{transform:scale(1.05)}48%{transform:scale(1.22)}}
+  .toast{
+    position:fixed;bottom:48px;left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:999px;
+    background:#111827;border:1px solid rgba(34,211,238,.4);color:#f8fafc;font-size:11px;font-weight:700;
+    opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;
+  }
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="topbar">
+    <div class="brand">
+      <img src="icon.png" alt="iPlay" />
+      <div>
+        <strong>iPlay Party</strong>
+        <small>Online Link Sync • No App Needed</small>
+      </div>
+    </div>
+    <div class="status-pill" id="statusPill"><span class="dot"></span><span id="statusTxt">Enter Code</span></div>
+  </div>
+
+  <div class="stage">
+    <div class="room-join" id="roomForm">
+      <input id="roomInput" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit room code" />
+      <button class="sbtn" id="joinBtn">Join</button>
+    </div>
+
+    <div class="disc-wrap">
+      <div class="disc" id="disc"><img src="icon.png" alt="iPlay Logo" /></div>
+    </div>
+
+    <div class="meta">
+      <div class="title" id="trackTitle">Waiting for Host…</div>
+      <div class="artist" id="trackArtist">Open a shared iPlay Online Party link</div>
+    </div>
+
+    <div class="vis-box"><canvas id="vis"></canvas></div>
+    <div class="mode-row">
+      <button class="chip on" data-mode="0">Bars</button>
+      <button class="chip" data-mode="1">Wave</button>
+      <button class="chip" data-mode="2">Mirror</button>
+    </div>
+
+    <div class="prog-wrap">
+      <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+      <div class="times"><span id="curTime">0:00</span><span id="durTime">0:00</span></div>
+    </div>
+
+    <div class="vol-row">
+      <span>🔊</span>
+      <input id="volSlider" type="range" min="0" max="100" value="90" />
+      <span id="volLbl" style="width:32px;font-size:10px">90%</span>
+    </div>
+
+    <button class="cta-btn" id="listenBtn">Tap to Start Listening Live</button>
+  </div>
+
+  <div class="share-bar">
+    <input id="shareUrl" readonly value="" placeholder="Room link will appear here" />
+    <button class="sbtn" id="copyBtn">Copy</button>
+    <button class="sbtn" id="nativeShareBtn">Share</button>
+    <button class="sbtn wa" id="waBtn">WA</button>
+  </div>
+
+  <div class="dev-foot">
+    <span style="color:#64748b">Developer ·</span>
+    <span class="rainbow">Santosh</span>
+    <span class="hb">❤</span>
+    <span class="rainbow">Thakur</span>
+  </div>
+</div>
+
+<audio id="audio" preload="auto" playsinline></audio>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const BROKERS = [
+    "wss://broker.emqx.io:8084/mqtt",
+    "wss://broker.hivemq.com:8884/mqtt",
+    "wss://test.mosquitto.org:8081"
+  ];
+  const TOPIC_PREFIX = "iplay/party/";
+  const $ = id => document.getElementById(id);
+  const audio = $("audio");
+  const disc = $("disc");
+  const statusPill = $("statusPill");
+  const statusTxt = $("statusTxt");
+  const roomInput = $("roomInput");
+  const shareUrlEl = $("shareUrl");
+  const trackTitle = $("trackTitle");
+  const trackArtist = $("trackArtist");
+  const progFill = $("progFill");
+  const curTime = $("curTime");
+  const durTime = $("durTime");
+  const listenBtn = $("listenBtn");
+  const volSlider = $("volSlider");
+  const volLbl = $("volLbl");
+  const toastEl = $("toast");
+
+  let roomCode = "";
+  let userUnlocked = false;
+  let hostPlaying = false;
+  let lastAudioUrl = "";
+  let lastEpochMs = 0;
+  let lastPosMs = 0;
+  let ws = null;
+  let brokerIdx = 0;
+  let pingTimer = null;
+  let reconnectTimer = null;
+  let visMode = 0;
+  let phase = 0;
+
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => toastEl.classList.remove("show"), 2000);
+  }
+  function fmt(sec) {
+    sec = Math.max(0, Math.floor(sec || 0));
+    const m = Math.floor(sec / 60), s = sec % 60;
+    return m + ":" + (s < 10 ? "0" : "") + s;
+  }
+  function setStatus(kind, txt) {
+    statusPill.className = "status-pill " + (kind || "");
+    statusTxt.textContent = txt;
+  }
+  function updateShareLink() {
+    const u = roomCode ? (location.origin + location.pathname + "?room=" + roomCode) : location.href;
+    shareUrlEl.value = u;
+  }
+
+  // Minimal pure-JS MQTT v3.1.1 over WebSocket encoder/decoder
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  function mqttStr(s) {
+    const b = enc.encode(s);
+    const out = new Uint8Array(2 + b.length);
+    out[0] = (b.length >> 8) & 255; out[1] = b.length & 255;
+    out.set(b, 2); return out;
+  }
+  function mqttRemLen(n) {
+    const a = [];
+    do { let d = n % 128; n = Math.floor(n / 128); if (n > 0) d |= 128; a.push(d); } while (n > 0);
+    return new Uint8Array(a);
+  }
+  function concatBytes(arr) {
+    let total = 0; for (const a of arr) total += a.length;
+    const out = new Uint8Array(total); let off = 0;
+    for (const a of arr) { out.set(a, off); off += a.length; }
+    return out;
+  }
+  function buildConnect(cid) {
+    const vh = new Uint8Array([0,4,77,81,84,84,4,2,0,30]);
+    const pl = mqttStr(cid);
+    const rl = mqttRemLen(vh.length + pl.length);
+    return concatBytes([new Uint8Array([0x10]), rl, vh, pl]);
+  }
+  function buildSubscribe(topic, pid) {
+    const vh = new Uint8Array([(pid >> 8) & 255, pid & 255]);
+    const pl = concatBytes([mqttStr(topic), new Uint8Array([0])]);
+    const rl = mqttRemLen(vh.length + pl.length);
+    return concatBytes([new Uint8Array([0x82]), rl, vh, pl]);
+  }
+  function parseMqttPacket(buf) {
+    const b = new Uint8Array(buf);
+    if (b.length < 2) return null;
+    const type = b[0] >> 4;
+    let mult = 1, val = 0, i = 1, digit;
+    do { if (i >= b.length) return null; digit = b[i++]; val += (digit & 127) * mult; mult *= 128; } while ((digit & 128) !== 0);
+    if (type === 2) return { type: "CONNACK" };
+    if (type === 3) {
+      if (i + 2 > b.length) return null;
+      const tlen = (b[i] << 8) | b[i + 1]; i += 2;
+      const topic = dec.decode(b.slice(i, i + tlen)); i += tlen;
+      const qos = (b[0] >> 1) & 3;
+      if (qos > 0) i += 2;
+      const payload = dec.decode(b.slice(i, i + (val - tlen - 2 - (qos > 0 ? 2 : 0))));
+      return { type: "PUBLISH", topic, payload };
+    }
+    return { type: "OTHER", raw: type };
+  }
+
+  function applyState(o) {
+    if (!o || typeof o !== "object") return;
+    const title = o.title || "iPlay Live Song";
+    const artist = (o.artist || "iPlay") + (o.host ? (" • " + o.host) : "");
+    trackTitle.textContent = title;
+    trackArtist.textContent = artist;
+    hostPlaying = !!o.playing;
+    lastPosMs = Number(o.posMs || 0);
+    lastEpochMs = Number(o.epochMs || Date.now());
+    const url = (o.audioUrl || "").trim();
+    if (!url) {
+      setStatus("wait", "Host uploading…");
+      return;
+    }
+    setStatus(hostPlaying ? "live" : "wait", (hostPlaying ? "LIVE • " : "PAUSED • ") + roomCode);
+    if (url !== lastAudioUrl) {
+      lastAudioUrl = url;
+      audio.src = url;
+      audio.load();
+    }
+    syncAudioPlayback();
+  }
+
+  function syncAudioPlayback() {
+    if (!lastAudioUrl) return;
+    const estSec = Math.max(0, (lastPosMs + (hostPlaying ? Math.max(0, Date.now() - lastEpochMs) : 0)) / 1000);
+    if (audio.readyState >= 1 && Number.isFinite(audio.duration) && estSec < audio.duration - 0.5) {
+      if (Math.abs((audio.currentTime || 0) - estSec) > 1.8) {
+        try { audio.currentTime = estSec; } catch (_) {}
+      }
+    }
+    if (hostPlaying && userUnlocked) {
+      audio.play().catch(() => {});
+      disc.classList.add("playing");
+    } else {
+      audio.pause();
+      disc.classList.remove("playing");
+    }
+  }
+
+  function disconnectMqtt() {
+    clearInterval(pingTimer); clearTimeout(reconnectTimer);
+    if (ws) { try { ws.close(); } catch (_) {} ws = null; }
+  }
+
+  function connectRoom(code) {
+    code = String(code || "").replace(/\D/g, "").slice(0, 6);
+    if (code.length !== 6) { toast("Enter a valid 6-digit code"); return; }
+    roomCode = code;
+    roomInput.value = code;
+    history.replaceState(null, "", location.pathname + "?room=" + code);
+    updateShareLink();
+    disconnectMqtt();
+    setStatus("wait", "Connecting " + code + "…");
+    const url = BROKERS[brokerIdx % BROKERS.length];
+    try {
+      ws = new WebSocket(url, "mqtt");
+    } catch (_) {
+      brokerIdx++; reconnectTimer = setTimeout(() => connectRoom(code), 1500); return;
+    }
+    ws.binaryType = "arraybuffer";
+    ws.onopen = () => {
+      const cid = "iplay_web_" + code + "_" + Math.floor(Math.random() * 99999);
+      ws.send(buildConnect(cid));
+    };
+    ws.onmessage = ev => {
+      const pkt = parseMqttPacket(ev.data);
+      if (!pkt) return;
+      if (pkt.type === "CONNACK") {
+        ws.send(buildSubscribe(TOPIC_PREFIX + code, 1));
+        setStatus("wait", "Waiting host • " + code);
+        clearInterval(pingTimer);
+        pingTimer = setInterval(() => {
+          if (ws && ws.readyState === 1) ws.send(new Uint8Array([0xC0, 0x00]));
+        }, 20000);
+      } else if (pkt.type === "PUBLISH" && pkt.payload) {
+        try { applyState(JSON.parse(pkt.payload)); } catch (_) {}
+      }
+    };
+    ws.onerror = () => { try { ws.close(); } catch (_) {} };
+    ws.onclose = () => {
+      clearInterval(pingTimer);
+      if (roomCode === code) {
+        brokerIdx++;
+        reconnectTimer = setTimeout(() => connectRoom(code), 2200);
+      }
+    };
+  }
+
+  // UI events
+  listenBtn.onclick = () => {
+    userUnlocked = true;
+    listenBtn.textContent = "Listening Live ✓";
+    listenBtn.style.opacity = ".85";
+    audio.volume = volSlider.value / 100;
+    syncAudioPlayback();
+    toast("Live audio enabled");
+  };
+  volSlider.oninput = () => {
+    const v = Number(volSlider.value);
+    audio.volume = v / 100;
+    volLbl.textContent = v + "%";
+  };
+  $("joinBtn").onclick = () => connectRoom(roomInput.value);
+  roomInput.onkeydown = e => { if (e.key === "Enter") connectRoom(roomInput.value); };
+  document.querySelectorAll(".chip").forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll(".chip").forEach(b => b.classList.remove("on"));
+      btn.classList.add("on");
+      visMode = Number(btn.dataset.mode || 0);
+    };
+  });
+  $("copyBtn").onclick = async () => {
+    try { await navigator.clipboard.writeText(shareUrlEl.value); toast("Link copied!"); }
+    catch (_) { shareUrlEl.select(); document.execCommand("copy"); toast("Link copied!"); }
+  };
+  $("nativeShareBtn").onclick = async () => {
+    if (navigator.share) {
+      try { await navigator.share({ title: "iPlay Online Party", text: "Listen live with me on iPlay!", url: shareUrlEl.value }); } catch (_) {}
+    } else {
+      $("copyBtn").click();
+    }
+  };
+  $("waBtn").onclick = () => {
+    const txt = encodeURIComponent("🎵 Listen live with me on iPlay Party Sync (no app needed!):\n" + shareUrlEl.value);
+    window.open("https://wa.me/?text=" + txt, "_blank");
+  };
+
+  audio.addEventListener("loadedmetadata", () => syncAudioPlayback());
+  setInterval(() => {
+    const cur = audio.currentTime || 0, dur = audio.duration || 0;
+    curTime.textContent = fmt(cur);
+    durTime.textContent = fmt(dur);
+    progFill.style.width = (dur > 0 ? Math.min(100, (cur / dur) * 100) : 0) + "%";
+    if (hostPlaying && userUnlocked && audio.paused && lastAudioUrl) syncAudioPlayback();
+  }, 500);
+
+  // Smooth HiDPI 3-mode neon visualizer
+  const canvas = $("vis"), ctx = canvas.getContext("2d");
+  function draw() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const live = hostPlaying && !audio.paused;
+    phase += live ? 0.08 : 0.02;
+    const grad = ctx.createLinearGradient(0, 0, w, 0);
+    grad.addColorStop(0, "#22d3ee"); grad.addColorStop(0.5, "#818cf8"); grad.addColorStop(1, "#f472b6");
+    ctx.fillStyle = grad; ctx.strokeStyle = grad;
+
+    if (visMode === 0) {
+      const n = 28, bw = Math.max(2, (w - (n - 1) * 3) / n);
+      for (let i = 0; i < n; i++) {
+        const amp = live ? (0.22 + 0.72 * Math.abs(Math.sin(phase * 1.6 + i * 0.42) * Math.cos(phase * 0.9 - i * 0.2))) : 0.12;
+        const bh = Math.max(4, amp * (h - 10));
+        ctx.fillRect(i * (bw + 3), h - bh - 4, bw, bh);
+      }
+    } else if (visMode === 1) {
+      ctx.lineWidth = 2.2; ctx.beginPath();
+      for (let x = 0; x <= w; x += 4) {
+        const a = live ? (h * 0.34) : 4;
+        const y = h / 2 + Math.sin(x * 0.045 + phase * 2) * a * Math.sin((x / w) * Math.PI);
+        if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    } else {
+      const n = 22, bw = Math.max(2, (w - (n - 1) * 3) / n);
+      for (let i = 0; i < n; i++) {
+        const amp = live ? (0.18 + 0.75 * Math.abs(Math.sin(phase * 1.8 + Math.abs(i - n / 2) * 0.45))) : 0.1;
+        const bh = Math.max(3, amp * (h * 0.44));
+        ctx.fillRect(i * (bw + 3), h / 2 - bh, bw, bh * 2);
+      }
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
+
+  // Auto-connect from ?room=XXXXXX query param
+  const qRoom = new URLSearchParams(location.search).get("room");
+  if (qRoom && qRoom.replace(/\D/g, "").length === 6) {
+    connectRoom(qRoom);
+  } else {
+    updateShareLink();
+  }
+})();
+</script>
+</body>
+</html>
