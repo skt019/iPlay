@@ -5966,12 +5966,14 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             // Issue #63: Avoid duplicate Queue (≡) buttons in audio mode — bottom utility bar keeps Queue,
             // while this top slot becomes a convenient Sleep Timer trigger during music playback.
             if (audio) {
+                queueTopBtn.setCompoundDrawables(null, null, null, null);
+                queueTopBtn.setPadding(0, 0, 0, 0);
                 queueTopBtn.setText("◷");
                 queueTopBtn.setTextColor(Color.parseColor("#FBBF24"));
                 queueTopBtn.setContentDescription("Sleep timer");
             } else {
-                queueTopBtn.setText(GLYPH_QUEUE);
-                queueTopBtn.setTextColor(Color.parseColor("#34D399"));
+                queueTopBtn.setText("");
+                setButtonGlyph(queueTopBtn, GLYPH_QUEUE, 16, Color.parseColor("#34D399"));
                 queueTopBtn.setContentDescription("Open playback queue / playlist");
             }
         }

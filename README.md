@@ -45,15 +45,14 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 - **No App Required for Friends:** Anyone on the same Wi-Fi or Hotspot opens the link in Chrome/Safari and listens from a **pure AMOLED true-black (`#000000`) single-screen speaker web page** featuring the official iPlay logo vinyl disc, HiDPI 3-mode neon visualizer (Bars / Wave / Mirror), Smooth/Balanced/Fast selector, and one-tap Copy / Share / WhatsApp link bar.
 - **Built for Real Parties:** Up to **20 speakers**, Live Mic with auto-ducking, shared 5-band EQ, per-speaker volume/mute, real-time monotonic clock pacing, and locked/screen-off background speaker playback.
 
-## Latest Release — v12.12.0
+## Latest Release — v12.13.0
 
-**iPlay v12.12.0** resolves GitHub issues **#63 and #64**, introduces a **MovieBox-Tv-inspired ObsidianDark & CinematicRed Live TV UI** with a **200+ Country Picker & Free FAST TV catalogs**, and debuts the **Animated Cache & Storage Studio**:
+**iPlay v12.13.0** fixes the critical video &amp; IPTV open crash, brightens channel logos for crisp legibility, and adds a second India Live TV list (**India — Regional &amp; Public**) alongside **India**:
 
-- **Resolved #64 (Single-Cover Mode Artwork Framing & Corner Artifacts):** Moved the bottom fade scrim inside the rounded artwork container, preserved the rounded outline across dynamic palette updates, balanced portrait/landscape hero art proportions to eliminate vertical cropping/distortion, and kept Visualizer Z-order above artwork in both modes.
-- **Resolved #63 (Duplicate Queue Buttons in Audio Player):** Kept a single clear Up Next queue button in the bottom utility bar while turning the top-right slot into a convenient Sleep Timer (`◷`) trigger during music playback.
-- **ObsidianDark & CinematicRed Live TV UI:** True-black Live TV screen with vertical CinematicRed accent bar, inline channel search, horizontal category chips, crisp 3-column channel logo grid, searchable **200+ Country Picker (`iptv-org`)**, and **Free FAST TV** playlists (`Local Now`, `Vizio TV`, `Fire TV`, `TDT Global`) with 6-hour disk caching.
-- **Animated Cache & Storage Studio:** Glowing multi-segment circular Donut Storage Gauge with live breakdown (Thumbnails & Temp, IPTV Logos, Country Cache, EPG Guide), per-category one-tap Clear pills, and smooth animated sweep cleanup.
-- **Also includes:** Zero-App Party Sync (up to 20 speakers), 7 Spatial Sound Lab engines, 1,951-ch default Indian IPTV playlist with XMLTV guide, Encrypted Private Vault, and LibVLC universal video playback.
+- **Critical Crash Fix (Video &amp; IPTV Playback):** Replaced `queueTopBtn.setText(GLYPH_QUEUE)` with `setButtonGlyph(...)` in `PlayerActivity` so opening any local video or IPTV stream never throws `Resources.NotFoundException`.
+- **Bright, Crisp Channel Logos:** Upgraded Live TV channel logo wells to clean bright white (`#FFFFFF`) rounded tiles with `ARGB_8888` decoding (preserving transparent PNG alpha), smart `Referer` headers, and richer high-contrast monograms.
+- **Two India Live TV Lists:** Added **India — Regional &amp; Public (`IN_PUB`)** right beneath **India (`IN`)** in the searchable Country Picker, loading official `iptv-org` India &amp; regional language playlists (Hindi, Bhojpuri, Tamil, Telugu, Bengali, Malayalam, Punjabi, Marathi, Kannada, Gujarati, Odia, Urdu, Assamese, Sports, News &amp; Entertainment) with 6-hour caching.
+- **Also includes:** ObsidianDark &amp; CinematicRed Live TV UI, 200+ Country Picker, Free FAST TV, Animated Cache &amp; Storage Studio, Issues #63–#64 fixes, and Zero-App Party Sync (up to 20 speakers).
 
 ## Android Download
 

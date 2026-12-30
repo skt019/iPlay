@@ -55,6 +55,11 @@ public class IptvStore {
     public static final String REGION_INDIA = "in";
     public static final String REGION_GLOBAL = "global";
     public static final String COUNTRY_FAST = "FAST";
+    public static final String COUNTRY_INDIA_PUBLIC = "IN_PUB";
+    public static final String DEFAULT_URDU_M3U_URL = "https://iptv-org.github.io/iptv/languages/urd.m3u";
+    public static final String DEFAULT_ASSAMESE_M3U_URL = "https://iptv-org.github.io/iptv/languages/asm.m3u";
+    public static final String DEFAULT_NEWS_M3U_URL = "https://iptv-org.github.io/iptv/categories/news.m3u";
+    public static final String DEFAULT_ENT_M3U_URL = "https://iptv-org.github.io/iptv/categories/entertainment.m3u";
     public static final String IPTV_ORG_COUNTRIES_API = "https://iptv-org.github.io/api/countries.json";
     public static final String FAST_LOCALNOW_URL = "https://www.apsattv.com/localnow.m3u";
     public static final String FAST_VIZIO_URL = "https://www.apsattv.com/vizio.m3u";
@@ -1786,6 +1791,7 @@ public class IptvStore {
         List<CountryItem> list = new ArrayList<>();
         list.add(new CountryItem("Free FAST TV (Global)", COUNTRY_FAST, "📺"));
         list.add(new CountryItem("India", "IN", "🇮🇳"));
+        list.add(new CountryItem("India — Regional & Public", COUNTRY_INDIA_PUBLIC, "🇮🇳"));
         list.add(new CountryItem("United States", "US", "🇺🇸"));
         list.add(new CountryItem("United Kingdom", "GB", "🇬🇧"));
         list.add(new CountryItem("Canada", "CA", "🇨🇦"));
@@ -1848,6 +1854,7 @@ public class IptvStore {
             List<CountryItem> out = new ArrayList<>();
             out.add(new CountryItem("Free FAST TV (Global)", COUNTRY_FAST, "📺"));
             out.add(indiaItem != null ? indiaItem : new CountryItem("India", "IN", "🇮🇳"));
+            out.add(new CountryItem("India — Regional & Public", COUNTRY_INDIA_PUBLIC, "🇮🇳"));
             out.addAll(others);
             return out;
         } catch (Throwable ignored) {
@@ -1878,7 +1885,59 @@ public class IptvStore {
         }
         try {
             List<Channel> collected = new ArrayList<>();
-            if (COUNTRY_FAST.equals(code)) {
+            if (COUNTRY_INDIA_PUBLIC.equals(code)) {
+                final String[][] inPubSources = new String[][]{
+                        {DEFAULT_INDIA_COUNTRY_M3U_URL, "India FTA"},
+                        {DEFAULT_HINDI_M3U_URL, "Hindi"},
+                        {DEFAULT_BHOJPURI_M3U_URL, "Bhojpuri"},
+                        {DEFAULT_TAMIL_M3U_URL, "Tamil"},
+                        {DEFAULT_TELUGU_M3U_URL, "Telugu"},
+                        {DEFAULT_BENGALI_M3U_URL, "Bengali"},
+                        {DEFAULT_MALAYALAM_M3U_URL, "Malayalam"},
+                        {DEFAULT_PUNJABI_M3U_URL, "Punjabi"},
+                        {DEFAULT_MARATHI_M3U_URL, "Marathi"},
+                        {DEFAULT_KANNADA_M3U_URL, "Kannada"},
+                        {DEFAULT_GUJARATI_M3U_URL, "Gujarati"},
+                        {DEFAULT_ODIA_M3U_URL, "Odia"},
+                        {DEFAULT_URDU_M3U_URL, "Urdu"},
+                        {DEFAULT_ASSAMESE_M3U_URL, "Assamese"},
+                        {DEFAULT_SPORTS_M3U_URL, "Sports"},
+                        {DEFAULT_NEWS_M3U_URL, "News"},
+                        {DEFAULT_ENT_M3U_URL, "Entertainment"}
+                };
+                ExecutorService pool = Executors.newFixedThreadPool(4);
+                List<Future<List<Channel>>> futures = new ArrayList<>();
+                for (final String[] src : inPubSources) {
+                    futures.add(pool.submit(new Callable<List<Channel>>() {
+                        @Override public List<Channel> call() {
+                            try {
+                                String body = fetchUrlFollowingRedirects(src[0], 4);
+                                if (body == null || body.isEmpty()) return Collections.emptyList();
+                                List<Channel> parsed = parseM3uText(body, false);
+                                for (Channel c : parsed) {
+                                    if (c != null) {
+                                        if (c.group == null || c.group.trim().isEmpty()
+                                                || "General".equalsIgnoreCase(c.group)) {
+                                            c.group = src[1];
+                                        }
+                                        c.region = REGION_INDIA;
+                                    }
+                                }
+                                return parsed;
+                            } catch (Throwable ignored) {
+                                return Collections.emptyList();
+                            }
+                        }
+                    }));
+                }
+                pool.shutdown();
+                for (Future<List<Channel>> fut : futures) {
+                    try {
+                        List<Channel> batch = fut.get();
+                        if (batch != null) collected.addAll(batch);
+                    } catch (Throwable ignored) {}
+                }
+            } else if (COUNTRY_FAST.equals(code)) {
                 final String[][] fastSources = new String[][]{
                         {FAST_LOCALNOW_URL, "Local Now"},
                         {FAST_VIZIO_URL, "Vizio TV"},

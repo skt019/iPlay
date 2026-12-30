@@ -108,9 +108,9 @@ public final class IptvLogoLoader {
     }
 
     private static final int[] MONO_COLORS = {
-            Color.parseColor("#38BDF8"), Color.parseColor("#A78BFA"),
-            Color.parseColor("#34D399"), Color.parseColor("#F59E0B"),
-            Color.parseColor("#FB7185"), Color.parseColor("#60A5FA")
+            Color.parseColor("#0284C7"), Color.parseColor("#6D28D9"),
+            Color.parseColor("#059669"), Color.parseColor("#D97706"),
+            Color.parseColor("#E11D48"), Color.parseColor("#2563EB")
     };
 
     private IptvLogoLoader() {}
@@ -251,6 +251,11 @@ public final class IptvLogoLoader {
                 conn.setConnectTimeout(6000);
                 conn.setReadTimeout(8000);
                 conn.setRequestProperty("User-Agent", IptvStore.DEFAULT_STREAM_UA);
+                String ref = lo.contains("lyngsat") ? "https://www.lyngsat.com/"
+                        : (lo.contains("wikimedia") ? "https://commons.wikimedia.org/"
+                        : ((lo.contains("wikia") || lo.contains("fandom")) ? "https://www.fandom.com/"
+                        : "https://google.com/"));
+                conn.setRequestProperty("Referer", ref);
                 code = conn.getResponseCode();
                 if (code == 301 || code == 302 || code == 307 || code == 308) {
                     String loc = conn.getHeaderField("Location");
@@ -302,6 +307,7 @@ public final class IptvLogoLoader {
             BitmapFactory.decodeFile(path, opts);
             if (opts.outWidth <= 0 || opts.outHeight <= 0) return null;
             opts.inSampleSize = calcSample(opts.outWidth, opts.outHeight);
+            opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
             opts.inJustDecodeBounds = false;
             return BitmapFactory.decodeFile(path, opts);
         } catch (Throwable ignored) {
@@ -316,6 +322,7 @@ public final class IptvLogoLoader {
             BitmapFactory.decodeByteArray(bytes, 0, bytes.length, opts);
             if (opts.outWidth <= 0 || opts.outHeight <= 0) return null;
             opts.inSampleSize = calcSample(opts.outWidth, opts.outHeight);
+            opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
             opts.inJustDecodeBounds = false;
             return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, opts);
         } catch (Throwable ignored) {

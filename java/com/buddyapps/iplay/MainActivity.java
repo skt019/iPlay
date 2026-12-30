@@ -2747,7 +2747,8 @@ public class MainActivity extends Activity {
 
             // Country Picker Pill (MovieBox-Tv style)
             TextView countryPill = new TextView(this);
-            String codeShort = IptvStore.COUNTRY_FAST.equalsIgnoreCase(curCountryCode) ? "FAST" : curCountryCode;
+            String codeShort = IptvStore.COUNTRY_FAST.equalsIgnoreCase(curCountryCode) ? "FAST"
+                    : (IptvStore.COUNTRY_INDIA_PUBLIC.equalsIgnoreCase(curCountryCode) ? "IN (PUB)" : curCountryCode);
             countryPill.setText(curCountryFlag + " " + codeShort + " ▾");
             countryPill.setTextColor(Color.WHITE);
             countryPill.setTextSize(11.2f);
@@ -6992,12 +6993,14 @@ public class MainActivity extends Activity {
             h.card.setPadding(pad, pad, pad, pad);
 
             h.logoTile = new FrameLayout(MainActivity.this);
-            h.logoTile.setBackground(UiHelper.roundRectPx(MainActivity.this, MB_OBSIDIAN_WELL, 8));
+            // Bright crisp pearl-white logo well so dark & transparent Indian/global TV logos pop clearly!
+            h.logoTile.setBackground(UiHelper.borderedRectPx(
+                    MainActivity.this, Color.parseColor("#FFFFFF"), Color.parseColor("#E2E8F0"), 1, 9));
             h.logoTile.setClipToOutline(true);
-            h.logoTile.setElevation(0);
+            h.logoTile.setElevation(UiHelper.dp(MainActivity.this, 1));
 
             h.logoMono = new TextView(MainActivity.this);
-            h.logoMono.setTextSize(cols >= 3 ? 12 : 14);
+            h.logoMono.setTextSize(cols >= 3 ? 13 : 15);
             h.logoMono.setTypeface(null, Typeface.BOLD);
             h.logoMono.setGravity(Gravity.CENTER);
             h.logoTile.addView(h.logoMono, new FrameLayout.LayoutParams(
@@ -7005,7 +7008,9 @@ public class MainActivity extends Activity {
 
             h.logoIv = new ImageView(MainActivity.this);
             h.logoIv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            int lpPad = UiHelper.dp(MainActivity.this, 4);
+            h.logoIv.setImageAlpha(255);
+            h.logoIv.setColorFilter(null);
+            int lpPad = UiHelper.dp(MainActivity.this, 5);
             h.logoIv.setPadding(lpPad, lpPad, lpPad, lpPad);
             h.logoTile.addView(h.logoIv, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
