@@ -126,7 +126,16 @@ public class MainActivity extends Activity {
     private String iptvCategoryFilter = "All";
     private boolean iptvFavOnly = false;
     private boolean iptvAutoSyncedOnce = false;
-    private int iptvViewMode = 0; // 0=Categories, 1=Live, 2=TV Guide
+    private int iptvViewMode = 1; // 0=Categories, 1=Live Grid (MovieBox-Tv style), 2=TV Guide
+    private String iptvInlineSearch = "";
+    private final List<IptvStore.Channel> iptvCountryChannels = new ArrayList<>();
+    private String iptvLoadedCountryCode = "";
+    private boolean iptvCountryLoading = false;
+    private String iptvCountryError = null;
+    private static final int MB_OBSIDIAN_CARD = 0xFF16161C;
+    private static final int MB_OBSIDIAN_WELL = 0xFF0B0B0F;
+    private static final int MB_CINEMATIC_RED = 0xFFE50914;
+    private static final int MB_TEXT_SEC = 0xFFA0A0B0;
     private int epgDayOffset = 0;
     private boolean epgLiveOnly = false;
     private boolean epgSyncing = false;
@@ -2693,118 +2702,101 @@ public class MainActivity extends Activity {
             }
 
         } else if (activeTab == TAB_IPTV) {
+            final String curCountryCode = iptvStore.getActiveCountryCode();
+            final String curCountryName = iptvStore.getActiveCountryName();
+            final String curCountryFlag = iptvStore.getActiveCountryFlag();
+            ensureActiveCountryChannelsLoaded(curCountryCode, curCountryName);
             int favCount = iptvStore.getFavouriteUrls().size();
-            int totalCh = iptvStore.getTotalChannelCount();
-            boolean isLight = UiHelper.isLightTheme(this);
+            int totalCh = "IN".equalsIgnoreCase(curCountryCode)
+                    ? iptvStore.getTotalChannelCount()
+                    : iptvCountryChannels.size();
 
-            // Row 1 (JioTV-style ultra-compact): [🇮🇳 India | 🌍 Global] + [Live | ★ | Guide] + ⚙
-            LinearLayout modeRow = new LinearLayout(this);
-            modeRow.setOrientation(LinearLayout.HORIZONTAL);
-            modeRow.setGravity(Gravity.CENTER_VERTICAL);
-            LinearLayout.LayoutParams mrLp = new LinearLayout.LayoutParams(
+            // 1. MovieBox-Tv Header: [4dp red bar] Live TV  {N} channels     [🌐 🇮🇳 IN ▾] [📂] [⚙]
+            LinearLayout hdrRow = new LinearLayout(this);
+            hdrRow.setOrientation(LinearLayout.HORIZONTAL);
+            hdrRow.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams hrLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            mrLp.topMargin = UiHelper.dp(this, 2);
-            modeRow.setLayoutParams(mrLp);
+            hrLp.topMargin = UiHelper.dp(this, 2);
+            hdrRow.setLayoutParams(hrLp);
 
-            final boolean isIndia = iptvStore.isIndiaMode();
-            LinearLayout regionWrap = new LinearLayout(this);
-            regionWrap.setOrientation(LinearLayout.HORIZONTAL);
-            regionWrap.setGravity(Gravity.CENTER_VERTICAL);
-            regionWrap.setBackground(UiHelper.borderedRectPx(
-                    this, UiHelper.BG_ELEVATED, Color.argb(120, 225, 29, 72), 1, 13));
-            regionWrap.setPadding(UiHelper.dp(this, 2), UiHelper.dp(this, 2),
-                    UiHelper.dp(this, 2), UiHelper.dp(this, 2));
-            LinearLayout.LayoutParams rwLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            rwLp.rightMargin = UiHelper.dp(this, 5);
-            regionWrap.setLayoutParams(rwLp);
+            View redBar = new View(this);
+            redBar.setBackground(UiHelper.roundRectPx(this, MB_CINEMATIC_RED, 2));
+            LinearLayout.LayoutParams rbLp = new LinearLayout.LayoutParams(
+                    UiHelper.dp(this, 4), UiHelper.dp(this, 20));
+            rbLp.rightMargin = UiHelper.dp(this, 8);
+            redBar.setLayoutParams(rbLp);
+            hdrRow.addView(redBar);
 
-            TextView inPill = makeCompactRegionTab("🇮🇳 IN", isIndia);
-            inPill.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    if (iptvStore.isIndiaMode()) return;
-                    iptvStore.setRegionFilter(IptvStore.REGION_INDIA);
-                    iptvCategoryFilter = "All";
-                    rebuildSubHeader();
-                    rebuildVisibleRows();
-                }
+            TextView liveTitle = new TextView(this);
+            liveTitle.setText("Live TV");
+            liveTitle.setTextColor(Color.WHITE);
+            liveTitle.setTextSize(19.5f);
+            liveTitle.setTypeface(null, Typeface.BOLD);
+            hdrRow.addView(liveTitle);
+
+            TextView chCountTv = new TextView(this);
+            chCountTv.setText(iptvCountryLoading ? "loading…" : (totalCh + " ch"));
+            chCountTv.setTextColor(MB_TEXT_SEC);
+            chCountTv.setTextSize(11.5f);
+            LinearLayout.LayoutParams ccLp = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            ccLp.leftMargin = UiHelper.dp(this, 8);
+            chCountTv.setLayoutParams(ccLp);
+            hdrRow.addView(chCountTv);
+
+            // Country Picker Pill (MovieBox-Tv style)
+            TextView countryPill = new TextView(this);
+            String codeShort = IptvStore.COUNTRY_FAST.equalsIgnoreCase(curCountryCode) ? "FAST" : curCountryCode;
+            countryPill.setText(curCountryFlag + " " + codeShort + " ▾");
+            countryPill.setTextColor(Color.WHITE);
+            countryPill.setTextSize(11.2f);
+            countryPill.setTypeface(null, Typeface.BOLD);
+            countryPill.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 6),
+                    UiHelper.dp(this, 10), UiHelper.dp(this, 6));
+            countryPill.setBackground(UiHelper.borderedRectPx(
+                    this, MB_OBSIDIAN_CARD, Color.argb(95, 229, 9, 20), 1, 20));
+            UiHelper.attachTvFocusHighlight(countryPill, 20);
+            UiHelper.attachPressScale(countryPill);
+            countryPill.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { showIptvCountryPickerDialog(); }
             });
-            regionWrap.addView(inPill);
+            hdrRow.addView(countryPill);
 
-            TextView glPill = makeCompactRegionTab("🌍 All", !isIndia);
-            glPill.setOnClickListener(new View.OnClickListener() {
+            TextView refreshBtn = new TextView(this);
+            refreshBtn.setText("↻");
+            refreshBtn.setTextColor(Color.WHITE);
+            refreshBtn.setTextSize(14f);
+            refreshBtn.setTypeface(null, Typeface.BOLD);
+            refreshBtn.setGravity(Gravity.CENTER);
+            refreshBtn.setBackground(UiHelper.borderedRectPx(
+                    this, MB_OBSIDIAN_CARD, Color.argb(65, 255, 255, 255), 1, 14));
+            LinearLayout.LayoutParams rfLp = new LinearLayout.LayoutParams(
+                    UiHelper.dp(this, 30), UiHelper.dp(this, 30));
+            rfLp.leftMargin = UiHelper.dp(this, 5);
+            refreshBtn.setLayoutParams(rfLp);
+            refreshBtn.setContentDescription("Refresh Live TV channels");
+            UiHelper.attachTvFocusHighlight(refreshBtn, 14);
+            UiHelper.attachPressScale(refreshBtn);
+            refreshBtn.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
-                    if (!iptvStore.isIndiaMode()) return;
-                    iptvStore.setRegionFilter(IptvStore.REGION_GLOBAL);
-                    iptvCategoryFilter = "All";
-                    rebuildSubHeader();
-                    rebuildVisibleRows();
-                    if (iptvStore.getChannelCountForRegion(IptvStore.REGION_GLOBAL)
-                            <= iptvStore.getChannelCountForRegion(IptvStore.REGION_INDIA) + 20) {
-                        syncGlobalIptvAsync();
+                    if ("IN".equalsIgnoreCase(iptvStore.getActiveCountryCode())) {
+                        syncIptvChannelsAsync(false);
+                    } else {
+                        forceRefreshCountryChannels(iptvStore.getActiveCountryCode(), iptvStore.getActiveCountryName());
                     }
                 }
             });
-            regionWrap.addView(glPill);
-            modeRow.addView(regionWrap);
-
-            LinearLayout segWrap = new LinearLayout(this);
-            segWrap.setOrientation(LinearLayout.HORIZONTAL);
-            segWrap.setGravity(Gravity.CENTER_VERTICAL);
-            segWrap.setBackground(UiHelper.borderedRectPx(
-                    this, UiHelper.BG_ELEVATED, UiHelper.withAlpha(UiHelper.BORDER_SUBTLE, 160), 1, 13));
-            segWrap.setPadding(UiHelper.dp(this, 2), UiHelper.dp(this, 2),
-                    UiHelper.dp(this, 2), UiHelper.dp(this, 2));
-            segWrap.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-            TextView liveTab = makeCompactSegTab("Live", !iptvFavOnly && iptvViewMode != 2);
-            liveTab.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    iptvFavOnly = false;
-                    iptvViewMode = 0;
-                    iptvCategoryFilter = "All";
-                    rebuildSubHeader();
-                    rebuildVisibleRows();
-                }
-            });
-            segWrap.addView(liveTab);
-
-            String favTabLabel = favCount > 0 ? ("★ " + favCount) : "★ Fav";
-            TextView favTab = makeCompactSegTab(favTabLabel, iptvFavOnly && iptvViewMode != 2);
-            favTab.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    iptvFavOnly = true;
-                    iptvViewMode = 1;
-                    iptvCategoryFilter = "All";
-                    rebuildSubHeader();
-                    rebuildVisibleRows();
-                }
-            });
-            segWrap.addView(favTab);
-
-            TextView guideTab = makeCompactSegTab("EPG", iptvViewMode == 2);
-            guideTab.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    iptvFavOnly = false;
-                    iptvViewMode = 2;
-                    rebuildSubHeader();
-                    rebuildVisibleRows();
-                    if (!epgStore.hasProgramsCached()) {
-                        syncEpgAsync();
-                    }
-                }
-            });
-            segWrap.addView(guideTab);
-            modeRow.addView(segWrap);
+            hdrRow.addView(refreshBtn);
 
             TextView importFileBtn = new TextView(this);
             importFileBtn.setText("📂");
-            importFileBtn.setTextSize(13f);
+            importFileBtn.setTextSize(12.5f);
             importFileBtn.setGravity(Gravity.CENTER);
             importFileBtn.setBackground(UiHelper.borderedRectPx(
-                    this, UiHelper.BG_ELEVATED, UiHelper.withAlpha(Color.parseColor("#10B981"), 130), 1, 14));
+                    this, MB_OBSIDIAN_CARD, Color.argb(65, 255, 255, 255), 1, 14));
             LinearLayout.LayoutParams ifLp = new LinearLayout.LayoutParams(
-                    UiHelper.dp(this, 29), UiHelper.dp(this, 28));
+                    UiHelper.dp(this, 30), UiHelper.dp(this, 30));
             ifLp.leftMargin = UiHelper.dp(this, 5);
             importFileBtn.setLayoutParams(ifLp);
             importFileBtn.setContentDescription("Import M3U or JSON file into IPTV");
@@ -2813,15 +2805,15 @@ public class MainActivity extends Activity {
             importFileBtn.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { openIptvFilePicker(); }
             });
-            modeRow.addView(importFileBtn);
+            hdrRow.addView(importFileBtn);
 
             ImageView gearBtn = new ImageView(this);
             gearBtn.setScaleType(ImageView.ScaleType.CENTER);
-            gearBtn.setImageDrawable(UiHelper.makeSettingsGearDrawable(this, 16, UiHelper.TEXT_PRIMARY));
+            gearBtn.setImageDrawable(UiHelper.makeSettingsGearDrawable(this, 16, Color.WHITE));
             gearBtn.setBackground(UiHelper.borderedRectPx(
-                    this, UiHelper.BG_ELEVATED, UiHelper.BORDER_SUBTLE, 1, 14));
+                    this, MB_OBSIDIAN_CARD, Color.argb(65, 255, 255, 255), 1, 14));
             LinearLayout.LayoutParams gbLp = new LinearLayout.LayoutParams(
-                    UiHelper.dp(this, 30), UiHelper.dp(this, 28));
+                    UiHelper.dp(this, 30), UiHelper.dp(this, 30));
             gbLp.leftMargin = UiHelper.dp(this, 5);
             gearBtn.setLayoutParams(gbLp);
             gearBtn.setContentDescription("Open IPTV Settings, M3U file, EPG & source URLs");
@@ -2830,8 +2822,154 @@ public class MainActivity extends Activity {
             gearBtn.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { openIptvSettingsScreen(); }
             });
-            modeRow.addView(gearBtn);
-            subHeaderBox.addView(modeRow);
+            hdrRow.addView(gearBtn);
+            subHeaderBox.addView(hdrRow);
+
+            // 2. MovieBox-Tv Inline Search Bar (rounded 12dp ObsidianCard)
+            LinearLayout searchBox = new LinearLayout(this);
+            searchBox.setOrientation(LinearLayout.HORIZONTAL);
+            searchBox.setGravity(Gravity.CENTER_VERTICAL);
+            searchBox.setBackground(UiHelper.borderedRectPx(
+                    this, MB_OBSIDIAN_CARD, Color.argb(55, 255, 255, 255), 1, 12));
+            searchBox.setPadding(UiHelper.dp(this, 11), UiHelper.dp(this, 2),
+                    UiHelper.dp(this, 6), UiHelper.dp(this, 2));
+            LinearLayout.LayoutParams sbWrapLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 40));
+            sbWrapLp.topMargin = UiHelper.dp(this, 7);
+            searchBox.setLayoutParams(sbWrapLp);
+
+            TextView sIco = new TextView(this);
+            sIco.setText("🔍");
+            sIco.setTextSize(12.5f);
+            sIco.setTextColor(MB_TEXT_SEC);
+            searchBox.addView(sIco);
+
+            final EditText liveSearchEt = new EditText(this);
+            liveSearchEt.setHint("Search channel…");
+            liveSearchEt.setHintTextColor(MB_TEXT_SEC);
+            liveSearchEt.setTextColor(Color.WHITE);
+            liveSearchEt.setTextSize(13f);
+            liveSearchEt.setSingleLine(true);
+            liveSearchEt.setBackground(null);
+            liveSearchEt.setText(iptvInlineSearch);
+            liveSearchEt.setSelection(liveSearchEt.getText().length());
+            LinearLayout.LayoutParams lseLp = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+            lseLp.leftMargin = UiHelper.dp(this, 8);
+            liveSearchEt.setLayoutParams(lseLp);
+            searchBox.addView(liveSearchEt);
+
+            final TextView clearLiveBtn = new TextView(this);
+            clearLiveBtn.setText("✕");
+            clearLiveBtn.setTextColor(MB_TEXT_SEC);
+            clearLiveBtn.setTextSize(13f);
+            clearLiveBtn.setGravity(Gravity.CENTER);
+            clearLiveBtn.setPadding(UiHelper.dp(this, 8), 0, UiHelper.dp(this, 8), 0);
+            clearLiveBtn.setVisibility(iptvInlineSearch.isEmpty() ? View.GONE : View.VISIBLE);
+            clearLiveBtn.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    liveSearchEt.setText("");
+                }
+            });
+            searchBox.addView(clearLiveBtn);
+
+            liveSearchEt.addTextChangedListener(new android.text.TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+                @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                    iptvInlineSearch = s != null ? s.toString().trim() : "";
+                    clearLiveBtn.setVisibility(iptvInlineSearch.isEmpty() ? View.GONE : View.VISIBLE);
+                    rebuildVisibleRows();
+                }
+                @Override public void afterTextChanged(android.text.Editable s) {}
+            });
+            subHeaderBox.addView(searchBox);
+
+            // 3. MovieBox-Tv Horizontal Category Chips Bar (CinematicRed active pill)
+            HorizontalScrollView catScroll = new HorizontalScrollView(this);
+            catScroll.setHorizontalScrollBarEnabled(false);
+            LinearLayout.LayoutParams csLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            csLp.topMargin = UiHelper.dp(this, 7);
+            catScroll.setLayoutParams(csLp);
+            LinearLayout chips = new LinearLayout(this);
+            chips.setOrientation(LinearLayout.HORIZONTAL);
+            chips.setGravity(Gravity.CENTER_VERTICAL);
+
+            // Core view chips: All | ★ Fav | EPG | Categories
+            final String[] fixedIds = {"__ALL__", "__FAV__", "__EPG__", "__CATEGORIES__"};
+            final String[] fixedLabels = {
+                    "All",
+                    favCount > 0 ? ("★ Fav " + favCount) : "★ Fav",
+                    "EPG",
+                    "Categories"
+            };
+            for (int i = 0; i < fixedIds.length; i++) {
+                final String fid = fixedIds[i];
+                boolean active;
+                if ("__ALL__".equals(fid)) {
+                    active = !iptvFavOnly && iptvViewMode == 1 && "All".equalsIgnoreCase(iptvCategoryFilter);
+                } else if ("__FAV__".equals(fid)) {
+                    active = iptvFavOnly && iptvViewMode != 2;
+                } else if ("__EPG__".equals(fid)) {
+                    active = iptvViewMode == 2;
+                } else {
+                    active = !iptvFavOnly && iptvViewMode == 0;
+                }
+                TextView p = makeMovieBoxChip(fixedLabels[i], active);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                if (i > 0) lp.leftMargin = UiHelper.dp(this, 7);
+                p.setLayoutParams(lp);
+                p.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        if ("__ALL__".equals(fid)) {
+                            iptvFavOnly = false;
+                            iptvViewMode = 1;
+                            iptvCategoryFilter = "All";
+                        } else if ("__FAV__".equals(fid)) {
+                            iptvFavOnly = true;
+                            iptvViewMode = 1;
+                            iptvCategoryFilter = "All";
+                        } else if ("__EPG__".equals(fid)) {
+                            iptvFavOnly = false;
+                            iptvViewMode = 2;
+                            if (!epgStore.hasProgramsCached()) syncEpgAsync();
+                        } else {
+                            iptvFavOnly = false;
+                            iptvViewMode = 0;
+                            iptvCategoryFilter = "All";
+                        }
+                        rebuildSubHeader();
+                        rebuildVisibleRows();
+                    }
+                });
+                chips.addView(p);
+            }
+
+            if (iptvViewMode != 2 && !iptvFavOnly) {
+                List<String> dynamicCats = getActiveIptvCategories();
+                for (int i = 0; i < dynamicCats.size(); i++) {
+                    final String cName = dynamicCats.get(i);
+                    boolean selected = iptvViewMode == 1 && cName.equalsIgnoreCase(iptvCategoryFilter);
+                    TextView p = makeMovieBoxChip(cName, selected);
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    lp.leftMargin = UiHelper.dp(this, 7);
+                    p.setLayoutParams(lp);
+                    p.setOnClickListener(new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            iptvFavOnly = false;
+                            iptvViewMode = 1;
+                            iptvCategoryFilter = cName;
+                            rebuildSubHeader();
+                            rebuildVisibleRows();
+                        }
+                    });
+                    chips.addView(p);
+                }
+            }
+            catScroll.addView(chips);
+            subHeaderBox.addView(catScroll);
 
             if (iptvViewMode == 2) {
                 LinearLayout epgBar = new LinearLayout(this);
@@ -2839,7 +2977,7 @@ public class MainActivity extends Activity {
                 epgBar.setGravity(Gravity.CENTER_VERTICAL);
                 LinearLayout.LayoutParams ebLp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                ebLp.topMargin = UiHelper.dp(this, 4);
+                ebLp.topMargin = UiHelper.dp(this, 6);
                 epgBar.setLayoutParams(ebLp);
 
                 TextView dayChip = makeMiniChip(epgDayOffset == 0 ? "Today ▾" : "Tomorrow ▾", false);
@@ -2866,146 +3004,61 @@ public class MainActivity extends Activity {
                 });
                 epgBar.addView(nowChip);
 
-                TextView catBtn = makeMiniChip(
-                        "All".equalsIgnoreCase(iptvCategoryFilter) ? "All ▾" : iptvCategoryFilter + " ▾", false);
-                LinearLayout.LayoutParams cbLp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                cbLp.leftMargin = UiHelper.dp(this, 5);
-                catBtn.setLayoutParams(cbLp);
-                catBtn.setOnClickListener(new View.OnClickListener() {
-                    @Override public void onClick(View v) { showEpgCategoryPicker(); }
-                });
-                epgBar.addView(catBtn);
-
                 View sp = new View(this);
                 sp.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
                 epgBar.addView(sp);
 
                 TextView addEpgBtn = new TextView(this);
                 addEpgBtn.setText(epgSyncing ? "Syncing…" : (epgStore.hasProgramsCached() ? "↻ EPG" : "+ EPG"));
-                addEpgBtn.setTextColor(Color.parseColor("#042F2E"));
-                addEpgBtn.setTextSize(9.8f);
+                addEpgBtn.setTextColor(Color.WHITE);
+                addEpgBtn.setTextSize(10f);
                 addEpgBtn.setTypeface(null, Typeface.BOLD);
-                addEpgBtn.setPadding(UiHelper.dp(this, 9), UiHelper.dp(this, 4),
-                        UiHelper.dp(this, 9), UiHelper.dp(this, 4));
-                addEpgBtn.setBackground(UiHelper.roundRectPx(this, Color.parseColor("#6EE7B7"), 12));
+                addEpgBtn.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 5),
+                        UiHelper.dp(this, 10), UiHelper.dp(this, 5));
+                addEpgBtn.setBackground(UiHelper.roundRectPx(this, MB_CINEMATIC_RED, 12));
                 addEpgBtn.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) { showAddEpgDialog(); }
                 });
                 epgBar.addView(addEpgBtn);
                 subHeaderBox.addView(epgBar);
-                return;
-            }
+            } else if ("IN".equalsIgnoreCase(curCountryCode)) {
+                List<IptvStore.Channel> recentChs = iptvStore.getRecentChannels(8);
+                if (!iptvFavOnly && !recentChs.isEmpty() && iptvInlineSearch.isEmpty()) {
+                    HorizontalScrollView recScroll = new HorizontalScrollView(this);
+                    recScroll.setHorizontalScrollBarEnabled(false);
+                    LinearLayout.LayoutParams rsLp = new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    rsLp.topMargin = UiHelper.dp(this, 5);
+                    recScroll.setLayoutParams(rsLp);
 
-            if (!iptvFavOnly) {
-                // Row 2: Single ultra-compact strip: [🌐 Lang ▾] [Categories] [All] [🏆 Sports] [News] ...
-                HorizontalScrollView catScroll = new HorizontalScrollView(this);
-                catScroll.setHorizontalScrollBarEnabled(false);
-                LinearLayout.LayoutParams csLp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                csLp.topMargin = UiHelper.dp(this, 4);
-                catScroll.setLayoutParams(csLp);
-                LinearLayout chips = new LinearLayout(this);
-                chips.setOrientation(LinearLayout.HORIZONTAL);
-                chips.setGravity(Gravity.CENTER_VERTICAL);
-                chips.setPadding(0, UiHelper.dp(this, 1), 0, UiHelper.dp(this, 1));
-
-                final String curLang = iptvStore.getLanguageFilter();
-                String langLbl = IptvStore.LANG_ALL.equals(curLang) ? "🌐 All ▾" : ("🌐 " + curLang + " ▾");
-                TextView langChip = makeMiniChip(langLbl, !IptvStore.LANG_ALL.equals(curLang));
-                langChip.setOnClickListener(new View.OnClickListener() {
-                    @Override public void onClick(View v) { showIptvLanguagePickerDialog(); }
-                });
-                chips.addView(langChip);
-
-                List<String> cats = new ArrayList<>();
-                cats.add("__CATEGORIES__");
-                cats.add("All");
-                for (IptvStore.CategorySummary cs : iptvStore.getCategorySummariesForLanguage(curLang)) {
-                    if (!cats.contains(cs.name)) cats.add(cs.name);
-                }
-                for (int i = 0; i < cats.size(); i++) {
-                    final String cName = cats.get(i);
-                    final boolean isCatsChip = "__CATEGORIES__".equals(cName);
-                    boolean selected = isCatsChip
-                            ? (iptvViewMode == 0 && "All".equalsIgnoreCase(iptvCategoryFilter))
-                            : (iptvViewMode == 1 && cName.equalsIgnoreCase(iptvCategoryFilter));
-                    String lbl = isCatsChip ? "Categories"
-                            : ("All".equals(cName) ? "All"
-                            : ("Sports".equalsIgnoreCase(cName) ? "🏆 Sports" : cName));
-                    TextView p = makeMiniChip(lbl, selected);
-                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout recRow = new LinearLayout(this);
+                    recRow.setOrientation(LinearLayout.HORIZONTAL);
+                    recRow.setGravity(Gravity.CENTER_VERTICAL);
+                    TextView recLbl = new TextView(this);
+                    recLbl.setText("🕒");
+                    recLbl.setTextColor(MB_TEXT_SEC);
+                    recLbl.setTextSize(10f);
+                    LinearLayout.LayoutParams rlLp = new LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    lp.leftMargin = UiHelper.dp(this, 4);
-                    p.setLayoutParams(lp);
-                    p.setOnClickListener(new View.OnClickListener() {
-                        @Override public void onClick(View v) {
-                            iptvFavOnly = false;
-                            if (isCatsChip) {
-                                iptvViewMode = 0;
-                                iptvCategoryFilter = "All";
-                            } else {
-                                iptvViewMode = 1;
-                                iptvCategoryFilter = cName;
-                            }
-                            rebuildSubHeader();
-                            rebuildVisibleRows();
-                        }
-                    });
-                    chips.addView(p);
+                    rlLp.rightMargin = UiHelper.dp(this, 4);
+                    recLbl.setLayoutParams(rlLp);
+                    recRow.addView(recLbl);
+                    for (int i = 0; i < recentChs.size(); i++) {
+                        final IptvStore.Channel rc = recentChs.get(i);
+                        TextView pill = makeMiniChip(rc.name, false);
+                        pill.setTextSize(9.2f);
+                        LinearLayout.LayoutParams rpLp = new LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                        if (i > 0) rpLp.leftMargin = UiHelper.dp(this, 4);
+                        pill.setLayoutParams(rpLp);
+                        pill.setOnClickListener(new View.OnClickListener() {
+                            @Override public void onClick(View v) { playIptvChannel(rc); }
+                        });
+                        recRow.addView(pill);
+                    }
+                    recScroll.addView(recRow);
+                    subHeaderBox.addView(recScroll);
                 }
-                catScroll.addView(chips);
-                subHeaderBox.addView(catScroll);
-            } else {
-                TextView hint = new TextView(this);
-                hint.setText("  Tap ☆ on any channel to pin it here");
-                hint.setTextColor(UiHelper.TEXT_SECONDARY);
-                hint.setTextSize(10f);
-                LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                hLp.topMargin = UiHelper.dp(this, 3);
-                hint.setLayoutParams(hLp);
-                subHeaderBox.addView(hint);
-            }
-
-            List<IptvStore.Channel> recentChs = iptvStore.getRecentChannels(8);
-            if (!iptvFavOnly && !recentChs.isEmpty()) {
-                HorizontalScrollView recScroll = new HorizontalScrollView(this);
-                recScroll.setHorizontalScrollBarEnabled(false);
-                LinearLayout.LayoutParams rsLp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                rsLp.topMargin = UiHelper.dp(this, 4);
-                recScroll.setLayoutParams(rsLp);
-
-                LinearLayout recRow = new LinearLayout(this);
-                recRow.setOrientation(LinearLayout.HORIZONTAL);
-                recRow.setGravity(Gravity.CENTER_VERTICAL);
-
-                TextView recLbl = new TextView(this);
-                recLbl.setText("🕒");
-                recLbl.setTextColor(UiHelper.TEXT_SECONDARY);
-                recLbl.setTextSize(10f);
-                LinearLayout.LayoutParams rlLp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                rlLp.rightMargin = UiHelper.dp(this, 4);
-                recLbl.setLayoutParams(rlLp);
-                recRow.addView(recLbl);
-
-                for (int i = 0; i < recentChs.size(); i++) {
-                    final IptvStore.Channel rc = recentChs.get(i);
-                    TextView pill = makeMiniChip(rc.name, false);
-                    pill.setTextSize(9.2f);
-                    LinearLayout.LayoutParams rpLp = new LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    if (i > 0) rpLp.leftMargin = UiHelper.dp(this, 4);
-                    pill.setLayoutParams(rpLp);
-                    pill.setOnClickListener(new View.OnClickListener() {
-                        @Override public void onClick(View v) { playIptvChannel(rc); }
-                    });
-                    recRow.addView(pill);
-                }
-                recScroll.addView(recRow);
-                subHeaderBox.addView(recScroll);
             }
 
         } else if (activeTab == TAB_RADIO) {
@@ -4121,11 +4174,11 @@ public class MainActivity extends Activity {
         int cols;
         if (tablet) {
             if (tab == TAB_MUSIC || tab == TAB_PLAYLISTS) cols = landscape ? 4 : 3;
-            else if (tab == TAB_IPTV) cols = landscape ? 5 : 3;
+            else if (tab == TAB_IPTV) cols = landscape ? 5 : 4;
             else cols = landscape ? 5 : 3;
         } else {
             if (tab == TAB_MUSIC || tab == TAB_PLAYLISTS) cols = landscape ? 3 : 2;
-            else if (tab == TAB_IPTV) cols = landscape ? 4 : 2;
+            else if (tab == TAB_IPTV) cols = landscape ? 5 : 3;
             else cols = landscape ? 4 : 3;
         }
         if (tab == TAB_IPTV) cols = Math.max(2, Math.min(6, cols));
@@ -4421,13 +4474,17 @@ public class MainActivity extends Activity {
             }
 
         } else if (activeTab == TAB_IPTV) {
+            String activeCode = iptvStore.getActiveCountryCode();
+            String effQuery = (!searchQuery.isEmpty() ? searchQuery : iptvInlineSearch);
             if (iptvViewMode == 2) {
                 if (!epgStore.hasProgramsCached()) {
-                    emptyTv.setText("No EPG added.\nAdd an EPG (XMLTV) source to fill the guide with programmes.\nTap 'Add EPG' above to load India / JioTV XMLTV.");
+                    emptyTv.setText("No EPG added.\nAdd an EPG (XMLTV) source to fill the guide with programmes.\nTap '+ EPG' above to load XMLTV.");
                 } else {
-                    List<IptvStore.Channel> chs = iptvStore.getChannelsOrdered(iptvCategoryFilter, "", false);
+                    List<IptvStore.Channel> chs = "IN".equalsIgnoreCase(activeCode)
+                            ? iptvStore.getChannelsOrdered(iptvCategoryFilter, "", false)
+                            : new ArrayList<>(iptvCountryChannels);
                     List<EpgStore.ChannelGuide> guides = epgStore.buildChannelGuides(
-                            chs, epgDayOffset, searchQuery, epgLiveOnly);
+                            chs, epgDayOffset, effQuery, epgLiveOnly);
                     rawItems.addAll(guides);
                     rowType = GRID_EPG_GUIDE;
                     emptyTv.setText(epgLiveOnly
@@ -4435,23 +4492,27 @@ public class MainActivity extends Activity {
                             : "No matching TV Guide programmes found.");
                 }
             } else {
-                if (iptvStore.isWorkingOnlyFilter() && iptvStore.getTotalChannelCount() == 0
+                if ("IN".equalsIgnoreCase(activeCode) && iptvStore.isWorkingOnlyFilter()
+                        && iptvStore.getTotalChannelCount() == 0
                         && iptvStore.getRawChannelCount() > 0) {
                     iptvStore.setWorkingOnlyFilter(false);
-                    rebuildSubHeader();
                 }
                 boolean liveCategoriesHome = !iptvFavOnly && (iptvViewMode == 0)
-                        && "All".equalsIgnoreCase(iptvCategoryFilter) && searchQuery.isEmpty();
+                        && "All".equalsIgnoreCase(iptvCategoryFilter) && effQuery.isEmpty();
                 if (liveCategoriesHome) {
-                    // JioTV-style categories inside Live tab
-                    rawItems.addAll(iptvStore.getCategorySummariesForLanguage(iptvStore.getLanguageFilter()));
+                    if ("IN".equalsIgnoreCase(activeCode)) {
+                        rawItems.addAll(iptvStore.getCategorySummariesForLanguage(iptvStore.getLanguageFilter()));
+                    } else {
+                        rawItems.addAll(buildCountryCategorySummaries());
+                    }
                     rowType = GRID_IPTV_CATEGORY;
                 } else {
-                    // All channels / category drilldown / search / Favourite tab
-                    final List<IptvStore.Channel> orderedChs = iptvStore.getChannelsOrdered(iptvCategoryFilter, searchQuery, iptvFavOnly);
+                    final List<IptvStore.Channel> orderedChs = "IN".equalsIgnoreCase(activeCode)
+                            ? iptvStore.getChannelsOrdered(iptvCategoryFilter, effQuery, iptvFavOnly)
+                            : filterCountryChannels(iptvCategoryFilter, effQuery, iptvFavOnly);
                     rawItems.addAll(orderedChs);
                     rowType = GRID_IPTV_CHANNEL;
-                    if (epgStore.hasProgramsCached() && !orderedChs.isEmpty()) {
+                    if ("IN".equalsIgnoreCase(activeCode) && epgStore.hasProgramsCached() && !orderedChs.isEmpty()) {
                         final List<IptvStore.Channel> snapInput = new ArrayList<>(orderedChs);
                         netExecutor.execute(new Runnable() {
                             @Override public void run() {
@@ -4469,14 +4530,16 @@ public class MainActivity extends Activity {
                         });
                     }
                 }
-                if (iptvStore.getSourceUrls().isEmpty() && iptvStore.getTotalChannelCount() == 0) {
-                    emptyTv.setText("No IPTV source. Tap 🌐 URL to add an M3U URL, or Sync to load channels.");
+                if (iptvCountryLoading && rawItems.isEmpty()) {
+                    emptyTv.setText("Loading " + iptvStore.getActiveCountryName() + " channels…");
+                } else if (iptvCountryError != null && rawItems.isEmpty()) {
+                    emptyTv.setText(iptvCountryError + "\nTap ↻ above to retry.");
                 } else if (liveCategoriesHome) {
-                    emptyTv.setText("No categories yet. Tap 🔄 Sync to load Live TV channels.");
+                    emptyTv.setText("No categories yet. Tap ↻ to load Live TV channels.");
                 } else {
                     emptyTv.setText(iptvFavOnly
-                            ? "No favourite channels yet. Tap ☆ on any channel in Live to add it here."
-                            : "No channels found. Tap 🔄 Sync or try another category.");
+                            ? "No favourite channels yet. Tap ☆ on any channel to pin it here."
+                            : "No channels found. Tap ↻ or pick another country.");
                 }
             }
 
@@ -6918,22 +6981,20 @@ public class MainActivity extends Activity {
             h.card = new LinearLayout(MainActivity.this);
             h.card.setOrientation(isGrid ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
             h.card.setGravity(isGrid ? Gravity.CENTER_HORIZONTAL : Gravity.CENTER_VERTICAL);
-            h.card.setBackground(UiHelper.makeGradientCard(
+            // MovieBox-Tv ObsidianCard (#16161C) channel tile aesthetic
+            h.card.setBackground(UiHelper.borderedRectPx(
                     MainActivity.this,
-                    UiHelper.blendColor(UiHelper.BG_CARD, Color.parseColor("#0EA5E9"), UiHelper.isLightTheme(MainActivity.this) ? 0.04f : 0.07f),
-                    UiHelper.BG_CARD,
-                    UiHelper.withAlpha(UiHelper.BORDER_SUBTLE, 190), 1, cols >= 3 ? 13 : 16));
+                    MB_OBSIDIAN_CARD,
+                    Color.argb(38, 255, 255, 255),
+                    1, cols >= 3 ? 12 : 14));
             h.card.setElevation(UiHelper.dp(MainActivity.this, 2));
-            int pad = UiHelper.dp(MainActivity.this, !isGrid ? 10 : (cols == 2 ? 8 : (cols == 3 ? 6 : 4)));
+            int pad = UiHelper.dp(MainActivity.this, !isGrid ? 10 : 7);
             h.card.setPadding(pad, pad, pad, pad);
 
             h.logoTile = new FrameLayout(MainActivity.this);
-            boolean isAmoled = UiHelper.isPureBlackAmoled(MainActivity.this);
-            h.logoTile.setBackground(isAmoled
-                    ? UiHelper.borderedRectPx(MainActivity.this, Color.parseColor("#0B1115"), Color.parseColor("#1D3338"), 1, 12)
-                    : UiHelper.borderedRectPx(MainActivity.this, Color.parseColor("#F8FAFC"), Color.argb(46, 25, 195, 166), 1, 12));
+            h.logoTile.setBackground(UiHelper.roundRectPx(MainActivity.this, MB_OBSIDIAN_WELL, 8));
             h.logoTile.setClipToOutline(true);
-            h.logoTile.setElevation(UiHelper.dp(MainActivity.this, 1));
+            h.logoTile.setElevation(0);
 
             h.logoMono = new TextView(MainActivity.this);
             h.logoMono.setTextSize(cols >= 3 ? 12 : 14);
@@ -8206,6 +8267,297 @@ public class MainActivity extends Activity {
         Intent i = new Intent(this, SettingsActivity.class);
         i.putExtra(SettingsActivity.EXTRA_OPEN_CATEGORY, SettingsActivity.CAT_IPTV);
         startActivity(i);
+    }
+
+    private TextView makeMovieBoxChip(String label, boolean active) {
+        TextView tv = new TextView(this);
+        tv.setText(label);
+        tv.setTextSize(11.5f);
+        tv.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
+        tv.setSingleLine(true);
+        tv.setGravity(Gravity.CENTER);
+        tv.setPadding(UiHelper.dp(this, 14), UiHelper.dp(this, 7),
+                UiHelper.dp(this, 14), UiHelper.dp(this, 7));
+        tv.setTextColor(active ? Color.WHITE : MB_TEXT_SEC);
+        tv.setBackground(active
+                ? UiHelper.roundRectPx(this, MB_CINEMATIC_RED, 20)
+                : UiHelper.borderedRectPx(this, MB_OBSIDIAN_CARD, Color.argb(40, 255, 255, 255), 1, 20));
+        UiHelper.attachTvFocusHighlight(tv, 20);
+        return tv;
+    }
+
+    private List<String> getActiveIptvCategories() {
+        List<String> cats = new ArrayList<>();
+        String code = iptvStore.getActiveCountryCode();
+        if ("IN".equalsIgnoreCase(code)) {
+            for (IptvStore.CategorySummary cs : iptvStore.getCategorySummariesForLanguage(iptvStore.getLanguageFilter())) {
+                if (cs != null && cs.name != null && !cs.name.isEmpty() && !cats.contains(cs.name)) {
+                    cats.add(cs.name);
+                }
+            }
+        } else {
+            java.util.TreeSet<String> sorted = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+            for (IptvStore.Channel ch : iptvCountryChannels) {
+                if (ch != null && ch.group != null && !ch.group.trim().isEmpty()
+                        && !"General".equalsIgnoreCase(ch.group)) {
+                    sorted.add(ch.group.trim());
+                }
+            }
+            cats.addAll(sorted);
+        }
+        return cats;
+    }
+
+    private List<IptvStore.CategorySummary> buildCountryCategorySummaries() {
+        java.util.LinkedHashMap<String, Integer> map = new java.util.LinkedHashMap<>();
+        for (IptvStore.Channel ch : iptvCountryChannels) {
+            if (ch == null) continue;
+            String g = (ch.group == null || ch.group.trim().isEmpty()) ? "General" : ch.group.trim();
+            Integer prev = map.get(g);
+            map.put(g, prev == null ? 1 : prev + 1);
+        }
+        List<IptvStore.CategorySummary> out = new ArrayList<>();
+        // Use reflection-free helper? Actually IptvStore.CategorySummary ctor is package-private!
+        for (Map.Entry<String, Integer> e : map.entrySet()) {
+            out.add(new IptvStore.CategorySummary(e.getKey(), e.getValue(), 0));
+        }
+        return out;
+    }
+
+    private List<IptvStore.Channel> filterCountryChannels(String cat, String query, boolean favOnly) {
+        List<IptvStore.Channel> out = new ArrayList<>();
+        String q = query != null ? query.trim().toLowerCase(java.util.Locale.US) : "";
+        java.util.Set<String> favs = iptvStore.getFavouriteUrls();
+        for (IptvStore.Channel ch : iptvCountryChannels) {
+            if (ch == null) continue;
+            ch.isFavourite = favs.contains(ch.url);
+            if (favOnly && !ch.isFavourite) continue;
+            if (!favOnly && cat != null && !"All".equalsIgnoreCase(cat)) {
+                String g = ch.group != null ? ch.group : "";
+                String n = ch.name != null ? ch.name : "";
+                if ("Kids".equalsIgnoreCase(cat)) {
+                    String ln = n.toLowerCase(java.util.Locale.US);
+                    boolean isKid = "Kids".equalsIgnoreCase(g)
+                            || ln.contains("cartoon") || ln.contains("pogo") || ln.contains("disney")
+                            || ln.contains("nick") || ln.contains("kids") || ln.contains("animax");
+                    if (!isKid) continue;
+                } else if (!g.equalsIgnoreCase(cat)) {
+                    continue;
+                }
+            }
+            if (!q.isEmpty()) {
+                String n = ch.name != null ? ch.name.toLowerCase(java.util.Locale.US) : "";
+                String g = ch.group != null ? ch.group.toLowerCase(java.util.Locale.US) : "";
+                if (!n.contains(q) && !g.contains(q)) continue;
+            }
+            out.add(ch);
+        }
+        return out;
+    }
+
+    private void ensureActiveCountryChannelsLoaded(final String code, final String name) {
+        if ("IN".equalsIgnoreCase(code)) {
+            iptvLoadedCountryCode = "IN";
+            iptvCountryError = null;
+            iptvCountryLoading = false;
+            return;
+        }
+        if (code.equalsIgnoreCase(iptvLoadedCountryCode) && (!iptvCountryChannels.isEmpty() || iptvCountryLoading)) {
+            return;
+        }
+        iptvLoadedCountryCode = code;
+        iptvCountryError = null;
+        List<IptvStore.Channel> cached = iptvStore.loadCachedCountryChannels(code);
+        iptvCountryChannels.clear();
+        if (!cached.isEmpty()) {
+            iptvCountryChannels.addAll(cached);
+            if (iptvStore.isCountryCacheFresh(code)) {
+                iptvCountryLoading = false;
+                return;
+            }
+        }
+        forceRefreshCountryChannels(code, name);
+    }
+
+    private void forceRefreshCountryChannels(final String code, final String name) {
+        iptvCountryLoading = true;
+        iptvCountryError = null;
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final IptvStore.SyncResult res = iptvStore.syncCountryCatalogSync(code, name);
+                final List<IptvStore.Channel> fresh = iptvStore.loadCachedCountryChannels(code);
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing() || isDestroyed()) return;
+                        iptvCountryLoading = false;
+                        if (code.equalsIgnoreCase(iptvStore.getActiveCountryCode())) {
+                            if (!fresh.isEmpty()) {
+                                iptvCountryChannels.clear();
+                                iptvCountryChannels.addAll(fresh);
+                                iptvCountryError = null;
+                            } else if (!res.success) {
+                                iptvCountryError = res.message;
+                            }
+                            if (activeTab == TAB_IPTV) {
+                                rebuildSubHeader();
+                                rebuildVisibleRows();
+                            }
+                        }
+                        Toast.makeText(MainActivity.this, res.message, Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }
+        }, "iPlayCountrySync").start();
+    }
+
+    private void showIptvCountryPickerDialog() {
+        final android.app.Dialog dlg = new android.app.Dialog(this, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackground(UiHelper.borderedRectPx(this, MB_OBSIDIAN_CARD, Color.argb(70, 255, 255, 255), 1, 16));
+        int pad = UiHelper.dp(this, 18);
+        root.setPadding(pad, pad, pad, pad);
+
+        TextView title = new TextView(this);
+        title.setText("Select Country / Source");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(18f);
+        title.setTypeface(null, Typeface.BOLD);
+        root.addView(title);
+
+        final EditText searchEtDlg = new EditText(this);
+        searchEtDlg.setHint("Search country…");
+        searchEtDlg.setHintTextColor(MB_TEXT_SEC);
+        searchEtDlg.setTextColor(Color.WHITE);
+        searchEtDlg.setTextSize(13.5f);
+        searchEtDlg.setSingleLine(true);
+        searchEtDlg.setBackground(UiHelper.borderedRectPx(this, MB_OBSIDIAN_WELL, MB_CINEMATIC_RED, 1, 10));
+        searchEtDlg.setPadding(UiHelper.dp(this, 12), UiHelper.dp(this, 10), UiHelper.dp(this, 12), UiHelper.dp(this, 10));
+        LinearLayout.LayoutParams seLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        seLp.topMargin = UiHelper.dp(this, 12);
+        seLp.bottomMargin = UiHelper.dp(this, 10);
+        searchEtDlg.setLayoutParams(seLp);
+        root.addView(searchEtDlg);
+
+        final ScrollView sv = new ScrollView(this);
+        final LinearLayout listCol = new LinearLayout(this);
+        listCol.setOrientation(LinearLayout.VERTICAL);
+        sv.addView(listCol);
+        root.addView(sv, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 360)));
+
+        final List<IptvStore.CountryItem> allCountries = new ArrayList<>(iptvStore.getFallbackCountries());
+        final String curCode = iptvStore.getActiveCountryCode();
+
+        final Runnable renderList = new Runnable() {
+            @Override public void run() {
+                listCol.removeAllViews();
+                String q = searchEtDlg.getText() != null
+                        ? searchEtDlg.getText().toString().trim().toLowerCase(java.util.Locale.US) : "";
+                for (final IptvStore.CountryItem c : allCountries) {
+                    if (!q.isEmpty()) {
+                        if (!c.name.toLowerCase(java.util.Locale.US).contains(q)
+                                && !c.code.toLowerCase(java.util.Locale.US).contains(q)) continue;
+                    }
+                    boolean sel = curCode.equalsIgnoreCase(c.code);
+                    LinearLayout row = new LinearLayout(MainActivity.this);
+                    row.setOrientation(LinearLayout.HORIZONTAL);
+                    row.setGravity(Gravity.CENTER_VERTICAL);
+                    row.setPadding(UiHelper.dp(MainActivity.this, 12), UiHelper.dp(MainActivity.this, 11),
+                            UiHelper.dp(MainActivity.this, 12), UiHelper.dp(MainActivity.this, 11));
+                    row.setBackground(sel
+                            ? UiHelper.roundRectPx(MainActivity.this, Color.argb(46, 229, 9, 20), 10)
+                            : null);
+                    LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    rLp.bottomMargin = UiHelper.dp(MainActivity.this, 3);
+                    row.setLayoutParams(rLp);
+
+                    TextView flTv = new TextView(MainActivity.this);
+                    flTv.setText(c.flag);
+                    flTv.setTextSize(18f);
+                    row.addView(flTv);
+
+                    TextView nmTv = new TextView(MainActivity.this);
+                    nmTv.setText(c.name);
+                    nmTv.setTextColor(sel ? MB_CINEMATIC_RED : Color.WHITE);
+                    nmTv.setTextSize(14f);
+                    nmTv.setTypeface(null, sel ? Typeface.BOLD : Typeface.NORMAL);
+                    LinearLayout.LayoutParams nLp = new LinearLayout.LayoutParams(
+                            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                    nLp.leftMargin = UiHelper.dp(MainActivity.this, 12);
+                    nmTv.setLayoutParams(nLp);
+                    row.addView(nmTv);
+
+                    TextView cdTv = new TextView(MainActivity.this);
+                    cdTv.setText(c.code);
+                    cdTv.setTextColor(MB_TEXT_SEC);
+                    cdTv.setTextSize(12f);
+                    cdTv.setTypeface(null, Typeface.BOLD);
+                    row.addView(cdTv);
+
+                    row.setOnClickListener(new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            dlg.dismiss();
+                            iptvStore.setActiveCountry(c.code, c.name, c.flag);
+                            iptvCategoryFilter = "All";
+                            iptvFavOnly = false;
+                            iptvViewMode = 1;
+                            iptvLoadedCountryCode = "";
+                            iptvCountryChannels.clear();
+                            rebuildSubHeader();
+                            rebuildVisibleRows();
+                        }
+                    });
+                    listCol.addView(row);
+                }
+            }
+        };
+        renderList.run();
+
+        searchEtDlg.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                renderList.run();
+            }
+            @Override public void afterTextChanged(android.text.Editable s) {}
+        });
+
+        TextView closeBtn = new TextView(this);
+        closeBtn.setText("Close");
+        closeBtn.setTextColor(MB_CINEMATIC_RED);
+        closeBtn.setTextSize(14.5f);
+        closeBtn.setTypeface(null, Typeface.BOLD);
+        closeBtn.setGravity(Gravity.END);
+        closeBtn.setPadding(UiHelper.dp(this, 12), UiHelper.dp(this, 10), UiHelper.dp(this, 4), 0);
+        closeBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { dlg.dismiss(); }
+        });
+        root.addView(closeBtn);
+
+        dlg.setContentView(root);
+        if (dlg.getWindow() != null) {
+            dlg.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            int dw = Math.round(getResources().getDisplayMetrics().widthPixels * 0.90f);
+            dlg.getWindow().setLayout(dw, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        dlg.show();
+
+        // Fetch full 200+ iptv-org country list asynchronously
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final List<IptvStore.CountryItem> fetched = iptvStore.fetchCountriesSync();
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing() || isDestroyed() || !dlg.isShowing()) return;
+                        allCountries.clear();
+                        allCountries.addAll(fetched);
+                        renderList.run();
+                    }
+                });
+            }
+        }, "iPlayCountriesFetch").start();
     }
 
     private void showIptvLanguagePickerDialog() {

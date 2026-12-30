@@ -45,15 +45,15 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 - **No App Required for Friends:** Anyone on the same Wi-Fi or Hotspot opens the link in Chrome/Safari and listens from a **pure AMOLED true-black (`#000000`) single-screen speaker web page** featuring the official iPlay logo vinyl disc, HiDPI 3-mode neon visualizer (Bars / Wave / Mirror), Smooth/Balanced/Fast selector, and one-tap Copy / Share / WhatsApp link bar.
 - **Built for Real Parties:** Up to **20 speakers**, Live Mic with auto-ducking, shared 5-band EQ, per-speaker volume/mute, real-time monotonic clock pacing, and locked/screen-off background speaker playback.
 
-## Latest Release — v12.11.0
+## Latest Release — v12.12.0
 
-**iPlay v12.11.0** resolves GitHub issues **#60, #61, and #62**, upgrades the Music Share browser speaker page to pure **AMOLED true-black (`#000000`)**, and spotlights zero-app web link party syncing:
+**iPlay v12.12.0** resolves GitHub issues **#63 and #64**, introduces a **MovieBox-Tv-inspired ObsidianDark & CinematicRed Live TV UI** with a **200+ Country Picker & Free FAST TV catalogs**, and debuts the **Animated Cache & Storage Studio**:
 
-- **Resolved #62 (SD Card Folder Restore):** Fixed "Restore Last Folder Path on Launch" failing on mounted removable SD cards under Scoped Storage by matching saved folder paths against the loaded MediaStore library first.
-- **Resolved #61 (Single-Cover Mode UI & Visualizer):** Fixed 4-edge corner artifacts in single-cover mode with crisp rounded backing/clipping and raised Visualizer Z-order elevation so the live visualizer always renders above artwork.
-- **Resolved #60 (Audio Progress Bar & Resume Badge):** Added the blue playback progress bar along the bottom edge of audio thumbnails and the `Resume` badge for partially played audio tracks in File Browser cards.
-- **Pure AMOLED Music Share Web Page:** Single-screen (`100dvh`, zero-scroll) `#000000` true-black browser speaker UI with **"No App Needed • Web Link Sync"** highlight, live 4-bar Wi-Fi signal meter, Smooth/Balanced/Fast selector, and Copy / Share / WhatsApp strip.
-- **Also includes:** Cinema UI, 7 Spatial Sound Lab engines, 1,951-ch default Indian IPTV playlist with XMLTV guide, Encrypted Private Vault, and LibVLC universal video playback.
+- **Resolved #64 (Single-Cover Mode Artwork Framing & Corner Artifacts):** Moved the bottom fade scrim inside the rounded artwork container, preserved the rounded outline across dynamic palette updates, balanced portrait/landscape hero art proportions to eliminate vertical cropping/distortion, and kept Visualizer Z-order above artwork in both modes.
+- **Resolved #63 (Duplicate Queue Buttons in Audio Player):** Kept a single clear Up Next queue button in the bottom utility bar while turning the top-right slot into a convenient Sleep Timer (`◷`) trigger during music playback.
+- **ObsidianDark & CinematicRed Live TV UI:** True-black Live TV screen with vertical CinematicRed accent bar, inline channel search, horizontal category chips, crisp 3-column channel logo grid, searchable **200+ Country Picker (`iptv-org`)**, and **Free FAST TV** playlists (`Local Now`, `Vizio TV`, `Fire TV`, `TDT Global`) with 6-hour disk caching.
+- **Animated Cache & Storage Studio:** Glowing multi-segment circular Donut Storage Gauge with live breakdown (Thumbnails & Temp, IPTV Logos, Country Cache, EPG Guide), per-category one-tap Clear pills, and smooth animated sweep cleanup.
+- **Also includes:** Zero-App Party Sync (up to 20 speakers), 7 Spatial Sound Lab engines, 1,951-ch default Indian IPTV playlist with XMLTV guide, Encrypted Private Vault, and LibVLC universal video playback.
 
 ## Android Download
 

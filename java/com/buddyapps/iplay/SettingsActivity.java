@@ -1406,39 +1406,363 @@ public class SettingsActivity extends Activity {
                 .show();
     }
 
+    private static final class CacheStorageGaugeView extends View {
+        private final android.graphics.Paint trackPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Paint arcPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Paint centerNumPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Paint centerSubPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Paint glowPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF oval = new android.graphics.RectF();
+        private long[] segments = new long[4];
+        private final int[] colors = {
+                Color.parseColor("#22D3EE"), // Thumbnails & Temp
+                Color.parseColor("#818CF8"), // IPTV Logos
+                Color.parseColor("#C084FC"), // Country & Channel Cache
+                Color.parseColor("#34D399")  // EPG Guide
+        };
+        private long limitBytes = 500L * 1024L * 1024L;
+        private float animScale = 1f;
+        private String centerText = "0 KB";
+        private String subText = "CLEAN";
+        private final float density;
+
+        CacheStorageGaugeView(android.content.Context ctx) {
+            super(ctx);
+            density = ctx.getResources().getDisplayMetrics().density;
+            trackPaint.setStyle(android.graphics.Paint.Style.STROKE);
+            trackPaint.setStrokeWidth(14f * density);
+            trackPaint.setColor(Color.argb(42, 255, 255, 255));
+            arcPaint.setStyle(android.graphics.Paint.Style.STROKE);
+            arcPaint.setStrokeWidth(14f * density);
+            arcPaint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            glowPaint.setStyle(android.graphics.Paint.Style.STROKE);
+            glowPaint.setStrokeWidth(22f * density);
+            glowPaint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            centerNumPaint.setTextAlign(android.graphics.Paint.Align.CENTER);
+            centerNumPaint.setTypeface(Typeface.DEFAULT_BOLD);
+            centerNumPaint.setTextSize(23f * density);
+            centerNumPaint.setColor(Color.WHITE);
+            centerSubPaint.setTextAlign(android.graphics.Paint.Align.CENTER);
+            centerSubPaint.setTypeface(Typeface.DEFAULT_BOLD);
+            centerSubPaint.setTextSize(9.5f * density);
+            centerSubPaint.setLetterSpacing(0.08f);
+            centerSubPaint.setColor(Color.parseColor("#94A3B8"));
+        }
+
+        void setData(long thumbBytes, long logoBytes, long countryBytes, long epgBytes,
+                     long limitBytes, String centerText, String subText) {
+            this.segments = new long[]{Math.max(0L, thumbBytes), Math.max(0L, logoBytes),
+                    Math.max(0L, countryBytes), Math.max(0L, epgBytes)};
+            this.limitBytes = Math.max(1024L * 1024L, limitBytes);
+            this.centerText = centerText;
+            this.subText = subText;
+            invalidate();
+        }
+
+        void setAnimScale(float s) {
+            this.animScale = Math.max(0f, Math.min(1f, s));
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(android.graphics.Canvas c) {
+            super.onDraw(c);
+            float w = getWidth();
+            float h = getHeight();
+            float pad = 18f * density;
+            float size = Math.min(w, h) - pad * 2f;
+            if (size <= 0f) return;
+            float left = (w - size) * 0.5f;
+            float top = (h - size) * 0.5f;
+            oval.set(left, top, left + size, top + size);
+
+            // Track ring
+            c.drawArc(oval, 0f, 360f, false, trackPaint);
+
+            long total = 0L;
+            for (long v : segments) total += v;
+            float totalRatio = Math.min(1f, total / (float) limitBytes) * animScale;
+            if (total > 0L && totalRatio > 0.002f) {
+                float fullSweep = Math.max(8f, totalRatio * 360f);
+                float start = -90f;
+                for (int i = 0; i < segments.length; i++) {
+                    if (segments[i] <= 0L) continue;
+                    float segSweep = fullSweep * (segments[i] / (float) total);
+                    if (segSweep < 2f) continue;
+                    float drawSweep = Math.max(1.5f, segSweep - (segments.length > 1 ? 3.5f : 0f));
+                    glowPaint.setColor(UiHelper.withAlpha(colors[i], 42));
+                    c.drawArc(oval, start, drawSweep, false, glowPaint);
+                    arcPaint.setColor(colors[i]);
+                    c.drawArc(oval, start, drawSweep, false, arcPaint);
+                    start += segSweep;
+                }
+            }
+
+            float cx = w * 0.5f;
+            float cy = h * 0.5f;
+            c.drawText(centerText, cx, cy + 4f * density, centerNumPaint);
+            c.drawText(subText, cx, cy + 20f * density, centerSubPaint);
+        }
+    }
+
+    private String formatBytesReadable(long bytes) {
+        if (bytes < 1024L) return bytes + " B";
+        if (bytes < 1024L * 1024L) return String.format(java.util.Locale.US, "%.1f KB", bytes / 1024.0);
+        if (bytes < 1024L * 1024L * 1024L) return String.format(java.util.Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0));
+        return String.format(java.util.Locale.US, "%.2f GB", bytes / (1024.0 * 1024.0 * 1024.0));
+    }
+
+    private long[] measureCacheBreakdown() {
+        long logos = 0L;
+        long countries = 0L;
+        long temp = 0L;
+        java.io.File intDir = getCacheDir();
+        if (intDir != null && intDir.exists()) {
+            java.io.File[] files = intDir.listFiles();
+            if (files != null) {
+                for (java.io.File f : files) {
+                    String nm = f.getName();
+                    if (nm.startsWith("asset_")) continue;
+                    long sz = f.isDirectory() ? dirSize(f) : f.length();
+                    if ("iptv_logos".equals(nm)) logos += sz;
+                    else if (nm.startsWith("iptv_country") || nm.startsWith("iptv_countries")) countries += sz;
+                    else temp += sz;
+                }
+            }
+        }
+        temp += dirSize(getExternalCacheDir());
+        java.io.File epgFile = new java.io.File(getFilesDir(), "epg_guide_cache.json");
+        long epg = epgFile.isFile() ? epgFile.length() : 0L;
+        return new long[]{temp, logos, countries, epg};
+    }
+
+    private void deleteMatchingCacheFiles(final int bucket) {
+        if (bucket == 0 || bucket == 1) ThumbnailLoader.clearCaches();
+        if (bucket == 0 || bucket == 2) IptvLogoLoader.clearCaches();
+        if (bucket == 0 || bucket == 4) new EpgStore(this).clearEpg();
+        final java.io.File intDir = getCacheDir();
+        final java.io.File extDir = getExternalCacheDir();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                if (intDir != null && intDir.exists()) {
+                    java.io.File[] files = intDir.listFiles();
+                    if (files != null) {
+                        for (java.io.File f : files) {
+                            String nm = f.getName();
+                            if (nm.startsWith("asset_")) continue;
+                            boolean isLogo = "iptv_logos".equals(nm);
+                            boolean isCountry = nm.startsWith("iptv_country") || nm.startsWith("iptv_countries");
+                            boolean del = (bucket == 0)
+                                    || (bucket == 1 && !isLogo && !isCountry)
+                                    || (bucket == 2 && isLogo)
+                                    || (bucket == 3 && isCountry);
+                            if (del) {
+                                if (f.isDirectory()) deleteDirContents(f);
+                                f.delete();
+                            }
+                        }
+                    }
+                }
+                if (bucket == 0 || bucket == 1) deleteDirContents(extDir);
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing() || isDestroyed()) return;
+                        populateSettings();
+                    }
+                });
+            }
+        }, "iPlayCacheBucketClear").start();
+    }
+
+    private void addCacheBreakdownRow(LinearLayout parent, String dotHex, String title,
+                                      String subtitle, String sizeText, final Runnable onClear) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(UiHelper.dp(this, 2), UiHelper.dp(this, 9), UiHelper.dp(this, 2), UiHelper.dp(this, 9));
+
+        View dot = new View(this);
+        dot.setBackground(UiHelper.roundRectPx(this, Color.parseColor(dotHex), 6));
+        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(UiHelper.dp(this, 10), UiHelper.dp(this, 10));
+        dLp.rightMargin = UiHelper.dp(this, 10);
+        dot.setLayoutParams(dLp);
+        row.addView(dot);
+
+        LinearLayout info = new LinearLayout(this);
+        info.setOrientation(LinearLayout.VERTICAL);
+        info.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView t = new TextView(this);
+        t.setText(title);
+        t.setTextColor(UiHelper.TEXT_PRIMARY);
+        t.setTextSize(13f);
+        t.setTypeface(null, Typeface.BOLD);
+        info.addView(t);
+        TextView s = new TextView(this);
+        s.setText(subtitle);
+        s.setTextColor(UiHelper.TEXT_SECONDARY);
+        s.setTextSize(10.5f);
+        info.addView(s);
+        row.addView(info);
+
+        TextView sz = new TextView(this);
+        sz.setText(sizeText);
+        sz.setTextColor(Color.parseColor(dotHex));
+        sz.setTextSize(11.8f);
+        sz.setTypeface(null, Typeface.BOLD);
+        LinearLayout.LayoutParams szLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        szLp.rightMargin = UiHelper.dp(this, 10);
+        sz.setLayoutParams(szLp);
+        row.addView(sz);
+
+        TextView clrBtn = new TextView(this);
+        clrBtn.setText("Clear");
+        clrBtn.setTextColor(Color.WHITE);
+        clrBtn.setTextSize(11f);
+        clrBtn.setTypeface(null, Typeface.BOLD);
+        clrBtn.setPadding(UiHelper.dp(this, 11), UiHelper.dp(this, 6), UiHelper.dp(this, 11), UiHelper.dp(this, 6));
+        clrBtn.setBackground(UiHelper.borderedRectPx(
+                this, UiHelper.withAlpha(Color.parseColor(dotHex), 38),
+                UiHelper.withAlpha(Color.parseColor(dotHex), 120), 1, 12));
+        UiHelper.attachTvFocusHighlight(clrBtn, 12);
+        UiHelper.attachPressScale(clrBtn);
+        clrBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { onClear.run(); }
+        });
+        row.addView(clrBtn);
+        parent.addView(row);
+    }
+
     private void renderPlaybackCacheSettings() {
         final boolean light = UiHelper.isLightTheme(this);
         final int cyan = UiHelper.ACCENT;
-        final int purple = UiHelper.PURPLE;
         final int cardBg = UiHelper.BG_CARD;
-        final int borderDim = UiHelper.blendColor(UiHelper.BORDER_SUBTLE, UiHelper.ACCENT, 0.32f);
+        final int borderDim = UiHelper.blendColor(UiHelper.BORDER_SUBTLE, UiHelper.ACCENT, 0.30f);
         final int textSec = UiHelper.TEXT_SECONDARY;
 
-        // Header banner
-        LinearLayout hdr = new LinearLayout(this);
-        hdr.setOrientation(LinearLayout.VERTICAL);
-        hdr.setBackground(UiHelper.borderedRectPx(
-                this, UiHelper.BG_CARD, UiHelper.BORDER_SUBTLE, 1, 14));
-        hdr.setPadding(UiHelper.dp(this, 14), UiHelper.dp(this, 12),
-                UiHelper.dp(this, 14), UiHelper.dp(this, 12));
-        LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        hLp.bottomMargin = UiHelper.dp(this, 12);
-        hdr.setLayoutParams(hLp);
-        TextView hTitle = new TextView(this);
-        hTitle.setText("⚡ PLAYBACK & CACHE SETTINGS");
-        hTitle.setTextColor(UiHelper.TEXT_PRIMARY);
-        hTitle.setTextSize(15f);
-        hTitle.setTypeface(null, Typeface.BOLD);
-        hdr.addView(hTitle);
-        TextView hSub = new TextView(this);
-        hSub.setText("Optimize live streaming buffer, disk cache, EPG, and fast channel zapping");
-        hSub.setTextColor(textSec);
-        hSub.setTextSize(11.5f);
-        hdr.addView(hSub);
-        contentList.addView(hdr);
+        final long[] parts = measureCacheBreakdown(); // [temp, logos, countries, epg]
+        final long totalBytes = parts[0] + parts[1] + parts[2] + parts[3];
+        final int limitMb = Math.max(100, settings.getDiskCacheLimitMb());
+        final long limitBytes = limitMb * 1024L * 1024L;
+        final int pctUsed = Math.min(100, Math.round(totalBytes * 100f / Math.max(1L, limitBytes)));
+        final String healthLabel = pctUsed >= 80 ? "CLEAN NOW" : (pctUsed >= 45 ? "MODERATE" : "OPTIMAL");
+        final int healthColor = pctUsed >= 80 ? Color.parseColor("#FB7185")
+                : (pctUsed >= 45 ? Color.parseColor("#FBBF24") : Color.parseColor("#34D399"));
 
-        // 1. Stream Buffer Size Card (None 0s / Small 2s / Medium 5s / Large 10s)
+        // 1. Hero Storage Studio Card with Animated Circular Donut Gauge
+        LinearLayout heroCard = new LinearLayout(this);
+        heroCard.setOrientation(LinearLayout.VERTICAL);
+        heroCard.setGravity(Gravity.CENTER_HORIZONTAL);
+        android.graphics.drawable.GradientDrawable heroGrad = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                new int[]{Color.parseColor("#0B111C"), Color.parseColor("#0A0D14")});
+        heroGrad.setCornerRadius(UiHelper.dp(this, 20));
+        heroGrad.setStroke(UiHelper.dp(this, 1), Color.argb(65, 34, 211, 238));
+        heroCard.setBackground(heroGrad);
+        int hPad = UiHelper.dp(this, 18);
+        heroCard.setPadding(hPad, hPad, hPad, hPad);
+        LinearLayout.LayoutParams hcLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hcLp.bottomMargin = UiHelper.dp(this, 14);
+        heroCard.setLayoutParams(hcLp);
+
+        LinearLayout heroTop = new LinearLayout(this);
+        heroTop.setOrientation(LinearLayout.HORIZONTAL);
+        heroTop.setGravity(Gravity.CENTER_VERTICAL);
+        heroTop.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView htTitle = new TextView(this);
+        htTitle.setText("Storage & Cache Studio");
+        htTitle.setTextColor(Color.WHITE);
+        htTitle.setTextSize(16.5f);
+        htTitle.setTypeface(null, Typeface.BOLD);
+        htTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        heroTop.addView(htTitle);
+        final TextView healthPill = new TextView(this);
+        healthPill.setText("● " + healthLabel);
+        healthPill.setTextColor(healthColor);
+        healthPill.setTextSize(10f);
+        healthPill.setTypeface(null, Typeface.BOLD);
+        healthPill.setPadding(UiHelper.dp(this, 9), UiHelper.dp(this, 4), UiHelper.dp(this, 9), UiHelper.dp(this, 4));
+        healthPill.setBackground(UiHelper.borderedRectPx(
+                this, UiHelper.withAlpha(healthColor, 32), UiHelper.withAlpha(healthColor, 110), 1, 14));
+        heroTop.addView(healthPill);
+        heroCard.addView(heroTop);
+
+        final CacheStorageGaugeView gauge = new CacheStorageGaugeView(this);
+        gauge.setData(parts[0], parts[1], parts[2], parts[3], limitBytes,
+                formatBytesReadable(totalBytes), "OF " + limitMb + " MB (" + pctUsed + "%)");
+        LinearLayout.LayoutParams gLp = new LinearLayout.LayoutParams(
+                UiHelper.dp(this, 178), UiHelper.dp(this, 178));
+        gLp.topMargin = UiHelper.dp(this, 10);
+        gLp.bottomMargin = UiHelper.dp(this, 12);
+        gauge.setLayoutParams(gLp);
+        heroCard.addView(gauge);
+
+        // Full-width glowing Clean All Cache button
+        final TextView cleanAllBtn = new TextView(this);
+        cleanAllBtn.setText(totalBytes > 0
+                ? ("✨  Clean All Cache  (" + formatBytesReadable(totalBytes) + ")")
+                : "✓  Storage Already Clean");
+        cleanAllBtn.setTextColor(Color.parseColor("#041019"));
+        cleanAllBtn.setTextSize(13.5f);
+        cleanAllBtn.setTypeface(null, Typeface.BOLD);
+        cleanAllBtn.setGravity(Gravity.CENTER);
+        android.graphics.drawable.GradientDrawable btnGrad = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{Color.parseColor("#22D3EE"), Color.parseColor("#818CF8")});
+        btnGrad.setCornerRadius(UiHelper.dp(this, 14));
+        cleanAllBtn.setBackground(btnGrad);
+        LinearLayout.LayoutParams cabLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 48));
+        cleanAllBtn.setLayoutParams(cabLp);
+        UiHelper.attachTvFocusHighlight(cleanAllBtn, 14);
+        UiHelper.attachPressScale(cleanAllBtn);
+        cleanAllBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                final String freedStr = formatBytesReadable(totalBytes);
+                cleanAllBtn.setEnabled(false);
+                cleanAllBtn.setText("Cleaning…");
+                android.animation.ValueAnimator va = android.animation.ValueAnimator.ofFloat(1f, 0f);
+                va.setDuration(550);
+                va.setInterpolator(new android.view.animation.DecelerateInterpolator());
+                va.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+                    @Override public void onAnimationUpdate(android.animation.ValueAnimator anim) {
+                        gauge.setAnimScale((Float) anim.getAnimatedValue());
+                    }
+                });
+                va.addListener(new android.animation.AnimatorListenerAdapter() {
+                    @Override public void onAnimationEnd(android.animation.Animator animation) {
+                        Toast.makeText(SettingsActivity.this,
+                                "✓ Freed " + freedStr + " — iPlay is fresh & fast!",
+                                Toast.LENGTH_SHORT).show();
+                        deleteMatchingCacheFiles(0);
+                    }
+                });
+                va.start();
+            }
+        });
+        heroCard.addView(cleanAllBtn);
+        contentList.addView(heroCard);
+
+        // 2. Color-Coded Breakdown Card with per-category Clear pills
+        LinearLayout bdCard = makeGlassCacheCard(cardBg, borderDim);
+        bdCard.addView(makeCacheCardLabel("STORAGE BREAKDOWN", textSec));
+        addCacheBreakdownRow(bdCard, "#22D3EE", "Thumbnails & Temp Media",
+                "Video previews, album art & stream temp files", formatBytesReadable(parts[0]),
+                new Runnable() { @Override public void run() { deleteMatchingCacheFiles(1); } });
+        addCacheBreakdownRow(bdCard, "#818CF8", "IPTV Channel Logos",
+                "Cached HD logos for Live TV grids", formatBytesReadable(parts[1]),
+                new Runnable() { @Override public void run() { deleteMatchingCacheFiles(2); } });
+        addCacheBreakdownRow(bdCard, "#C084FC", "Country & Channel Cache",
+                "6-hour fast-switch lists for global Live TV", formatBytesReadable(parts[2]),
+                new Runnable() { @Override public void run() { deleteMatchingCacheFiles(3); } });
+        addCacheBreakdownRow(bdCard, "#34D399", "EPG TV Guide Data",
+                "Scheduled XMLTV programme metadata", formatBytesReadable(parts[3]),
+                new Runnable() { @Override public void run() { deleteMatchingCacheFiles(4); } });
+        contentList.addView(bdCard);
+
+        // 3. Stream Buffer Size Card (None 0s / Small 2s / Medium 5s / Large 10s)
         LinearLayout bufCard = makeGlassCacheCard(cardBg, borderDim);
         bufCard.addView(makeCacheCardLabel("STREAM BUFFER SIZE", textSec));
         final int[] bufVals = {0, 2000, 5000, 10000};
@@ -1461,7 +1785,7 @@ public class SettingsActivity extends Activity {
                             SettingsActivity.this,
                             sel ? UiHelper.withAlpha(cyan, light ? 36 : 48) : UiHelper.BG_ELEVATED,
                             sel ? cyan : UiHelper.BORDER_SUBTLE,
-                            sel ? 2 : 1, 10));
+                            sel ? 2 : 1, 12));
                     bufTitleTvs[i].setTextColor(sel ? cyan : UiHelper.TEXT_PRIMARY);
                 }
             }
@@ -1471,8 +1795,8 @@ public class SettingsActivity extends Activity {
             LinearLayout pill = new LinearLayout(this);
             pill.setOrientation(LinearLayout.VERTICAL);
             pill.setGravity(Gravity.CENTER);
-            pill.setPadding(UiHelper.dp(this, 4), UiHelper.dp(this, 9),
-                    UiHelper.dp(this, 4), UiHelper.dp(this, 9));
+            pill.setPadding(UiHelper.dp(this, 4), UiHelper.dp(this, 10),
+                    UiHelper.dp(this, 4), UiHelper.dp(this, 10));
             LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             if (i > 0) pLp.leftMargin = UiHelper.dp(this, 6);
             pill.setLayoutParams(pLp);
@@ -1491,7 +1815,7 @@ public class SettingsActivity extends Activity {
             pill.addView(s);
             bufPills[i] = pill;
             bufTitleTvs[i] = t;
-            UiHelper.attachTvFocusHighlight(pill, 10);
+            UiHelper.attachTvFocusHighlight(pill, 12);
             pill.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     settings.setStreamBufferMs(bufVals[idx]);
@@ -1507,7 +1831,7 @@ public class SettingsActivity extends Activity {
         bufCard.addView(bufRow);
         contentList.addView(bufCard);
 
-        // 2. Disk Cache Limit Slider (100 MB to 2048 MB)
+        // 4. Disk Cache Limit Slider (100 MB to 2048 MB)
         LinearLayout limCard = makeGlassCacheCard(cardBg, borderDim);
         LinearLayout limTop = new LinearLayout(this);
         limTop.setOrientation(LinearLayout.HORIZONTAL);
@@ -1515,7 +1839,7 @@ public class SettingsActivity extends Activity {
         limLbl.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         limTop.addView(limLbl);
         final TextView limValTv = new TextView(this);
-        limValTv.setText(settings.getDiskCacheLimitMb() + " MB");
+        limValTv.setText(limitMb + " MB");
         limValTv.setTextColor(cyan);
         limValTv.setTextSize(13f);
         limValTv.setTypeface(null, Typeface.BOLD);
@@ -1524,7 +1848,7 @@ public class SettingsActivity extends Activity {
 
         final android.widget.SeekBar limSeek = new android.widget.SeekBar(this);
         limSeek.setMax(1948); // 100..2048
-        limSeek.setProgress(Math.max(0, settings.getDiskCacheLimitMb() - 100));
+        limSeek.setProgress(Math.max(0, limitMb - 100));
         limSeek.getProgressDrawable().setColorFilter(cyan, android.graphics.PorterDuff.Mode.SRC_IN);
         limSeek.getThumb().setColorFilter(cyan, android.graphics.PorterDuff.Mode.SRC_IN);
         LinearLayout.LayoutParams skLp = new LinearLayout.LayoutParams(
@@ -1546,46 +1870,14 @@ public class SettingsActivity extends Activity {
             tickRow.addView(tk);
         }
         limCard.addView(tickRow);
-        contentList.addView(limCard);
-
-        // 3. Cache Storage Status Card + Progress Bar + Clear Cache / Clear EPG Data
-        final long usedBytes = dirSize(getCacheDir()) + dirSize(getExternalCacheDir());
-        final int usedMb = (int) Math.round(usedBytes / (1024.0 * 1024.0));
-        final int limitMb = Math.max(100, settings.getDiskCacheLimitMb());
-
-        LinearLayout stCard = makeGlassCacheCard(cardBg, Color.argb(65, 138, 43, 226));
-        stCard.addView(makeCacheCardLabel("CACHE STORAGE STATUS", textSec));
-        final TextView stUsageTv = new TextView(this);
-        stUsageTv.setText(usedMb + " MB / " + limitMb + " MB Used");
-        stUsageTv.setTextColor(Color.WHITE);
-        stUsageTv.setTextSize(14f);
-        stUsageTv.setTypeface(null, Typeface.BOLD);
-        LinearLayout.LayoutParams suLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        suLp.topMargin = UiHelper.dp(this, 6);
-        stUsageTv.setLayoutParams(suLp);
-        stCard.addView(stUsageTv);
-
-        final android.widget.ProgressBar stBar = new android.widget.ProgressBar(
-                this, null, android.R.attr.progressBarStyleHorizontal);
-        stBar.setMax(100);
-        stBar.setProgress(Math.min(100, Math.round(usedMb * 100f / Math.max(1, limitMb))));
-        stBar.setProgressTintList(android.content.res.ColorStateList.valueOf(cyan));
-        stBar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.argb(38, 255, 255, 255)));
-        LinearLayout.LayoutParams spbLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 6));
-        spbLp.topMargin = UiHelper.dp(this, 8);
-        spbLp.bottomMargin = UiHelper.dp(this, 12);
-        stBar.setLayoutParams(spbLp);
-        stCard.addView(stBar);
-
         limSeek.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(android.widget.SeekBar sb, int progress, boolean fromUser) {
                 int val = 100 + Math.round(progress / 50f) * 50;
                 if (val > 2048) val = 2048;
                 limValTv.setText(val + " MB");
-                stUsageTv.setText(usedMb + " MB / " + val + " MB Used");
-                stBar.setProgress(Math.min(100, Math.round(usedMb * 100f / Math.max(1, val))));
+                int newPct = Math.min(100, Math.round(totalBytes * 100f / Math.max(1L, val * 1024L * 1024L)));
+                gauge.setData(parts[0], parts[1], parts[2], parts[3], val * 1024L * 1024L,
+                        formatBytesReadable(totalBytes), "OF " + val + " MB (" + newPct + "%)");
             }
             @Override public void onStartTrackingTouch(android.widget.SeekBar sb) {}
             @Override public void onStopTrackingTouch(android.widget.SeekBar sb) {
@@ -1594,51 +1886,9 @@ public class SettingsActivity extends Activity {
                 settings.setDiskCacheLimitMb(val);
             }
         });
+        contentList.addView(limCard);
 
-        LinearLayout btnRow = new LinearLayout(this);
-        btnRow.setOrientation(LinearLayout.HORIZONTAL);
-        TextView clearCacheBtn = new TextView(this);
-        clearCacheBtn.setText("🗑 Clear Cache");
-        clearCacheBtn.setTextColor(cyan);
-        clearCacheBtn.setTextSize(12f);
-        clearCacheBtn.setTypeface(null, Typeface.BOLD);
-        clearCacheBtn.setGravity(Gravity.CENTER);
-        clearCacheBtn.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 10),
-                UiHelper.dp(this, 10), UiHelper.dp(this, 10));
-        clearCacheBtn.setBackground(UiHelper.borderedRectPx(this, Color.argb(24, 0, 229, 255), cyan, 1, 12));
-        LinearLayout.LayoutParams ccLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        ccLp.rightMargin = UiHelper.dp(this, 8);
-        clearCacheBtn.setLayoutParams(ccLp);
-        UiHelper.attachTvFocusHighlight(clearCacheBtn, 12);
-        clearCacheBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { clearAppCache(); }
-        });
-        btnRow.addView(clearCacheBtn);
-
-        TextView clearEpgBtn = new TextView(this);
-        clearEpgBtn.setText("Clear EPG Data");
-        clearEpgBtn.setTextColor(Color.WHITE);
-        clearEpgBtn.setTextSize(12f);
-        clearEpgBtn.setTypeface(null, Typeface.BOLD);
-        clearEpgBtn.setGravity(Gravity.CENTER);
-        clearEpgBtn.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 10),
-                UiHelper.dp(this, 10), UiHelper.dp(this, 10));
-        clearEpgBtn.setBackground(UiHelper.borderedRectPx(
-                this, Color.argb(20, 255, 255, 255), Color.argb(72, 255, 255, 255), 1, 12));
-        clearEpgBtn.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        UiHelper.attachTvFocusHighlight(clearEpgBtn, 12);
-        clearEpgBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                new EpgStore(SettingsActivity.this).clearEpg();
-                Toast.makeText(SettingsActivity.this, "EPG cache cleared", Toast.LENGTH_SHORT).show();
-                populateSettings();
-            }
-        });
-        btnRow.addView(clearEpgBtn);
-        stCard.addView(btnRow);
-        contentList.addView(stCard);
-
-        // 4. Toggles (Auto-Clear Cache on Exit & Pre-fetch Next Channel)
+        // 5. Smart Automation Toggles
         addSwitchRow("Auto-Clear Cache on Exit",
                 "Safely clears temporary media cache when exiting the app (keeps playlists & settings)",
                 settings.isAutoClearCacheOnExit(), new SwitchCb() {

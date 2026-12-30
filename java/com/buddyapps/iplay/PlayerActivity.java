@@ -334,6 +334,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private TextView clockBatteryTv;
     private TextView atmosBadgeTv;
     private TextView moreTopBtn;
+    private TextView queueTopBtn;
     private ImageView musicShareTopBtn;
     private TextView playPauseCenterBtn;
     private TextView musicPlayPauseBtn;
@@ -1611,13 +1612,42 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicStageFrame.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        musicCenterArtCard = new FrameLayout(this);
-        musicCenterArtCard.setLayoutParams(new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        musicCenterArtCard.setBackground(UiHelper.roundRectPx(this, Color.parseColor("#0B0E14"), 26));
-        musicCenterArtCard.setClipToOutline(true);
+        musicCenterArtCard = new FrameLayout(this) {
+            @Override
+            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                int w = MeasureSpec.getSize(widthMeasureSpec);
+                int h = MeasureSpec.getSize(heightMeasureSpec);
+                int wm = MeasureSpec.getMode(widthMeasureSpec);
+                int hm = MeasureSpec.getMode(heightMeasureSpec);
+                // Issue #64: Keep single-cover hero artwork crisp & balanced (never stretched or
+                // aggressively cropped on tall portrait phones) while filling comfortably in landscape.
+                if (w > 0 && h > 0 && wm != MeasureSpec.UNSPECIFIED && hm != MeasureSpec.UNSPECIFIED) {
+                    int maxSide = Math.min(w, h);
+                    int target = Math.round(maxSide * 0.96f);
+                    if (h > w * 1.08f) {
+                        int cappedH = Math.min(h, Math.max(target, Math.round(w * 1.02f)));
+                        super.onMeasure(
+                                MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY),
+                                MeasureSpec.makeMeasureSpec(cappedH, MeasureSpec.EXACTLY));
+                        return;
+                    }
+                    if (w > h * 1.08f) {
+                        int cappedW = Math.min(w, Math.max(target, Math.round(h * 1.02f)));
+                        super.onMeasure(
+                                MeasureSpec.makeMeasureSpec(cappedW, MeasureSpec.EXACTLY),
+                                MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
+                        return;
+                    }
+                }
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+            }
+        };
+        FrameLayout.LayoutParams artCardLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER);
+        musicCenterArtCard.setLayoutParams(artCardLp);
+        musicCenterArtCard.setBackground(UiHelper.roundRectPx(this, Color.parseColor("#0B0E14"), 24));
         musicCenterArtCard.setElevation(UiHelper.dp(this, 4));
-        applyRoundedOutline(musicCenterArtCard, UiHelper.dp(this, 26));
+        applyRoundedOutline(musicCenterArtCard, UiHelper.dp(this, 24));
 
         musicCenterFallbackIv = new ImageView(this);
         musicCenterFallbackIv.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -1633,6 +1663,26 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicCenterArtIv.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         musicCenterArtCard.addView(musicCenterArtIv);
+
+        // Issue #64: Place bottom fade scrim INSIDE musicCenterArtCard so its bottom corners are
+        // strictly clipped to the exact same rounded outline (zero stray square/ghosted corner arcs).
+        musicBottomScrim = new View(this);
+        FrameLayout.LayoutParams scrimLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 132), Gravity.BOTTOM);
+        musicBottomScrim.setLayoutParams(scrimLp);
+        int scrimBase = UiHelper.blendColor(musicAdaptiveDarkColor, Color.BLACK, 0.25f);
+        GradientDrawable scrimGrad = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{
+                        Color.TRANSPARENT,
+                        UiHelper.withAlpha(scrimBase, 42),
+                        UiHelper.withAlpha(scrimBase, 128)
+                });
+        float sr = UiHelper.dp(this, 24);
+        scrimGrad.setCornerRadii(new float[]{0, 0, 0, 0, sr, sr, sr, sr});
+        musicBottomScrim.setBackground(scrimGrad);
+        musicCenterArtCard.addView(musicBottomScrim);
+
         musicCenterArtCard.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
@@ -1662,7 +1712,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         });
         musicArtFrameBorder = new View(this);
         musicArtFrameBorder.setBackground(UiHelper.borderedRectPx(
-                this, Color.TRANSPARENT, Color.argb(68, 255, 255, 255), 1, 26));
+                this, Color.TRANSPARENT, Color.argb(68, 255, 255, 255), 1, 24));
         musicCenterArtCard.addView(musicArtFrameBorder, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         musicStageFrame.addView(musicCenterArtCard);
@@ -1671,30 +1721,11 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         buildCoverFlowCarousel(coverArt);
         musicStageFrame.addView(coverFlowContainer);
 
-        // Tall adaptive dark fade scrim melting Hero Artwork seamlessly into Info Deck (high contrast over bright covers)
-        musicBottomScrim = new View(this);
-        FrameLayout.LayoutParams scrimLp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 164), Gravity.BOTTOM);
-        musicBottomScrim.setLayoutParams(scrimLp);
-        int scrimBase = UiHelper.blendColor(musicAdaptiveDarkColor, Color.BLACK, 0.25f);
-        GradientDrawable scrimGrad = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{
-                        Color.TRANSPARENT,
-                        UiHelper.withAlpha(scrimBase, 42),
-                        UiHelper.withAlpha(scrimBase, 118)
-                });
-        float sr = UiHelper.dp(this, 26);
-        scrimGrad.setCornerRadii(new float[]{0, 0, 0, 0, sr, sr, sr, sr});
-        musicBottomScrim.setBackground(scrimGrad);
-        musicBottomScrim.setElevation(UiHelper.dp(this, 6));
-        musicStageFrame.addView(musicBottomScrim);
-
-        // Optional 8-mode live visualizer overlay above hero artwork (Issue #61: higher elevation so it shows in single-cover mode too!)
+        // Optional 9-mode live visualizer overlay above hero artwork (Issues #61/#64: highest Z-order in both modes)
         musicVirtualView = new MusicVirtualEffectView(this);
         musicVirtualView.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        musicVirtualView.setElevation(UiHelper.dp(this, 22));
+        musicVirtualView.setElevation(UiHelper.dp(this, 24));
         musicVirtualView.setVisibility(settings.isMusicVisualizerOverlayEnabled() ? View.VISIBLE : View.GONE);
         musicStageFrame.addView(musicVirtualView);
 
@@ -2247,10 +2278,16 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         pipBtn.setContentDescription("Enter picture-in-picture");
         topBar.addView(pipBtn);
 
-        TextView queueTopBtn = makeTopIconBtn(GLYPH_QUEUE, Color.parseColor("#34D399"));
+        queueTopBtn = makeTopIconBtn(GLYPH_QUEUE, Color.parseColor("#34D399"));
         queueTopBtn.setContentDescription("Open playback queue / playlist");
         queueTopBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { showQueueOverlay(); }
+            @Override public void onClick(View v) {
+                if (isCurrentAudio()) {
+                    showSleepTimerDialog();
+                } else {
+                    showQueueOverlay();
+                }
+            }
         });
         topBar.addView(queueTopBtn);
 
@@ -4219,7 +4256,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicAdaptiveAccentColor = accentTone;
         if (musicArtFrameBorder != null) {
             musicArtFrameBorder.setBackground(UiHelper.borderedRectPx(
-                    this, Color.TRANSPARENT, UiHelper.withAlpha(accentTone, 96), 1, 26));
+                    this, Color.TRANSPARENT, UiHelper.withAlpha(accentTone, 96), 1, 24));
         }
         if (musicPlayPauseBtn != null) {
             try {
@@ -4236,7 +4273,11 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicAdaptiveDarkColor = darkTone;
         if (musicCardView != null) musicCardView.setBackgroundColor(darkTone);
         if (musicStageFrame != null) musicStageFrame.setBackgroundColor(Color.TRANSPARENT);
-        if (musicCenterArtCard != null) musicCenterArtCard.setBackgroundColor(Color.TRANSPARENT);
+        // Issue #64: Preserve rounded dark backing & outline on musicCenterArtCard (do NOT reset to rectangular TRANSPARENT!)
+        if (musicCenterArtCard != null) {
+            musicCenterArtCard.setBackground(UiHelper.roundRectPx(this, Color.parseColor("#0B0E14"), 24));
+            applyRoundedOutline(musicCenterArtCard, UiHelper.dp(this, 24));
+        }
         if (musicInfoDeck != null) {
             musicInfoDeck.setBackground(UiHelper.borderedRectPx(
                     this,
@@ -4249,15 +4290,19 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             } else {
                 musicBottomScrim.setVisibility(View.VISIBLE);
                 int scrimBase = UiHelper.blendColor(darkTone, Color.BLACK, 0.25f);
-                musicBottomScrim.setBackground(new GradientDrawable(
+                GradientDrawable sg = new GradientDrawable(
                         GradientDrawable.Orientation.TOP_BOTTOM,
                         new int[]{
                                 Color.TRANSPARENT,
                                 UiHelper.withAlpha(scrimBase, 42),
-                                UiHelper.withAlpha(scrimBase, 118)
-                        }));
+                                UiHelper.withAlpha(scrimBase, 128)
+                        });
+                float sr = UiHelper.dp(this, 24);
+                sg.setCornerRadii(new float[]{0, 0, 0, 0, sr, sr, sr, sr});
+                musicBottomScrim.setBackground(sg);
             }
         }
+        if (musicVirtualView != null) musicVirtualView.bringToFront();
     }
 
     /** Sleek Cinema SeekBar: thin rounded glowing track, translucent bg, crisp circular thumb. */
@@ -5917,6 +5962,19 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         if (atmosBadgeTv != null) atmosBadgeTv.setVisibility(audio ? View.GONE : View.VISIBLE);
         aspectBtn.setVisibility(audio ? View.GONE : View.VISIBLE);
         if (pipBtn != null) pipBtn.setVisibility(audio ? View.GONE : View.VISIBLE);
+        if (queueTopBtn != null) {
+            // Issue #63: Avoid duplicate Queue (≡) buttons in audio mode — bottom utility bar keeps Queue,
+            // while this top slot becomes a convenient Sleep Timer trigger during music playback.
+            if (audio) {
+                queueTopBtn.setText("◷");
+                queueTopBtn.setTextColor(Color.parseColor("#FBBF24"));
+                queueTopBtn.setContentDescription("Sleep timer");
+            } else {
+                queueTopBtn.setText(GLYPH_QUEUE);
+                queueTopBtn.setTextColor(Color.parseColor("#34D399"));
+                queueTopBtn.setContentDescription("Open playback queue / playlist");
+            }
+        }
         boolean isRadioStream = audio && currentIndex >= 0 && currentIndex < queueUris.size()
                 && UniversalPlayer.isHttpStream(queueUris.get(currentIndex));
         if (musicRadioRecordBtn != null) {

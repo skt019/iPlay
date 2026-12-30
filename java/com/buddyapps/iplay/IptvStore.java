@@ -54,6 +54,18 @@ public class IptvStore {
     public static final String DEFAULT_INDIA_M3U_URL = DEFAULT_INDIA_COUNTRY_M3U_URL;
     public static final String REGION_INDIA = "in";
     public static final String REGION_GLOBAL = "global";
+    public static final String COUNTRY_FAST = "FAST";
+    public static final String IPTV_ORG_COUNTRIES_API = "https://iptv-org.github.io/api/countries.json";
+    public static final String FAST_LOCALNOW_URL = "https://www.apsattv.com/localnow.m3u";
+    public static final String FAST_VIZIO_URL = "https://www.apsattv.com/vizio.m3u";
+    public static final String FAST_FIRETV_URL = "https://www.apsattv.com/firetv.m3u";
+    public static final String FAST_TDT_URL = "https://www.tdtchannels.com/lists/tv.m3u";
+    public static final String FAST_DHANY_URL = "https://raw.githubusercontent.com/dhasap/dhanytv/main/dhanytv.m3u";
+    private static final String KEY_COUNTRY_CODE = "iptv_country_code_v1";
+    private static final String KEY_COUNTRY_NAME = "iptv_country_name_v1";
+    private static final String KEY_COUNTRY_FLAG = "iptv_country_flag_v1";
+    private static final long COUNTRY_CACHE_TTL_MS = 6L * 60L * 60L * 1000L;
+    private static final long COUNTRIES_LIST_TTL_MS = 24L * 60L * 60L * 1000L;
     // User-requested default JSON source (editable).
     public static final String DEFAULT_JSON_SOURCE_URL = "https://raw.githubusercontent.com/KSHITIJ8473/raghav/builds/repo.json";
     public static final String DEFAULT_STREAM_UA =
@@ -1723,5 +1735,283 @@ public class IptvStore {
                 tmp.delete();
             }
         } catch (Throwable ignored) {}
+    }
+
+    // ===== MovieBox-Tv Style Country Picker & Public FAST TV Catalogs (6h disk cache) =====
+
+    public static final class CountryItem {
+        public final String name;
+        public final String code;
+        public final String flag;
+        public CountryItem(String name, String code, String flag) {
+            this.name = name != null ? name : "";
+            this.code = code != null ? code : "";
+            this.flag = flag != null ? flag : "🌐";
+        }
+    }
+
+    public String getActiveCountryCode() {
+        String c = prefs.getString(KEY_COUNTRY_CODE, "IN");
+        return (c == null || c.trim().isEmpty()) ? "IN" : c.trim().toUpperCase(Locale.US);
+    }
+
+    public String getActiveCountryName() {
+        String n = prefs.getString(KEY_COUNTRY_NAME, "India");
+        return (n == null || n.trim().isEmpty()) ? "India" : n.trim();
+    }
+
+    public String getActiveCountryFlag() {
+        String f = prefs.getString(KEY_COUNTRY_FLAG, "🇮🇳");
+        return (f == null || f.trim().isEmpty()) ? "🌐" : f.trim();
+    }
+
+    public void setActiveCountry(String code, String name, String flag) {
+        String c = (code == null || code.trim().isEmpty()) ? "IN" : code.trim().toUpperCase(Locale.US);
+        String n = (name == null || name.trim().isEmpty()) ? c : name.trim();
+        String f = (flag == null || flag.trim().isEmpty()) ? "🌐" : flag.trim();
+        prefs.edit()
+                .putString(KEY_COUNTRY_CODE, c)
+                .putString(KEY_COUNTRY_NAME, n)
+                .putString(KEY_COUNTRY_FLAG, f)
+                .putString(KEY_REGION_FILTER, "IN".equals(c) ? REGION_INDIA : REGION_GLOBAL)
+                .apply();
+    }
+
+    private File getCountryCacheFile(String code) {
+        String safe = (code == null ? "in" : code.toLowerCase(Locale.US)).replaceAll("[^a-z0-9_]", "");
+        return new File(appCtx.getCacheDir(), "iptv_country_" + safe + ".json");
+    }
+
+    public List<CountryItem> getFallbackCountries() {
+        List<CountryItem> list = new ArrayList<>();
+        list.add(new CountryItem("Free FAST TV (Global)", COUNTRY_FAST, "📺"));
+        list.add(new CountryItem("India", "IN", "🇮🇳"));
+        list.add(new CountryItem("United States", "US", "🇺🇸"));
+        list.add(new CountryItem("United Kingdom", "GB", "🇬🇧"));
+        list.add(new CountryItem("Canada", "CA", "🇨🇦"));
+        list.add(new CountryItem("Australia", "AU", "🇦🇺"));
+        list.add(new CountryItem("United Arab Emirates", "AE", "🇦🇪"));
+        list.add(new CountryItem("Singapore", "SG", "🇸🇬"));
+        list.add(new CountryItem("Pakistan", "PK", "🇵🇰"));
+        list.add(new CountryItem("Bangladesh", "BD", "🇧🇩"));
+        list.add(new CountryItem("Nepal", "NP", "🇳🇵"));
+        list.add(new CountryItem("Sri Lanka", "LK", "🇱🇰"));
+        list.add(new CountryItem("Germany", "DE", "🇩🇪"));
+        list.add(new CountryItem("France", "FR", "🇫🇷"));
+        list.add(new CountryItem("Japan", "JP", "🇯🇵"));
+        list.add(new CountryItem("South Korea", "KR", "🇰🇷"));
+        list.add(new CountryItem("Brazil", "BR", "🇧🇷"));
+        return list;
+    }
+
+    public List<CountryItem> fetchCountriesSync() {
+        File cacheFile = new File(appCtx.getCacheDir(), "iptv_countries_list.json");
+        long now = System.currentTimeMillis();
+        String raw = null;
+        if (cacheFile.isFile() && cacheFile.length() > 16
+                && (now - cacheFile.lastModified()) < COUNTRIES_LIST_TTL_MS) {
+            raw = readFileTextSafe(cacheFile);
+        }
+        if (raw == null || raw.isEmpty()) {
+            try {
+                raw = fetchUrlFollowingRedirects(IPTV_ORG_COUNTRIES_API, 4);
+                if (raw != null && raw.length() > 20) {
+                    try (FileWriter fw = new FileWriter(cacheFile, false)) {
+                        fw.write(raw);
+                    }
+                }
+            } catch (Throwable ignored) {}
+        }
+        if (raw == null || raw.isEmpty()) return getFallbackCountries();
+        try {
+            JSONArray arr = new JSONArray(raw);
+            List<CountryItem> others = new ArrayList<>();
+            CountryItem indiaItem = null;
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                String name = o.optString("name", "").trim();
+                String code = o.optString("code", "").trim().toUpperCase(Locale.US);
+                String flag = o.optString("flag", "🌐").trim();
+                if (name.isEmpty() || code.isEmpty()) continue;
+                if ("IN".equals(code)) {
+                    indiaItem = new CountryItem("India", "IN", flag.isEmpty() ? "🇮🇳" : flag);
+                } else {
+                    others.add(new CountryItem(name, code, flag.isEmpty() ? "🌐" : flag));
+                }
+            }
+            Collections.sort(others, new Comparator<CountryItem>() {
+                @Override public int compare(CountryItem a, CountryItem b) {
+                    return a.name.compareToIgnoreCase(b.name);
+                }
+            });
+            List<CountryItem> out = new ArrayList<>();
+            out.add(new CountryItem("Free FAST TV (Global)", COUNTRY_FAST, "📺"));
+            out.add(indiaItem != null ? indiaItem : new CountryItem("India", "IN", "🇮🇳"));
+            out.addAll(others);
+            return out;
+        } catch (Throwable ignored) {
+            return getFallbackCountries();
+        }
+    }
+
+    public List<Channel> loadCachedCountryChannels(String code) {
+        if (code == null || "IN".equalsIgnoreCase(code)) return new ArrayList<>();
+        File f = getCountryCacheFile(code);
+        if (!f.isFile() || f.length() < 4) return new ArrayList<>();
+        String json = readFileTextSafe(f);
+        if (json == null || json.isEmpty()) return new ArrayList<>();
+        return parseCachedChannelJson(json, getFavouriteUrls());
+    }
+
+    public boolean isCountryCacheFresh(String code) {
+        if (code == null || "IN".equalsIgnoreCase(code)) return true;
+        File f = getCountryCacheFile(code);
+        return f.isFile() && f.length() > 4
+                && (System.currentTimeMillis() - f.lastModified()) < COUNTRY_CACHE_TTL_MS;
+    }
+
+    public SyncResult syncCountryCatalogSync(String countryCode, String countryName) {
+        final String code = (countryCode == null ? "IN" : countryCode.trim().toUpperCase(Locale.US));
+        if ("IN".equals(code)) {
+            return new SyncResult(true, getChannelCountForRegion(REGION_INDIA), "India channels ready");
+        }
+        try {
+            List<Channel> collected = new ArrayList<>();
+            if (COUNTRY_FAST.equals(code)) {
+                final String[][] fastSources = new String[][]{
+                        {FAST_LOCALNOW_URL, "Local Now"},
+                        {FAST_VIZIO_URL, "Vizio TV"},
+                        {FAST_FIRETV_URL, "Fire TV"},
+                        {FAST_TDT_URL, "TDT Global"},
+                        {FAST_DHANY_URL, "FAST Channels"}
+                };
+                ExecutorService pool = Executors.newFixedThreadPool(3);
+                List<Future<List<Channel>>> futures = new ArrayList<>();
+                for (final String[] src : fastSources) {
+                    futures.add(pool.submit(new Callable<List<Channel>>() {
+                        @Override public List<Channel> call() {
+                            try {
+                                String body = fetchUrlFollowingRedirects(src[0], 4);
+                                if (body == null || body.isEmpty()) return Collections.emptyList();
+                                List<Channel> parsed = parseM3uText(body, false);
+                                for (Channel c : parsed) {
+                                    if (c != null) {
+                                        if (c.group == null || c.group.trim().isEmpty()
+                                                || "General".equalsIgnoreCase(c.group)) {
+                                            c.group = src[1];
+                                        }
+                                        c.region = REGION_GLOBAL;
+                                    }
+                                }
+                                return parsed;
+                            } catch (Throwable ignored) {
+                                return Collections.emptyList();
+                            }
+                        }
+                    }));
+                }
+                pool.shutdown();
+                for (Future<List<Channel>> fut : futures) {
+                    try {
+                        List<Channel> batch = fut.get();
+                        if (batch != null) collected.addAll(batch);
+                    } catch (Throwable ignored) {}
+                }
+            } else {
+                String url = "https://iptv-org.github.io/iptv/countries/" + code.toLowerCase(Locale.US) + ".m3u";
+                String body = fetchUrlFollowingRedirects(url, 4);
+                if (body == null || body.isEmpty()) {
+                    return new SyncResult(false, 0, "No playlist available for " + countryName);
+                }
+                List<Channel> parsed = parseM3uText(body, false);
+                for (Channel c : parsed) {
+                    if (c != null) c.region = REGION_GLOBAL;
+                }
+                collected.addAll(parsed);
+            }
+
+            // Deduplicate by lowercase name + url
+            Set<String> seen = new HashSet<>();
+            Set<String> favs = getFavouriteUrls();
+            List<Channel> dedup = new ArrayList<>();
+            for (Channel ch : collected) {
+                if (ch == null || ch.url == null || ch.url.trim().isEmpty()) continue;
+                String key = (ch.name != null ? ch.name.toLowerCase(Locale.US) : "") + "|" + ch.url;
+                if (!seen.add(key)) continue;
+                ch.isFavourite = favs.contains(ch.url);
+                ch.group = normalizeGroup(ch.group);
+                dedup.add(ch);
+            }
+
+            if (dedup.isEmpty()) {
+                return new SyncResult(false, 0, "No live channels returned for " + countryName);
+            }
+
+            saveCountryCache(code, dedup);
+            return new SyncResult(true, dedup.size(),
+                    countryName + " loaded: " + dedup.size() + " channels");
+        } catch (Throwable t) {
+            return new SyncResult(false, 0, "Failed to load " + countryName + ": "
+                    + (t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName()));
+        }
+    }
+
+    private void saveCountryCache(String code, List<Channel> list) {
+        try {
+            JSONArray arr = new JSONArray();
+            for (Channel ch : list) {
+                JSONObject o = new JSONObject();
+                o.put("name", ch.name != null ? ch.name : "");
+                o.put("url", ch.url != null ? ch.url : "");
+                o.put("group", ch.group != null ? ch.group : "General");
+                o.put("logo", ch.logo != null ? ch.logo : "");
+                if (ch.tvgId != null && !ch.tvgId.isEmpty()) o.put("tid", ch.tvgId);
+                if (ch.userAgent != null && !ch.userAgent.isEmpty()) o.put("ua", ch.userAgent);
+                if (ch.referrer != null && !ch.referrer.isEmpty()) o.put("ref", ch.referrer);
+                arr.put(o);
+            }
+            File f = getCountryCacheFile(code);
+            try (FileWriter fw = new FileWriter(f, false)) {
+                fw.write(arr.toString());
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private List<Channel> parseCachedChannelJson(String json, Set<String> favs) {
+        List<Channel> out = new ArrayList<>();
+        try {
+            JSONArray arr = new JSONArray(json);
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                String url = o.optString("url", "").trim();
+                if (url.isEmpty()) continue;
+                Channel c = new Channel();
+                c.name = o.optString("name", "Live Channel");
+                c.url = url;
+                c.group = normalizeGroup(o.optString("group", "General"));
+                c.logo = o.optString("logo", "");
+                c.tvgId = o.optString("tid", "");
+                c.userAgent = o.optString("ua", "");
+                c.referrer = o.optString("ref", "");
+                c.region = REGION_GLOBAL;
+                c.isFavourite = favs != null && favs.contains(url);
+                out.add(c);
+            }
+        } catch (Throwable ignored) {}
+        return out;
+    }
+
+    private String readFileTextSafe(File f) {
+        try (BufferedReader br = new BufferedReader(new FileReader(f))) {
+            StringBuilder sb = new StringBuilder((int) Math.min(f.length(), 1024 * 1024));
+            char[] buf = new char[8192];
+            int n;
+            while ((n = br.read(buf)) != -1) sb.append(buf, 0, n);
+            return sb.toString();
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 }
