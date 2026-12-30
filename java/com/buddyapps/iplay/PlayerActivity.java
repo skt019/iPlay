@@ -137,6 +137,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
     private static final int REQ_NOTIF_PERM = 4401;
     private static final int REQ_PICK_SUB = 4402;
     private static final int REQ_PICK_LRC = 4403;
+    private static final int REQ_PICK_COVER = 4404;
+    private EditTagsDialogHelper.EditSession activeEditTagsSession;
     private static final String ACTION_PIP_CONTROL = "com.buddyapps.iplay.PIP_CONTROL";
     private static final String EXTRA_PIP_CMD = "pip_cmd";
     private static final int PIP_CMD_TOGGLE = 1;
@@ -1749,7 +1751,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         });
         musicCenterArtCard.setOnLongClickListener(new View.OnLongClickListener() {
             @Override public boolean onLongClick(View v) {
-                showVisualizerStudioDialog();
+                v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                showCoverQuickActionsMenu();
                 return true;
             }
         });
@@ -3133,6 +3136,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 menu.getMenu().add(0, 25, 7, "📡  Live Channel Switcher");
             }
         } else {
+            menu.getMenu().add(0, 32, 0, "🏷  Edit Song & Tags");
             menu.getMenu().add(0, 7, 1, "🎨  Studio Covers (25)");
             menu.getMenu().add(0, 13, 2, "🎛  Mood, Speed & Pitch");
             menu.getMenu().add(0, 14, 3, "🎤  Lyrics & Codec Info");
@@ -3209,6 +3213,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                     cycleDecoderMode();
                 } else if (id == 31) {
                     showQueueOverlay();
+                } else if (id == 32) {
+                    openEditTagsDialog(false);
                 }
                 return true;
             }
@@ -3226,6 +3232,138 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
 
     private void notifyPartySyncFromPlayer(boolean playing, long posMs) {
         // Music-share feature removed.
+    }
+
+    private void showCoverQuickActionsMenu() {
+        if (!isCurrentAudio() || currentIndex < 0 || currentIndex >= queueUris.size()) {
+            showVisualizerStudioDialog();
+            return;
+        }
+        String uriStr = queueUris.get(currentIndex);
+        Uri uri = Uri.parse(uriStr);
+        String t = musicTitleTv != null && musicTitleTv.getText() != null
+                ? musicTitleTv.getText().toString()
+                : (currentIndex < queueTitles.size() ? queueTitles.get(currentIndex) : "");
+        String a = musicArtistTv != null && musicArtistTv.getText() != null
+                ? musicArtistTv.getText().toString()
+                : (currentIndex < queueArtists.size() ? queueArtists.get(currentIndex) : "");
+        String codec = (musicResolvedCodecLabel != null) ? musicResolvedCodecLabel : "";
+        MusicPlaybackService svc = isServiceAudioActive() ? MusicPlaybackService.getInstance() : null;
+        Bitmap bmp = (cfCurrentArtBmp != null && !cfCurrentArtBmp.isRecycled())
+                ? cfCurrentArtBmp
+                : (svc != null ? svc.getCachedArtBitmap() : null);
+        EditTagsDialogHelper.showCoverQuickActionsDialog(this, uri, t, a, codec, bmp, buildEditTagsCallbacks());
+    }
+
+    private void openEditTagsDialog(boolean pickCoverImmediately) {
+        if (!isCurrentAudio() || currentIndex < 0 || currentIndex >= queueUris.size()) {
+            Toast.makeText(this, "Open a song to edit its tags", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String uriStr = queueUris.get(currentIndex);
+        Uri uri = Uri.parse(uriStr);
+        String t = musicTitleTv != null && musicTitleTv.getText() != null
+                ? musicTitleTv.getText().toString()
+                : (currentIndex < queueTitles.size() ? queueTitles.get(currentIndex) : "");
+        String a = musicArtistTv != null && musicArtistTv.getText() != null
+                ? musicArtistTv.getText().toString()
+                : (currentIndex < queueArtists.size() ? queueArtists.get(currentIndex) : "");
+        MusicPlaybackService svc = isServiceAudioActive() ? MusicPlaybackService.getInstance() : null;
+        Bitmap bmp = (cfCurrentArtBmp != null && !cfCurrentArtBmp.isRecycled())
+                ? cfCurrentArtBmp
+                : (svc != null ? svc.getCachedArtBitmap() : null);
+        activeEditTagsSession = EditTagsDialogHelper.showEditTagsDialog(
+                this, uri, t, a, bmp, pickCoverImmediately, buildEditTagsCallbacks());
+    }
+
+    private EditTagsDialogHelper.HostCallbacks buildEditTagsCallbacks() {
+        return new EditTagsDialogHelper.HostCallbacks() {
+            @Override public void onPickCoverImage() {
+                try {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("image/*");
+                    startActivityForResult(i, REQ_PICK_COVER);
+                } catch (Throwable t) {
+                    try {
+                        Intent g = new Intent(Intent.ACTION_GET_CONTENT);
+                        g.setType("image/*");
+                        startActivityForResult(g, REQ_PICK_COVER);
+                    } catch (Throwable ignored) {
+                        Toast.makeText(PlayerActivity.this, "No photo picker available", Toast.LENGTH_SHORT).show();
+                    }
+                }
+            }
+
+            @Override public void onReloadMetadata(Uri uri) {
+                if (uri == null || currentIndex < 0 || currentIndex >= queueUris.size()) return;
+                final String uriStr = uri.toString();
+                new Thread(new Runnable() {
+                    @Override public void run() {
+                        final AudioTagEditor.TagData td = AudioTagEditor.readTags(
+                                PlayerActivity.this, uri,
+                                currentIndex < queueTitles.size() ? queueTitles.get(currentIndex) : "",
+                                currentIndex < queueArtists.size() ? queueArtists.get(currentIndex) : "");
+                        final Bitmap reloaded = (td.coverBytes != null && td.coverBytes.length > 0 && !td.coverCleared)
+                                ? AudioTagEditor.decodeSampledBytes(td.coverBytes, 720) : null;
+                        runOnUiThread(new Runnable() {
+                            @Override public void run() {
+                                if (isFinishing() || isDestroyed()) return;
+                                applyUpdatedTagsInUi(uriStr, td.title, td.artist, reloaded, td.coverCleared);
+                                showHud("↻ Metadata reloaded");
+                            }
+                        });
+                    }
+                }).start();
+            }
+
+            @Override public void onOpenVisualizerStudio() {
+                showVisualizerStudioDialog();
+            }
+
+            @Override public void onTagsSaved(Uri uri, String title, String artist, String album,
+                                              Bitmap newCover, boolean coverCleared, AudioTagEditor.SaveResult result) {
+                if (uri == null) return;
+                applyUpdatedTagsInUi(uri.toString(), title, artist, newCover, coverCleared);
+                showHud(result != null && result.wroteToFile ? "🏷 Tags saved to file" : "🏷 Tags saved in iPlay");
+            }
+        };
+    }
+
+    private void applyUpdatedTagsInUi(String uriStr, String title, String artist, Bitmap newCover, boolean coverCleared) {
+        if (uriStr == null) return;
+        for (int i = 0; i < queueUris.size(); i++) {
+            if (uriStr.equals(queueUris.get(i))) {
+                if (title != null && !title.isEmpty() && i < queueTitles.size()) queueTitles.set(i, title);
+                if (artist != null && !artist.isEmpty() && i < queueArtists.size()) queueArtists.set(i, artist);
+            }
+        }
+        if (currentIndex >= 0 && currentIndex < queueUris.size() && uriStr.equals(queueUris.get(currentIndex))) {
+            if (musicTitleTv != null && title != null && !title.isEmpty()) {
+                musicTitleTv.setText(title);
+                musicTitleTv.setContentDescription("Song: " + title);
+            }
+            if (musicArtistTv != null && artist != null && !artist.isEmpty()) {
+                musicArtistTv.setText(artist);
+                musicArtistTv.setContentDescription("Artist: " + artist);
+            }
+            if (coverCleared) {
+                cfCurrentArtBmp = null;
+                if (musicArtIv != null) musicArtIv.setImageDrawable(null);
+                if (musicCenterArtIv != null) musicCenterArtIv.setImageDrawable(null);
+                applyAdaptiveMusicBackdrop(null);
+            } else if (newCover != null && !newCover.isRecycled()) {
+                cfCurrentArtBmp = newCover;
+                if (musicArtIv != null) musicArtIv.setImageBitmap(newCover);
+                if (musicCenterArtIv != null) musicCenterArtIv.setImageBitmap(newCover);
+                applyAdaptiveMusicBackdrop(newCover);
+            }
+            refreshCoverFlowDecks();
+        }
+        MusicPlaybackService svc = isServiceAudioActive() ? MusicPlaybackService.getInstance() : null;
+        if (svc != null) {
+            svc.updateTrackTags(uriStr, title, artist, newCover, coverCleared);
+        }
     }
 
     private void showStudioCoverGalleryDialog() {
@@ -5125,6 +5263,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                         .setPositiveButton("Close", null)
                         .show();
             }
+        } else if (requestCode == REQ_PICK_COVER && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            if (activeEditTagsSession != null && activeEditTagsSession.isShowing()) {
+                activeEditTagsSession.onPickedImageUri(data.getData());
+            }
         }
     }
 
@@ -6092,6 +6234,10 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             if (svc != null && svc.hasQueue()) {
                 safeTitle = svc.getCurrentTitle();
                 safeArtist = svc.getCurrentArtist();
+            } else if (currentIndex >= 0 && currentIndex < queueUris.size()) {
+                String curU = queueUris.get(currentIndex);
+                safeTitle = AudioTagEditor.getOverrideTitle(this, curU, safeTitle);
+                safeArtist = AudioTagEditor.getOverrideArtist(this, curU, safeArtist);
             }
             musicTitleTv.setText(safeTitle);
             musicTitleTv.setContentDescription("Song: " + safeTitle);
@@ -8853,6 +8999,13 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             @Override public void onClick(View v) {
                 v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                 if (musicCenterArtCard != null) musicCenterArtCard.performClick();
+            }
+        });
+        cfCenterCard.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View v) {
+                v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                showCoverQuickActionsMenu();
+                return true;
             }
         });
         coverFlowContainer.addView(cfCenterCard);

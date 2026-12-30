@@ -302,6 +302,9 @@ public class MediaRepository {
                             ? "Unknown Artist" : artist;
                     String album = idxAlbum >= 0 ? cursor.getString(idxAlbum) : null;
                     item.album = (album == null || album.trim().isEmpty()) ? "Music" : album;
+                    item.title = AudioTagEditor.getOverrideTitle(context, item.uriString, item.title);
+                    item.artist = AudioTagEditor.getOverrideArtist(context, item.uriString, item.artist);
+                    item.album = AudioTagEditor.getOverrideAlbum(context, item.uriString, item.album);
                     item.albumId = idxAlbumId >= 0 ? cursor.getLong(idxAlbumId) : 0L;
                     item.durationMs = dur;
                     item.sizeBytes = size;

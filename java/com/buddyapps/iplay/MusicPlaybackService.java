@@ -647,15 +647,47 @@ public class MusicPlaybackService extends Service {
     }
 
     public String getCurrentTitle() {
-        if (!liveTrackTitle.isEmpty()) return liveTrackTitle;
-        return (currentIndex >= 0 && currentIndex < queueTitles.size())
+        String base;
+        if (!liveTrackTitle.isEmpty()) base = liveTrackTitle;
+        else base = (currentIndex >= 0 && currentIndex < queueTitles.size())
                 ? queueTitles.get(currentIndex) : "Music";
+        String uri = getCurrentTrackUri();
+        return !uri.isEmpty() ? AudioTagEditor.getOverrideTitle(this, uri, base) : base;
     }
 
     public String getCurrentArtist() {
-        if (!liveTrackArtist.isEmpty()) return liveTrackArtist;
-        return (currentIndex >= 0 && currentIndex < queueArtists.size())
+        String base;
+        if (!liveTrackArtist.isEmpty()) base = liveTrackArtist;
+        else base = (currentIndex >= 0 && currentIndex < queueArtists.size())
                 ? queueArtists.get(currentIndex) : "iPlay";
+        String uri = getCurrentTrackUri();
+        return !uri.isEmpty() ? AudioTagEditor.getOverrideArtist(this, uri, base) : base;
+    }
+
+    /** Immediately propagates Edit Tags changes to Queue, MediaSession, Notification & Mini Player. */
+    public void updateTrackTags(String uriStr, String newTitle, String newArtist, Bitmap newArt, boolean coverCleared) {
+        if (uriStr == null || uriStr.isEmpty()) return;
+        for (int i = 0; i < queueUris.size(); i++) {
+            if (uriStr.equals(queueUris.get(i))) {
+                if (newTitle != null && !newTitle.isEmpty() && i < queueTitles.size()) {
+                    queueTitles.set(i, newTitle);
+                }
+                if (newArtist != null && !newArtist.isEmpty() && i < queueArtists.size()) {
+                    queueArtists.set(i, newArtist);
+                }
+            }
+        }
+        if (uriStr.equals(getCurrentTrackUri())) {
+            if (newTitle != null && !newTitle.isEmpty()) liveTrackTitle = newTitle;
+            if (newArtist != null && !newArtist.isEmpty()) liveTrackArtist = newArtist;
+            if (coverCleared) {
+                cachedArtBitmap = null;
+            } else if (newArt != null && !newArt.isRecycled()) {
+                cachedArtBitmap = newArt;
+            }
+            updateNotificationAndSession();
+            notifyMiniBar();
+        }
     }
 
     public String getCurrentStationTitle() {

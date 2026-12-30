@@ -106,6 +106,17 @@ public class ThumbnailLoader {
         META_FAILED.clear();
     }
 
+    /** Evicts cached artwork & negative-cache flags for a single URI (e.g., after Edit Tags save). */
+    public static void invalidateUri(Context context, Uri uri) {
+        if (uri == null) return;
+        String u = uri.toString();
+        CACHE.remove(u);
+        CACHE.remove("full:" + u);
+        NO_ART.remove(u);
+        NO_ART.remove("full:" + u);
+        META_FAILED.remove(u);
+    }
+
     public static void trimMemory(int level) {
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
                 || level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
@@ -707,6 +718,11 @@ public class ThumbnailLoader {
     }
 
     private static Bitmap fetchAlbumArt(Context context, VideoItem item, int targetDim) {
+        if (item.uriString != null && !item.uriString.isEmpty()) {
+            if (AudioTagEditor.isCoverCleared(context, item.uriString)) return null;
+            Bitmap ov = AudioTagEditor.loadOverrideCover(context, item.uriString, targetDim);
+            if (ov != null && !ov.isRecycled()) return ov;
+        }
         ContentResolver cr = context.getContentResolver();
         if (item.artUrl != null && !item.artUrl.trim().isEmpty()) {
             String lo = item.artUrl.trim().toLowerCase(java.util.Locale.US);

@@ -1778,9 +1778,11 @@ public class MainActivity extends Activity {
                     svc.getCurrentAlbumId(), svc.getCurrentArtUrl());
         } else {
             int idx = Math.max(0, Math.min(saved.uris.size() - 1, saved.currentIndex));
-            String title = idx < saved.titles.size() ? saved.titles.get(idx) : "Audio";
-            String artist = idx < saved.artists.size() ? saved.artists.get(idx) : "iPlay";
             String trackUri = idx < saved.uris.size() ? saved.uris.get(idx) : "";
+            String title = AudioTagEditor.getOverrideTitle(this, trackUri,
+                    idx < saved.titles.size() ? saved.titles.get(idx) : "Audio");
+            String artist = AudioTagEditor.getOverrideArtist(this, trackUri,
+                    idx < saved.artists.size() ? saved.artists.get(idx) : "iPlay");
             long aid = idx < saved.albumIds.size() ? saved.albumIds.get(idx) : 0L;
             String artU = idx < saved.artUrls.size() ? saved.artUrls.get(idx) : "";
             miniTitleTv.setText(title);
