@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630"><defs>
+  <filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <linearGradient id="acid" x1="0" y1="1" x2="1" y2="0"><stop offset="0%" stop-color="#FF2E88"/><stop offset="50%" stop-color="#9B5CFF"/><stop offset="100%" stop-color="#C6FF00"/></linearGradient>
+  <linearGradient id="neon" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#C6FF00"/><stop offset="50%" stop-color="#00F0FF"/><stop offset="100%" stop-color="#FF2E88"/></linearGradient>
+  <radialGradient id="gL"><stop offset="0%" stop-color="#C6FF00" stop-opacity=".45"/><stop offset="100%" stop-color="#C6FF00" stop-opacity="0"/></radialGradient>
+  <radialGradient id="gP"><stop offset="0%" stop-color="#FF2E88" stop-opacity=".45"/><stop offset="100%" stop-color="#FF2E88" stop-opacity="0"/></radialGradient>
+  <radialGradient id="gC"><stop offset="0%" stop-color="#00F0FF" stop-opacity=".42"/><stop offset="100%" stop-color="#00F0FF" stop-opacity="0"/></radialGradient>
+  <pattern id="grid" width="44" height="44" patternUnits="userSpaceOnUse"><path d="M44 0H0V44" fill="none" stroke="#fff" stroke-opacity=".065" stroke-width="1"/></pattern>
+  </defs><rect width="1200" height="630" fill="#000"/><rect width="1200" height="630" fill="url(#grid)"/>
+<circle cx="220" cy="140" r="300" fill="url(#gP)"/>
+<circle cx="1020" cy="520" r="300" fill="url(#gC)"/>
+<circle cx="930" cy="315" r="235" fill="none" stroke="#C6FF00" stroke-opacity="0.4" stroke-width="3" stroke-dasharray="12 10"/>
+<circle cx="930" cy="315" r="190" fill="none" stroke="#00F0FF" stroke-opacity="0.35" stroke-width="3" stroke-dasharray="12 10"/>
+<circle cx="930" cy="315" r="145" fill="none" stroke="#FF2E88" stroke-opacity="0.45" stroke-width="3" stroke-dasharray="12 10"/>
+<circle cx="1135" cy="315" r="12" fill="#08090d" stroke="#C6FF00" stroke-width="2"/>
+<circle cx="1108" cy="418" r="12" fill="#08090d" stroke="#00F0FF" stroke-width="2"/>
+<circle cx="1032" cy="493" r="12" fill="#08090d" stroke="#FF2E88" stroke-width="2"/>
+<circle cx="930" cy="520" r="12" fill="#08090d" stroke="#C6FF00" stroke-width="2"/>
+<circle cx="828" cy="493" r="12" fill="#08090d" stroke="#00F0FF" stroke-width="2"/>
+<circle cx="752" cy="418" r="12" fill="#08090d" stroke="#FF2E88" stroke-width="2"/>
+<circle cx="725" cy="315" r="12" fill="#08090d" stroke="#C6FF00" stroke-width="2"/>
+<circle cx="752" cy="213" r="12" fill="#08090d" stroke="#00F0FF" stroke-width="2"/>
+<circle cx="827" cy="137" r="12" fill="#08090d" stroke="#FF2E88" stroke-width="2"/>
+<circle cx="930" cy="110" r="12" fill="#08090d" stroke="#C6FF00" stroke-width="2"/>
+<circle cx="1032" cy="137" r="12" fill="#08090d" stroke="#00F0FF" stroke-width="2"/>
+<circle cx="1108" cy="212" r="12" fill="#08090d" stroke="#FF2E88" stroke-width="2"/>
+<circle cx="930" cy="315" r="108" fill="#08090c" stroke="#C6FF00" stroke-width="3" filter="url(#glow)"/>
+<circle cx="930" cy="315" r="44" fill="url(#acid)"/>
+<path d="M916 291 L958 315 L916 339 Z" fill="#000"/>
+<text x="70" y="120" font-family="monospace" font-size="18" letter-spacing="5" fill="#C6FF00">iPLAY v12.21.0  ·  100% OFFLINE</text>
+<text x="70" y="260" font-family="Syne, Arial Black, sans-serif" font-weight="800" font-size="86" letter-spacing="-4" fill="#fff">20 PHONES.</text>
+<text x="70" y="355" font-family="Syne, Arial Black, sans-serif" font-weight="800" font-size="86" letter-spacing="-4" fill="#C6FF00">ONE BEAT.</text>
+<text x="70" y="445" font-family="Space Grotesk, Arial, sans-serif" font-size="26" fill="#c5cedd">Offline Music Share · Live TV · Sound Lab</text>
+<text x="70" y="515" font-family="monospace" font-size="17" letter-spacing="4" fill="#00F0FF">3,782 DOWNLOADS · OPEN SOURCE · NO ADS</text></svg>

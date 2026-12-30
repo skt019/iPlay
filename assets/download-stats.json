@@ -1,0 +1,794 @@
+[
+ {
+  "tag": "v12.21.0",
+  "date": "2026-12-30",
+  "total": 0,
+  "pro": 0,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v12.19.0",
+  "date": "2026-12-30",
+  "total": 3,
+  "pro": 3,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v12.6.0",
+  "date": "2026-12-29",
+  "total": 10,
+  "pro": 9,
+  "tv": 1,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v12.5.1",
+  "date": "2026-12-29",
+  "total": 2,
+  "pro": 1,
+  "tv": 1,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v12.5.0",
+  "date": "2026-12-29",
+  "total": 2,
+  "pro": 1,
+  "tv": 1,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v12.3.0",
+  "date": "2026-12-29",
+  "total": 37,
+  "pro": 30,
+  "tv": 7,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v12.2.0",
+  "date": "2026-12-29",
+  "total": 20,
+  "pro": 13,
+  "tv": 7,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v12.11.0",
+  "date": "2026-12-29",
+  "total": 93,
+  "pro": 69,
+  "tv": 24,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v12.10.0",
+  "date": "2026-12-29",
+  "total": 11,
+  "pro": 7,
+  "tv": 4,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v12.1.0",
+  "date": "2026-12-29",
+  "total": 48,
+  "pro": 42,
+  "tv": 6,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v12.0.1",
+  "date": "2026-12-26",
+  "total": 199,
+  "pro": 151,
+  "tv": 48,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v11.7.0",
+  "date": "2026-12-26",
+  "total": 9,
+  "pro": 6,
+  "tv": 3,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v11.6.0",
+  "date": "2026-12-25",
+  "total": 87,
+  "pro": 69,
+  "tv": 18,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v11.5.0",
+  "date": "2026-12-23",
+  "total": 127,
+  "pro": 88,
+  "tv": 39,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v11.4.0",
+  "date": "2026-12-23",
+  "total": 23,
+  "pro": 21,
+  "tv": 2,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v11.2.0",
+  "date": "2026-12-23",
+  "total": 5,
+  "pro": 4,
+  "tv": 1,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v11.1.0",
+  "date": "2026-12-23",
+  "total": 4,
+  "pro": 2,
+  "tv": 2,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v11.0.01",
+  "date": "2026-12-22",
+  "total": 123,
+  "pro": 123,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v10.10.7",
+  "date": "2026-12-22",
+  "total": 12,
+  "pro": 9,
+  "tv": 3,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v10.10.6",
+  "date": "2026-12-22",
+  "total": 4,
+  "pro": 2,
+  "tv": 2,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v10.10.1",
+  "date": "2026-12-18",
+  "total": 322,
+  "pro": 255,
+  "tv": 67,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v10.10.0",
+  "date": "2026-12-18",
+  "total": 11,
+  "pro": 6,
+  "tv": 5,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v10.09.9",
+  "date": "2026-12-18",
+  "total": 14,
+  "pro": 13,
+  "tv": 1,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v10.09.8",
+  "date": "2026-12-17",
+  "total": 82,
+  "pro": 48,
+  "tv": 34,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v10.09.7",
+  "date": "2026-12-17",
+  "total": 2,
+  "pro": 2,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v10.09.5",
+  "date": "2026-12-17",
+  "total": 6,
+  "pro": 3,
+  "tv": 3,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v10.09.2",
+  "date": "2026-12-17",
+  "total": 21,
+  "pro": 17,
+  "tv": 4,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v10.09.1",
+  "date": "2026-12-17",
+  "total": 21,
+  "pro": 9,
+  "tv": 12,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v10.09.0",
+  "date": "2026-12-17",
+  "total": 27,
+  "pro": 17,
+  "tv": 10,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v10.08.9",
+  "date": "2026-12-17",
+  "total": 2,
+  "pro": 1,
+  "tv": 1,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v10.08.8",
+  "date": "2026-12-17",
+  "total": 7,
+  "pro": 3,
+  "tv": 4,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v10.08.7",
+  "date": "2026-12-16",
+  "total": 88,
+  "pro": 54,
+  "tv": 34,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v10.08.6",
+  "date": "2026-12-16",
+  "total": 6,
+  "pro": 5,
+  "tv": 1,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v10.08.1",
+  "date": "2026-12-15",
+  "total": 92,
+  "pro": 52,
+  "tv": 40,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v10.08.0",
+  "date": "2026-12-15",
+  "total": 5,
+  "pro": 5,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v10.07.0",
+  "date": "2026-12-15",
+  "total": 5,
+  "pro": 5,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v10.06.3",
+  "date": "2026-12-15",
+  "total": 43,
+  "pro": 43,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v9.17.4",
+  "date": "2026-12-12",
+  "total": 12,
+  "pro": 12,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v9.17.3",
+  "date": "2026-12-12",
+  "total": 3,
+  "pro": 3,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v9.17.2",
+  "date": "2026-12-12",
+  "total": 5,
+  "pro": 5,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v9.17.1",
+  "date": "2026-12-12",
+  "total": 6,
+  "pro": 6,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v9.15.1",
+  "date": "2026-12-12",
+  "total": 27,
+  "pro": 27,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v9.15.0",
+  "date": "2026-12-12",
+  "total": 5,
+  "pro": 5,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v9.14.0",
+  "date": "2026-12-12",
+  "total": 5,
+  "pro": 5,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v9.13.0",
+  "date": "2026-12-12",
+  "total": 6,
+  "pro": 6,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v9.12.0",
+  "date": "2026-12-12",
+  "total": 3,
+  "pro": 3,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v10.05.4",
+  "date": "2026-12-12",
+  "total": 217,
+  "pro": 217,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v10.05.1",
+  "date": "2026-12-12",
+  "total": 35,
+  "pro": 35,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v10.01.0",
+  "date": "2026-12-12",
+  "total": 4,
+  "pro": 4,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v9.10.0",
+  "date": "2026-12-10",
+  "total": 203,
+  "pro": 203,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v9.9.9",
+  "date": "2026-12-09",
+  "total": 172,
+  "pro": 172,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v9.9.7",
+  "date": "2026-12-09",
+  "total": 23,
+  "pro": 23,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v9.9.6",
+  "date": "2026-12-09",
+  "total": 7,
+  "pro": 7,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v9.9.5",
+  "date": "2026-12-06",
+  "total": 308,
+  "pro": 308,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v9.9.2",
+  "date": "2026-12-06",
+  "total": 15,
+  "pro": 15,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v9.9.1",
+  "date": "2026-12-06",
+  "total": 7,
+  "pro": 7,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v9.7",
+  "date": "2026-12-06",
+  "total": 2,
+  "pro": 2,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v9.6",
+  "date": "2026-12-03",
+  "total": 344,
+  "pro": 344,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v9.5",
+  "date": "2026-12-03",
+  "total": 3,
+  "pro": 3,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v9.4",
+  "date": "2026-12-03",
+  "total": 1,
+  "pro": 1,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v9.3",
+  "date": "2026-12-03",
+  "total": 5,
+  "pro": 5,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v9.2",
+  "date": "2026-12-03",
+  "total": 2,
+  "pro": 2,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v9.1",
+  "date": "2026-12-03",
+  "total": 2,
+  "pro": 2,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v9.0",
+  "date": "2026-12-03",
+  "total": 10,
+  "pro": 10,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v8.9",
+  "date": "2026-12-03",
+  "total": 2,
+  "pro": 2,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v8.8",
+  "date": "2026-12-03",
+  "total": 5,
+  "pro": 5,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v8.7",
+  "date": "2026-12-02",
+  "total": 85,
+  "pro": 85,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v8.6",
+  "date": "2026-12-02",
+  "total": 3,
+  "pro": 3,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v8.5",
+  "date": "2026-12-02",
+  "total": 2,
+  "pro": 2,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v8.4",
+  "date": "2026-12-02",
+  "total": 4,
+  "pro": 4,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v8.3",
+  "date": "2026-12-02",
+  "total": 3,
+  "pro": 3,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v8.1",
+  "date": "2026-12-02",
+  "total": 2,
+  "pro": 2,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v8.0",
+  "date": "2026-12-02",
+  "total": 3,
+  "pro": 3,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v7.2",
+  "date": "2026-12-02",
+  "total": 2,
+  "pro": 2,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v7.1",
+  "date": "2026-12-02",
+  "total": 106,
+  "pro": 106,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v7.0",
+  "date": "2026-12-02",
+  "total": 4,
+  "pro": 4,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v6.0",
+  "date": "2026-12-02",
+  "total": 4,
+  "pro": 4,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v5.0",
+  "date": "2026-12-02",
+  "total": 1,
+  "pro": 1,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v4.6",
+  "date": "2026-12-02",
+  "total": 6,
+  "pro": 6,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v4.5",
+  "date": "2026-12-02",
+  "total": 3,
+  "pro": 3,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v4.4",
+  "date": "2026-11-30",
+  "total": 353,
+  "pro": 353,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v4.3",
+  "date": "2026-11-30",
+  "total": 12,
+  "pro": 12,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v4.2",
+  "date": "2026-11-30",
+  "total": 2,
+  "pro": 2,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v4.1",
+  "date": "2026-11-30",
+  "total": 172,
+  "pro": 172,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v4.0",
+  "date": "2026-11-30",
+  "total": 1,
+  "pro": 1,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v3.9",
+  "date": "2026-11-30",
+  "total": 1,
+  "pro": 1,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v3.8",
+  "date": "2026-11-30",
+  "total": 1,
+  "pro": 1,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ },
+ {
+  "tag": "v12.20.0",
+  "date": "",
+  "total": 0,
+  "pro": 0,
+  "tv": 0,
+  "lite": 0,
+  "pre": false
+ }
+]

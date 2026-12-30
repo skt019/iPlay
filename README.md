@@ -25,6 +25,10 @@ Video · Music · Live IPTV (XMLTV TV Guide) · Radio · Sound Lab · Smart TV C
 
 </div>
 
+## 🌐 Official Website — Gen Z Edition
+
+[skt019.github.io/iPlay](https://skt019.github.io/iPlay/) now features a live **Downloads & Version Breakdown** dashboard (3,782 GitHub Releases downloads across 88 versions), an interactive **20-speaker Offline Party Simulator**, and an original **Offline Music Share Poster Wall** — downloadable neon vector/poster art made from scratch, with zero personal photos or phone albums.
+
 ## Contents
 
 - [Latest Release — v12.21.0](#latest-release--v12210)

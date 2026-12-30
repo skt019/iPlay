@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900">
+<defs>
+  
+  <filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="10" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="soft" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="34"/></filter>
+  <linearGradient id="neon" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#C6FF00"/><stop offset="50%" stop-color="#00F0FF"/><stop offset="100%" stop-color="#FF2E88"/></linearGradient>
+  <linearGradient id="acid" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#FF2E88"/><stop offset="55%" stop-color="#9B5CFF"/><stop offset="100%" stop-color="#C6FF00"/></linearGradient>
+  <radialGradient id="orbL"><stop offset="0%" stop-color="#C6FF00" stop-opacity=".55"/><stop offset="100%" stop-color="#C6FF00" stop-opacity="0"/></radialGradient>
+  <radialGradient id="orbP"><stop offset="0%" stop-color="#FF2E88" stop-opacity=".5"/><stop offset="100%" stop-color="#FF2E88" stop-opacity="0"/></radialGradient>
+  <radialGradient id="orbC"><stop offset="0%" stop-color="#00F0FF" stop-opacity=".45"/><stop offset="100%" stop-color="#00F0FF" stop-opacity="0"/></radialGradient>
+  <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="#ffffff" stroke-opacity=".06" stroke-width="1"/></pattern>
+  <linearGradient id="screen" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#E50914" stop-opacity=".45"/><stop offset="50%" stop-color="#9B5CFF" stop-opacity=".25"/><stop offset="100%" stop-color="#00F0FF" stop-opacity=".4"/></linearGradient>
+
+</defs>
+<rect width="1200" height="900" fill="#000000"/>
+
+<rect width="1200" height="900" fill="url(#grid)" opacity=".6"/>
+<circle cx="950" cy="180" r="300" fill="url(#orbP)"/>
+<circle cx="220" cy="720" r="260" fill="url(#orbC)"/>
+<g transform="rotate(-7 325 365)">
+<rect x="110" y="230" width="430" height="270" rx="22" fill="#0c0d13" stroke="#E50914" stroke-opacity=".7" stroke-width="2" filter="url(#glow)"/>
+<rect x="124" y="244" width="402" height="242" rx="14" fill="url(#screen)"/>
+<rect x="144" y="264" width="362" height="10" rx="5" fill="#ffffff" fill-opacity="0.22"/>
+<rect x="144" y="306" width="334" height="10" rx="5" fill="#ffffff" fill-opacity="0.19"/>
+<rect x="144" y="348" width="306" height="10" rx="5" fill="#ffffff" fill-opacity="0.16"/>
+<rect x="144" y="390" width="278" height="10" rx="5" fill="#ffffff" fill-opacity="0.13"/>
+<circle cx="154" cy="270" r="7" fill="#E50914"/>
+</g>
+<g transform="rotate(0 630 300)">
+<rect x="400" y="150" width="460" height="300" rx="22" fill="#0c0d13" stroke="#E50914" stroke-opacity=".7" stroke-width="2" filter="url(#glow)"/>
+<rect x="414" y="164" width="432" height="272" rx="14" fill="url(#screen)"/>
+<rect x="434" y="184" width="392" height="10" rx="5" fill="#ffffff" fill-opacity="0.22"/>
+<rect x="434" y="226" width="364" height="10" rx="5" fill="#ffffff" fill-opacity="0.19"/>
+<rect x="434" y="268" width="336" height="10" rx="5" fill="#ffffff" fill-opacity="0.16"/>
+<rect x="434" y="310" width="308" height="10" rx="5" fill="#ffffff" fill-opacity="0.13"/>
+<circle cx="444" cy="190" r="7" fill="#E50914"/>
+</g>
+<g transform="rotate(8 935 358)">
+<rect x="760" y="240" width="350" height="235" rx="22" fill="#0c0d13" stroke="#E50914" stroke-opacity=".7" stroke-width="2" filter="url(#glow)"/>
+<rect x="774" y="254" width="322" height="207" rx="14" fill="url(#screen)"/>
+<rect x="794" y="274" width="282" height="10" rx="5" fill="#ffffff" fill-opacity="0.22"/>
+<rect x="794" y="316" width="254" height="10" rx="5" fill="#ffffff" fill-opacity="0.19"/>
+<rect x="794" y="358" width="226" height="10" rx="5" fill="#ffffff" fill-opacity="0.16"/>
+<rect x="794" y="400" width="198" height="10" rx="5" fill="#ffffff" fill-opacity="0.13"/>
+<circle cx="804" cy="280" r="7" fill="#E50914"/>
+</g>
+<text x="600" y="700" text-anchor="middle" font-family="Syne, Arial Black, sans-serif" font-weight="800" font-size="66" fill="#ffffff">LIVE TV HUB</text>
+<text x="600" y="750" text-anchor="middle" font-family="monospace" font-size="18" letter-spacing="6" fill="#E50914">● LIVE  ·  200+ PLAYLISTS  ·  1080p → 240p</text></svg>

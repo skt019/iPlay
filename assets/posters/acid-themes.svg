@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900">
+<defs>
+  
+  <filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="10" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="soft" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="34"/></filter>
+  <linearGradient id="neon" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#C6FF00"/><stop offset="50%" stop-color="#00F0FF"/><stop offset="100%" stop-color="#FF2E88"/></linearGradient>
+  <linearGradient id="acid" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#FF2E88"/><stop offset="55%" stop-color="#9B5CFF"/><stop offset="100%" stop-color="#C6FF00"/></linearGradient>
+  <radialGradient id="orbL"><stop offset="0%" stop-color="#C6FF00" stop-opacity=".55"/><stop offset="100%" stop-color="#C6FF00" stop-opacity="0"/></radialGradient>
+  <radialGradient id="orbP"><stop offset="0%" stop-color="#FF2E88" stop-opacity=".5"/><stop offset="100%" stop-color="#FF2E88" stop-opacity="0"/></radialGradient>
+  <radialGradient id="orbC"><stop offset="0%" stop-color="#00F0FF" stop-opacity=".45"/><stop offset="100%" stop-color="#00F0FF" stop-opacity="0"/></radialGradient>
+  <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="#ffffff" stroke-opacity=".06" stroke-width="1"/></pattern>
+  
+
+</defs>
+<rect width="1200" height="900" fill="#000000"/>
+
+<rect width="1200" height="900" fill="url(#grid)" opacity=".5"/>
+<circle cx="600" cy="420" r="380" fill="url(#orbL)" opacity=".5"/>
+<circle cx="190" cy="255" r="118" fill="#07080c" stroke="#C6FF00" stroke-width="3" filter="url(#glow)"/>
+<circle cx="190" cy="255" r="40" fill="none" stroke="#C6FF00" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="190" cy="255" r="52" fill="none" stroke="#C6FF00" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="190" cy="255" r="64" fill="none" stroke="#C6FF00" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="190" cy="255" r="76" fill="none" stroke="#C6FF00" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="190" cy="255" r="88" fill="none" stroke="#C6FF00" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="190" cy="255" r="100" fill="none" stroke="#C6FF00" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="190" cy="255" r="36" fill="#C6FF00"/>
+<circle cx="190" cy="255" r="8" fill="#000"/>
+<circle cx="510" cy="255" r="118" fill="#07080c" stroke="#00F0FF" stroke-width="3" filter="url(#glow)"/>
+<circle cx="510" cy="255" r="40" fill="none" stroke="#00F0FF" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="510" cy="255" r="52" fill="none" stroke="#00F0FF" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="510" cy="255" r="64" fill="none" stroke="#00F0FF" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="510" cy="255" r="76" fill="none" stroke="#00F0FF" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="510" cy="255" r="88" fill="none" stroke="#00F0FF" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="510" cy="255" r="100" fill="none" stroke="#00F0FF" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="510" cy="255" r="36" fill="#00F0FF"/>
+<circle cx="510" cy="255" r="8" fill="#000"/>
+<circle cx="830" cy="255" r="118" fill="#07080c" stroke="#FF2E88" stroke-width="3" filter="url(#glow)"/>
+<circle cx="830" cy="255" r="40" fill="none" stroke="#FF2E88" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="830" cy="255" r="52" fill="none" stroke="#FF2E88" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="830" cy="255" r="64" fill="none" stroke="#FF2E88" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="830" cy="255" r="76" fill="none" stroke="#FF2E88" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="830" cy="255" r="88" fill="none" stroke="#FF2E88" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="830" cy="255" r="100" fill="none" stroke="#FF2E88" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="830" cy="255" r="36" fill="#FF2E88"/>
+<circle cx="830" cy="255" r="8" fill="#000"/>
+<circle cx="215" cy="505" r="118" fill="#07080c" stroke="#9B5CFF" stroke-width="3" filter="url(#glow)"/>
+<circle cx="215" cy="505" r="40" fill="none" stroke="#9B5CFF" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="215" cy="505" r="52" fill="none" stroke="#9B5CFF" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="215" cy="505" r="64" fill="none" stroke="#9B5CFF" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="215" cy="505" r="76" fill="none" stroke="#9B5CFF" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="215" cy="505" r="88" fill="none" stroke="#9B5CFF" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="215" cy="505" r="100" fill="none" stroke="#9B5CFF" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="215" cy="505" r="36" fill="#9B5CFF"/>
+<circle cx="215" cy="505" r="8" fill="#000"/>
+<circle cx="535" cy="505" r="118" fill="#07080c" stroke="#FFB800" stroke-width="3" filter="url(#glow)"/>
+<circle cx="535" cy="505" r="40" fill="none" stroke="#FFB800" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="535" cy="505" r="52" fill="none" stroke="#FFB800" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="535" cy="505" r="64" fill="none" stroke="#FFB800" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="535" cy="505" r="76" fill="none" stroke="#FFB800" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="535" cy="505" r="88" fill="none" stroke="#FFB800" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="535" cy="505" r="100" fill="none" stroke="#FFB800" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="535" cy="505" r="36" fill="#FFB800"/>
+<circle cx="535" cy="505" r="8" fill="#000"/>
+<circle cx="855" cy="505" r="118" fill="#07080c" stroke="#E50914" stroke-width="3" filter="url(#glow)"/>
+<circle cx="855" cy="505" r="40" fill="none" stroke="#E50914" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="855" cy="505" r="52" fill="none" stroke="#E50914" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="855" cy="505" r="64" fill="none" stroke="#E50914" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="855" cy="505" r="76" fill="none" stroke="#E50914" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="855" cy="505" r="88" fill="none" stroke="#E50914" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="855" cy="505" r="100" fill="none" stroke="#E50914" stroke-opacity=".16" stroke-width="2"/>
+<circle cx="855" cy="505" r="36" fill="#E50914"/>
+<circle cx="855" cy="505" r="8" fill="#000"/>
+<text x="600" y="810" text-anchor="middle" font-family="Syne, Arial Black, sans-serif" font-weight="800" font-size="62" fill="#ffffff">15 THEMES. 0 BORING.</text>
+<text x="600" y="855" text-anchor="middle" font-family="monospace" font-size="17" letter-spacing="6" fill="#C6FF00">NEW: ACID POP AMOLED</text></svg>

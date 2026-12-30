@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1200" width="900" height="1200"><defs>
+  <filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <linearGradient id="acid" x1="0" y1="1" x2="1" y2="0"><stop offset="0%" stop-color="#FF2E88"/><stop offset="50%" stop-color="#9B5CFF"/><stop offset="100%" stop-color="#C6FF00"/></linearGradient>
+  <linearGradient id="neon" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#C6FF00"/><stop offset="50%" stop-color="#00F0FF"/><stop offset="100%" stop-color="#FF2E88"/></linearGradient>
+  <radialGradient id="gL"><stop offset="0%" stop-color="#C6FF00" stop-opacity=".45"/><stop offset="100%" stop-color="#C6FF00" stop-opacity="0"/></radialGradient>
+  <radialGradient id="gP"><stop offset="0%" stop-color="#FF2E88" stop-opacity=".45"/><stop offset="100%" stop-color="#FF2E88" stop-opacity="0"/></radialGradient>
+  <radialGradient id="gC"><stop offset="0%" stop-color="#00F0FF" stop-opacity=".42"/><stop offset="100%" stop-color="#00F0FF" stop-opacity="0"/></radialGradient>
+  <pattern id="grid" width="44" height="44" patternUnits="userSpaceOnUse"><path d="M44 0H0V44" fill="none" stroke="#fff" stroke-opacity=".065" stroke-width="1"/></pattern>
+  </defs><rect width="900" height="1200" fill="#000"/><rect width="900" height="1200" fill="url(#grid)"/>
+<circle cx="720" cy="220" r="300" fill="url(#gL)"/>
+<circle cx="180" cy="920" r="320" fill="url(#gP)"/>
+<rect x="34" y="34" width="832" height="1132" rx="34" fill="none" stroke="#fff" stroke-opacity=".15" stroke-width="2"/><rect x="34" y="34" width="832" height="1132" rx="34" fill="none" stroke="#00F0FF" stroke-opacity=".35" stroke-width="1" stroke-dasharray="16 10"/>
+<g transform="rotate(-5 209.0 110)"><rect x="70" y="92" width="278" height="36" rx="18" fill="#0b0d12" stroke="#00F0FF" stroke-width="2.2" filter="url(#glow)"/><text x="209.0" y="116" text-anchor="middle" font-family="monospace" font-weight="700" font-size="14" letter-spacing="2" fill="#00F0FF">JOIN FROM ANY BROWSER</text></g>
+<rect x="120" y="250" width="660" height="390" rx="28" fill="#0c0e14" stroke="#00F0FF" stroke-width="2.5" filter="url(#glow)"/>
+<path d="M120 316 H780" stroke="#ffffff" stroke-opacity=".15" stroke-width="2"/>
+<circle cx="156" cy="283" r="8" fill="#FF2E88"/>
+<circle cx="184" cy="283" r="8" fill="#FFB800"/>
+<circle cx="212" cy="283" r="8" fill="#C6FF00"/>
+<rect x="260" y="268" width="430" height="30" rx="15" fill="#050608" stroke="#ffffff" stroke-opacity=".14"/>
+<text x="475" y="289" text-anchor="middle" font-family="monospace" font-size="15" fill="#00F0FF">http://192.168.43.1:47891</text>
+<circle cx="450" cy="465" r="98" fill="#08090c" stroke="#C6FF00" stroke-width="3" filter="url(#glow)"/>
+<circle cx="450" cy="465" r="76" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="2"/>
+<circle cx="450" cy="465" r="42" fill="url(#acid)"/>
+<path d="M432 440 L482 465 L432 490 Z" fill="#000"/>
+<rect x="190" y="578" width="26" height="22" rx="8" fill="#C6FF00" opacity=".8"/>
+<rect x="266" y="555" width="26" height="45" rx="8" fill="#00F0FF" opacity=".8"/>
+<rect x="342" y="576" width="26" height="24" rx="8" fill="#FF2E88" opacity=".8"/>
+<rect x="418" y="553" width="26" height="47" rx="8" fill="#C6FF00" opacity=".8"/>
+<rect x="494" y="574" width="26" height="26" rx="8" fill="#00F0FF" opacity=".8"/>
+<rect x="570" y="551" width="26" height="49" rx="8" fill="#FF2E88" opacity=".8"/>
+<rect x="646" y="572" width="26" height="28" rx="8" fill="#C6FF00" opacity=".8"/>
+<rect x="180" y="650" width="64" height="112" rx="14" fill="#08090d" stroke="#C6FF00" stroke-width="2.2" filter="url(#glow)"/>
+<rect x="189" y="662" width="46" height="82" rx="8" fill="#C6FF00" fill-opacity=".18"/>
+<circle cx="212" cy="703" r="13" fill="#C6FF00"/>
+<rect x="315" y="650" width="64" height="112" rx="14" fill="#08090d" stroke="#00F0FF" stroke-width="2.2" filter="url(#glow)"/>
+<rect x="324" y="662" width="46" height="82" rx="8" fill="#00F0FF" fill-opacity=".18"/>
+<circle cx="347" cy="703" r="13" fill="#00F0FF"/>
+<rect x="450" y="650" width="64" height="112" rx="14" fill="#08090d" stroke="#FF2E88" stroke-width="2.2" filter="url(#glow)"/>
+<rect x="459" y="662" width="46" height="82" rx="8" fill="#FF2E88" fill-opacity=".18"/>
+<circle cx="482" cy="703" r="13" fill="#FF2E88"/>
+<rect x="585" y="650" width="64" height="112" rx="14" fill="#08090d" stroke="#C6FF00" stroke-width="2.2" filter="url(#glow)"/>
+<rect x="594" y="662" width="46" height="82" rx="8" fill="#C6FF00" fill-opacity=".18"/>
+<circle cx="617" cy="703" r="13" fill="#C6FF00"/>
+<rect x="720" y="650" width="64" height="112" rx="14" fill="#08090d" stroke="#00F0FF" stroke-width="2.2" filter="url(#glow)"/>
+<rect x="729" y="662" width="46" height="82" rx="8" fill="#00F0FF" fill-opacity=".18"/>
+<circle cx="752" cy="703" r="13" fill="#00F0FF"/>
+<text x="450" y="895" text-anchor="middle" font-family="Syne, Arial Black, sans-serif" font-weight="800" font-size="78" letter-spacing="-3" fill="#fff">ZERO APPS.</text>
+<text x="450" y="980" text-anchor="middle" font-family="Syne, Arial Black, sans-serif" font-weight="800" font-size="82" letter-spacing="-3" fill="#FF2E88">ALL VIBES.</text>
+<text x="450" y="1060" text-anchor="middle" font-family="monospace" font-size="17" letter-spacing="5" fill="#C6FF00">NO SIGN-UP · NO INSTALL · JUST TAP THE LINK</text></svg>
