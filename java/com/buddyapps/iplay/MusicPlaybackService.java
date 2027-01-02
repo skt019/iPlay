@@ -1337,7 +1337,9 @@ public class MusicPlaybackService extends Service {
                         .putString(MediaMetadata.METADATA_KEY_TITLE, getCurrentTitle())
                         .putString(MediaMetadata.METADATA_KEY_ARTIST, getCurrentArtist())
                         .putString(MediaMetadata.METADATA_KEY_ALBUM,
-                                UniversalPlayer.isHttpStream(curUri) ? "iPlay Live Radio" : "iPlay Dolby Atmos")
+                                UniversalPlayer.isHttpStream(curUri)
+                                        ? "iPlay Live Radio"
+                                        : AudioTagEditor.getOverrideAlbum(this, curUri, "iPlay Dolby Atmos"))
                         .putLong(MediaMetadata.METADATA_KEY_DURATION, getDuration());
                 if (hasArt) {
                     mb.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, cachedArtBitmap);

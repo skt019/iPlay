@@ -7,6 +7,7 @@ import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.ImageDecoder;
 import android.media.MediaMetadataRetriever;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
@@ -103,8 +104,12 @@ public final class AudioTagEditor {
 
     public static boolean hasOverride(Context ctx, String uriStr) {
         if (ctx == null || uriStr == null || uriStr.isEmpty()) return false;
-        return prefs(ctx).contains("t_" + uriKey(uriStr))
-                || prefs(ctx).contains("c_" + uriKey(uriStr));
+        SharedPreferences p = prefs(ctx);
+        String k = uriKey(uriStr);
+        return p.contains("t_" + k)
+                || p.contains("a_" + k)
+                || p.contains("al_" + k)
+                || p.contains("c_" + k);
     }
 
     public static String getOverrideTitle(Context ctx, String uriStr, String fallback) {
@@ -338,9 +343,21 @@ public final class AudioTagEditor {
             }
         }
 
+        // Always persist local override so edited Title/Artist/Album/Cover stay visible
+        // immediately across iPlay even if Android MediaStore caches stale metadata.
+        saveOverride(ctx, uriStr, cleanTitle, cleanArtist, cleanAlbum,
+                newCoverJpeg, coverChanged, coverCleared);
+
         if (wroteFile) {
-            // Clear stale override when embedded tags are genuinely written to file
-            clearOverride(ctx, uriStr);
+            if ("content".equalsIgnoreCase(uri.getScheme())) {
+                try {
+                    ContentValues cv = new ContentValues();
+                    cv.put(MediaStore.Audio.Media.TITLE, cleanTitle);
+                    cv.put(MediaStore.Audio.Media.ARTIST, cleanArtist);
+                    cv.put(MediaStore.Audio.Media.ALBUM, cleanAlbum);
+                    ctx.getContentResolver().update(uri, cv, null, null);
+                } catch (Throwable ignored) {}
+            }
             if (!path.isEmpty()) {
                 try {
                     MediaScannerConnection.scanFile(ctx.getApplicationContext(),
@@ -349,9 +366,6 @@ public final class AudioTagEditor {
             }
             return new SaveResult(true, true, "Tags & cover saved to file");
         } else {
-            // Persist cleanly in iPlay's local override store so changes show immediately everywhere
-            saveOverride(ctx, uriStr, cleanTitle, cleanArtist, cleanAlbum,
-                    newCoverJpeg, coverChanged, coverCleared);
             String msg = isMp3
                     ? "Saved in iPlay (file is read-only under Android storage)"
                     : "Saved in iPlay (embedded write is MP3-only)";
@@ -741,17 +755,46 @@ public final class AudioTagEditor {
 
     public static Bitmap decodeSampledUri(Context ctx, Uri uri, int maxDim) {
         if (ctx == null || uri == null) return null;
+        // 1. Primary path: read bytes and decode with safe downsampling
         ByteArrayOutputStream bos = new ByteArrayOutputStream();
         try (InputStream is = ctx.getContentResolver().openInputStream(uri)) {
-            if (is == null) return null;
-            byte[] buf = new byte[16384];
-            int n, total = 0;
-            while ((n = is.read(buf)) > 0) {
-                bos.write(buf, 0, n);
-                total += n;
-                if (total > 16 * 1024 * 1024) break;
+            if (is != null) {
+                byte[] buf = new byte[16384];
+                int n, total = 0;
+                while ((n = is.read(buf)) > 0) {
+                    bos.write(buf, 0, n);
+                    total += n;
+                    if (total > 24 * 1024 * 1024) break;
+                }
+                Bitmap b = decodeSampledBytes(bos.toByteArray(), maxDim);
+                if (b != null) return b;
             }
-            return decodeSampledBytes(bos.toByteArray(), maxDim);
+        } catch (Throwable ignored) {}
+
+        // 2. Fallback on Android 9+: ImageDecoder handles WebP/HEIF/provider quirks cleanly
+        if (Build.VERSION.SDK_INT >= 28) {
+            try {
+                ImageDecoder.Source src = ImageDecoder.createSource(ctx.getContentResolver(), uri);
+                final int target = Math.max(256, maxDim);
+                return ImageDecoder.decodeBitmap(src, (decoder, info, source) -> {
+                    decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                    int w = info.getSize().getWidth();
+                    int h = info.getSize().getHeight();
+                    int mx = Math.max(w, h);
+                    if (mx > target) {
+                        float sc = (float) target / mx;
+                        decoder.setTargetSize(Math.max(1, Math.round(w * sc)), Math.max(1, Math.round(h * sc)));
+                    }
+                });
+            } catch (Throwable ignored) {}
+        }
+
+        // 3. Final fallback: direct stream decode
+        try (InputStream is = ctx.getContentResolver().openInputStream(uri)) {
+            if (is == null) return null;
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
+            return BitmapFactory.decodeStream(is, null, opts);
         } catch (Throwable ignored) {
             return null;
         }

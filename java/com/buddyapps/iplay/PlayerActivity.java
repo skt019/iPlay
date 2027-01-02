@@ -2334,13 +2334,14 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         });
         topBar.addView(atmosBadgeTv);
 
-        // Keep castTopBtn accessible via Overflow/Adv menu so top bar stays clean & uncluttered
+        // Issue #67: Restore and pin Cast button in top corner of both Video Player and Audio Player
         castTopBtn = makeTopIconBtn(GLYPH_CAST, Color.parseColor("#E2E8F0"));
         castTopBtn.setContentDescription("Cast to Smart TV");
-        castTopBtn.setVisibility(View.GONE);
+        castTopBtn.setVisibility(View.VISIBLE);
         castTopBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showCastDialog(); }
         });
+        topBar.addView(castTopBtn);
 
         pipBtn = makeTopIconBtn(GLYPH_PIP, Color.parseColor("#E2E8F0"));
         pipBtn.setOnClickListener(new View.OnClickListener() {
@@ -5277,8 +5278,12 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                         .show();
             }
         } else if (requestCode == REQ_PICK_COVER && resultCode == RESULT_OK && data != null && data.getData() != null) {
-            if (activeEditTagsSession != null && activeEditTagsSession.isShowing()) {
-                activeEditTagsSession.onPickedImageUri(data.getData());
+            EditTagsDialogHelper.EditSession session = (activeEditTagsSession != null && activeEditTagsSession.isShowing())
+                    ? activeEditTagsSession
+                    : EditTagsDialogHelper.getActiveSession();
+            if (session != null) {
+                activeEditTagsSession = session;
+                session.onPickedImageUri(data.getData());
             }
         }
     }
@@ -6171,6 +6176,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         if (topBarTitleBox != null) topBarTitleBox.setVisibility(audio ? View.GONE : View.VISIBLE);
         if (topBarMusicSpacer != null) topBarMusicSpacer.setVisibility(audio ? View.VISIBLE : View.GONE);
         if (atmosBadgeTv != null) atmosBadgeTv.setVisibility(audio ? View.GONE : View.VISIBLE);
+        if (castTopBtn != null) castTopBtn.setVisibility(View.VISIBLE);
         aspectBtn.setVisibility(audio ? View.GONE : View.VISIBLE);
         if (pipBtn != null) pipBtn.setVisibility(audio ? View.GONE : View.VISIBLE);
         if (queueTopBtn != null) {

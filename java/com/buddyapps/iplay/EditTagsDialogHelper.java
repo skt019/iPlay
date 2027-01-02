@@ -49,6 +49,13 @@ import java.util.Locale;
  */
 public final class EditTagsDialogHelper {
 
+    public static volatile EditSession sActiveSession = null;
+
+    public static EditSession getActiveSession() {
+        EditSession s = sActiveSession;
+        return (s != null && s.isShowing()) ? s : null;
+    }
+
     public interface HostCallbacks {
         void onPickCoverImage();
         void onReloadMetadata(Uri uri);
@@ -287,6 +294,10 @@ public final class EditTagsDialogHelper {
                 w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
             }
             dialog.show();
+            dialog.setOnDismissListener(d -> {
+                if (sActiveSession == EditSession.this) sActiveSession = null;
+            });
+            sActiveSession = this;
 
             refreshPreviewUi();
             refreshSaveGuard();
@@ -343,6 +354,7 @@ public final class EditTagsDialogHelper {
                 main.post(() -> {
                     if (dialog == null || !dialog.isShowing()) return;
                     if (bmp == null) {
+                        modeHintTv.setText(formatLabel + " · Could not decode selected image");
                         Toast.makeText(activity, "Could not load selected image", Toast.LENGTH_SHORT).show();
                         return;
                     }
