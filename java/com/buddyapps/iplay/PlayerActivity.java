@@ -2195,13 +2195,13 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         musicCardView.addView(musicBodyCol);
         rootLayout.addView(musicCardView);
 
-        // Top Bar with sleek cinema top-down gradient scrim (uncluttered, zero duplicate icons)
+        // Top Bar with ultra-transparent feathered scrim so video/IPTV shines right through
         topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
         topBar.setBackground(new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.argb(225, 5, 7, 12), Color.argb(120, 5, 7, 12), Color.TRANSPARENT}));
+                new int[]{Color.argb(62, 0, 0, 0), Color.argb(14, 0, 0, 0), Color.TRANSPARENT}));
         topBar.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 18),
                 UiHelper.dp(this, 10), UiHelper.dp(this, 10));
         topBar.setLayoutParams(new FrameLayout.LayoutParams(
@@ -2251,7 +2251,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         statusInfoBar.setGravity(Gravity.CENTER_VERTICAL);
         statusInfoBar.setPadding(UiHelper.dp(this, 6), UiHelper.dp(this, 3), UiHelper.dp(this, 6), UiHelper.dp(this, 3));
         statusInfoBar.setBackground(UiHelper.borderedRectPx(
-                this, Color.argb(95, 10, 14, 24), Color.argb(45, 255, 255, 255), 1, 10));
+                this, Color.argb(54, 10, 14, 24), Color.argb(62, 255, 255, 255), 1, 10));
 
         statusTimeTv = new TextView(this);
         statusTimeTv.setTextColor(Color.WHITE);
@@ -2290,7 +2290,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         decoderChipTv.setPadding(UiHelper.dp(this, 8), UiHelper.dp(this, 5),
                 UiHelper.dp(this, 8), UiHelper.dp(this, 5));
         decoderChipTv.setBackground(UiHelper.borderedRectPx(
-                this, Color.argb(175, 16, 22, 38), Color.argb(120, 129, 140, 248), 1, 12));
+                this, Color.argb(64, 14, 20, 34), Color.argb(115, 129, 140, 248), 1, 12));
         decoderChipTv.setContentDescription("Switch video decoder (Auto / HW / HW+ / SW)");
         LinearLayout.LayoutParams decLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -2311,7 +2311,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         qualityChipTv.setPadding(UiHelper.dp(this, 8), UiHelper.dp(this, 4),
                 UiHelper.dp(this, 8), UiHelper.dp(this, 4));
         qualityChipTv.setBackground(UiHelper.borderedRectPx(
-                this, Color.argb(150, 16, 24, 42), Color.argb(115, 56, 189, 248), 1, 12));
+                this, Color.argb(62, 14, 20, 34), Color.argb(115, 56, 189, 248), 1, 12));
         LinearLayout.LayoutParams qcLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         qcLp.leftMargin = UiHelper.dp(this, 4);
@@ -2510,7 +2510,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         videoQuickBar.addView(vqRow);
         // Floating Quick Tools Popover (keeps video frame clean; toggled from bottom-bar Tools button)
         quickToolsBackdrop = new View(this);
-        quickToolsBackdrop.setBackgroundColor(Color.argb(72, 0, 0, 0));
+        quickToolsBackdrop.setBackgroundColor(Color.argb(30, 0, 0, 0));
         quickToolsBackdrop.setVisibility(View.GONE);
         quickToolsBackdrop.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { setQuickToolsOpen(false); }
@@ -2521,7 +2521,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         quickToolsPopover = new LinearLayout(this);
         quickToolsPopover.setOrientation(LinearLayout.VERTICAL);
         quickToolsPopover.setBackground(UiHelper.borderedRectPx(
-                this, Color.argb(236, 14, 15, 20), Color.argb(46, 255, 255, 255), 1, 14));
+                this, Color.argb(112, 10, 14, 24), Color.argb(72, 255, 255, 255), 1, 16));
         quickToolsPopover.setPadding(UiHelper.dp(this, 10), UiHelper.dp(this, 8),
                 UiHelper.dp(this, 10), UiHelper.dp(this, 10));
         quickToolsPopover.setElevation(UiHelper.dp(this, 10));
@@ -2701,16 +2701,16 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         seekPreviewCard.addView(seekPreviewTimeTv);
         rootLayout.addView(seekPreviewCard);
 
-        // Sleek Floating Cinema Glass Bottom Dock (Seekbar + 6 uncluttered essential actions)
+        // Ultra-transparent Frosted Glass Bottom Dock (Seekbar + 6 uncluttered essential actions)
         bottomBar = new LinearLayout(this);
         bottomBar.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable kmpBottomBg = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.argb(170, 12, 16, 26), Color.argb(215, 6, 9, 16)});
+                new int[]{Color.argb(52, 8, 12, 22), Color.argb(88, 6, 9, 16)});
         kmpBottomBg.setCornerRadius(UiHelper.dp(this, 22));
-        kmpBottomBg.setStroke(UiHelper.dp(this, 1), Color.argb(58, 255, 255, 255));
+        kmpBottomBg.setStroke(UiHelper.dp(this, 1), Color.argb(74, 255, 255, 255));
         bottomBar.setBackground(kmpBottomBg);
-        bottomBar.setElevation(UiHelper.dp(this, 12));
+        bottomBar.setElevation(UiHelper.dp(this, 8));
         bottomBar.setPadding(UiHelper.dp(this, 14), UiHelper.dp(this, 11),
                 UiHelper.dp(this, 14), UiHelper.dp(this, 11));
         FrameLayout.LayoutParams bbDockLp = new FrameLayout.LayoutParams(
@@ -2802,7 +2802,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         aspectBtn.setPadding(UiHelper.dp(this, initIconOnly ? 8 : 8), UiHelper.dp(this, 4),
                 UiHelper.dp(this, initIconOnly ? 8 : 6), UiHelper.dp(this, 4));
         aspectBtn.setBackground(UiHelper.borderedRectPx(
-                this, Color.argb(140, 20, 26, 40), UiHelper.BORDER_SUBTLE, 1, 10));
+                this, Color.argb(58, 14, 20, 34), Color.argb(72, 255, 255, 255), 1, 10));
         UiHelper.attachTvFocusHighlight(aspectBtn, 10);
         LinearLayout.LayoutParams asLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -2888,7 +2888,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         unlockBtn.setPadding(UiHelper.dp(this, 16), UiHelper.dp(this, 10),
                 UiHelper.dp(this, 16), UiHelper.dp(this, 10));
         unlockBtn.setBackground(UiHelper.borderedRectPx(
-                this, Color.argb(220, 16, 20, 31), UiHelper.ACCENT, 1, 20));
+                this, Color.argb(92, 12, 16, 28), UiHelper.ACCENT, 1, 20));
         FrameLayout.LayoutParams ulLp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
@@ -2905,7 +2905,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         iptvLoadingBox.setOrientation(LinearLayout.HORIZONTAL);
         iptvLoadingBox.setGravity(Gravity.CENTER_VERTICAL);
         iptvLoadingBox.setBackground(UiHelper.borderedRectPx(
-                this, Color.argb(230, 8, 12, 22), UiHelper.ACCENT, 1, 20));
+                this, Color.argb(104, 8, 12, 22), UiHelper.ACCENT, 1, 20));
         iptvLoadingBox.setPadding(UiHelper.dp(this, 16), UiHelper.dp(this, 10),
                 UiHelper.dp(this, 18), UiHelper.dp(this, 10));
         iptvLoadingBox.setElevation(UiHelper.dp(this, 8));
@@ -4993,7 +4993,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         lp.leftMargin = UiHelper.dp(this, 4);
         tv.setLayoutParams(lp);
         tv.setBackground(UiHelper.borderedRectPx(
-                this, Color.argb(150, 16, 24, 42), UiHelper.withAlpha(tintColor, 115), 1, 16));
+                this, Color.argb(62, 12, 18, 32), UiHelper.withAlpha(tintColor, 118), 1, 16));
         setButtonGlyph(tv, glyph, 16, tintColor);
         UiHelper.attachTvFocusHighlight(tv, 16);
         return tv;
@@ -5007,16 +5007,16 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         if (primaryOrb) {
             GradientDrawable orb = new GradientDrawable(
                     GradientDrawable.Orientation.TL_BR,
-                    new int[]{UiHelper.ACCENT, Color.parseColor("#6366F1")});
+                    new int[]{UiHelper.withAlpha(UiHelper.ACCENT, 210), Color.argb(210, 99, 102, 241)});
             orb.setCornerRadius(UiHelper.dp(this, sizeDp / 2));
-            orb.setStroke(UiHelper.dp(this, 2), Color.argb(185, 255, 255, 255));
+            orb.setStroke(UiHelper.dp(this, 2), Color.argb(190, 255, 255, 255));
             tv.setBackground(orb);
-            tv.setElevation(UiHelper.dp(this, 8));
+            tv.setElevation(UiHelper.dp(this, 6));
             setButtonGlyph(tv, glyph, 26, Color.BLACK);
         } else {
             tv.setBackground(UiHelper.borderedRectPx(
-                    this, Color.argb(175, 16, 22, 38), Color.argb(115, 255, 255, 255), 1, sizeDp / 2));
-            tv.setElevation(UiHelper.dp(this, 4));
+                    this, Color.argb(68, 12, 16, 28), Color.argb(115, 255, 255, 255), 1, sizeDp / 2));
+            tv.setElevation(UiHelper.dp(this, 3));
             setButtonGlyph(tv, glyph, 22, Color.WHITE);
         }
         UiHelper.attachTvFocusHighlight(tv, sizeDp / 2);
@@ -5033,7 +5033,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         tv.setCompoundDrawablePadding(UiHelper.dp(this, 1));
         tv.setPadding(0, UiHelper.dp(this, 5), 0, UiHelper.dp(this, 5));
         tv.setBackground(UiHelper.borderedRectPx(
-                this, Color.argb(175, 16, 22, 38), Color.argb(110, 255, 255, 255), 1, sizeDp / 2));
+                this, Color.argb(68, 12, 16, 28), Color.argb(110, 255, 255, 255), 1, sizeDp / 2));
         tv.setLayoutParams(new LinearLayout.LayoutParams(
                 UiHelper.dp(this, sizeDp), UiHelper.dp(this, sizeDp)));
         Drawable g = new PlayerGlyphDrawable(this, glyph, 16, Color.parseColor("#7DD3FC"));
@@ -5093,7 +5093,7 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             tv.setPadding(0, UiHelper.dp(this, 12), 0, 0);
             tv.setCompoundDrawablePadding(0);
             tv.setBackground(UiHelper.borderedRectPx(
-                    this, Color.argb(128, 12, 18, 32), Color.argb(54, 255, 255, 255), 1, 21));
+                    this, Color.argb(56, 10, 14, 24), Color.argb(72, 255, 255, 255), 1, 21));
             Drawable g = new PlayerGlyphDrawable(this, glyph, 17, Color.parseColor("#E2E8F0"));
             g.setBounds(0, 0, g.getIntrinsicWidth(), g.getIntrinsicHeight());
             tv.setCompoundDrawables(null, g, null, null);
@@ -5115,8 +5115,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             lp.rightMargin = UiHelper.dp(this, 3);
             tv.setLayoutParams(lp);
             tv.setBackground(UiHelper.borderedRectPx(
-                    this, Color.argb(128, 12, 18, 32),
-                    UiHelper.withAlpha(tintColor, 76), 1, 18));
+                    this, Color.argb(56, 10, 14, 24),
+                    UiHelper.withAlpha(tintColor, 86), 1, 18));
             Drawable g = new PlayerGlyphDrawable(this, glyph, 15, tintColor);
             g.setBounds(0, 0, g.getIntrinsicWidth(), g.getIntrinsicHeight());
             tv.setCompoundDrawables(null, g, null, null);
@@ -5191,8 +5191,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
                 UiHelper.dp(this, iconOnly ? 6 : 9), UiHelper.dp(this, 4));
         tv.setBackground(UiHelper.borderedRectPx(
                 this,
-                Color.argb(iconOnly ? 132 : 128, 12, 18, 32),
-                Color.argb(iconOnly ? 90 : 66, 203, 213, 225), 1, iconOnly ? 17 : 15));
+                Color.argb(iconOnly ? 72 : 64, 10, 14, 24),
+                Color.argb(iconOnly ? 96 : 82, 226, 232, 240), 1, iconOnly ? 17 : 15));
         tv.setFocusable(true);
         UiHelper.attachTvFocusHighlight(tv, iconOnly ? 17 : 15);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -5288,88 +5288,162 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         }
     }
 
-    /** 5-row advanced function panel docked right beside CC in the bottom bar. */
+    /** Translucent frosted-glass 5-row Advanced Player Functions panel for Offline Video & IPTV. */
     private void showAdvancedToolsSheet() {
+        final android.app.Dialog dlg = new android.app.Dialog(this);
+        dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        int pad = UiHelper.dp(this, 12);
+        card.setPadding(pad, UiHelper.dp(this, 10), pad, UiHelper.dp(this, 10));
+        GradientDrawable glassBg = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.argb(118, 10, 14, 24), Color.argb(148, 6, 9, 16)});
+        glassBg.setCornerRadius(UiHelper.dp(this, 20));
+        glassBg.setStroke(UiHelper.dp(this, 1), Color.argb(88, 255, 255, 255));
+        card.setBackground(glassBg);
+
+        // Compact header with title + close button
+        LinearLayout hdr = new LinearLayout(this);
+        hdr.setOrientation(LinearLayout.HORIZONTAL);
+        hdr.setGravity(Gravity.CENTER_VERTICAL);
+        hdr.setPadding(UiHelper.dp(this, 2), 0, UiHelper.dp(this, 2), UiHelper.dp(this, 6));
+        TextView title = new TextView(this);
+        title.setText(isCurrentIptvStream() ? "⚙ Live TV & Player Tools" : "⚙ Advanced Player Functions");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(14.5f);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        hdr.addView(title);
+        TextView closeBtn = new TextView(this);
+        closeBtn.setText("Done");
+        closeBtn.setTextColor(UiHelper.ACCENT);
+        closeBtn.setTextSize(12.5f);
+        closeBtn.setTypeface(null, Typeface.BOLD);
+        closeBtn.setPadding(UiHelper.dp(this, 12), UiHelper.dp(this, 4),
+                UiHelper.dp(this, 12), UiHelper.dp(this, 4));
+        closeBtn.setBackground(UiHelper.borderedRectPx(
+                this, Color.argb(54, 255, 255, 255), UiHelper.withAlpha(UiHelper.ACCENT, 120), 1, 14));
+        closeBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { dlg.dismiss(); }
+        });
+        hdr.addView(closeBtn);
+        card.addView(hdr);
+
         ScrollView scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        int pad = UiHelper.dp(this, 12);
-        root.setPadding(pad, pad, pad, pad);
-        root.setBackground(UiHelper.borderedRectPx(
-                this, UiHelper.BG_MODAL, UiHelper.withAlpha(UiHelper.ACCENT, 130), 1, 18));
 
+        final boolean iptv = isCurrentIptvStream();
         String[][] rows = {
                 {"Fit/Crop", "Zoom", "Mirror", "Rotate", "Lock", "PiP"},
-                {"Speed", "A-B Loop", "Frame Step", "Bookmarks", "Intro Skip", "Sleep"},
-                {"Audio", "Voice Clear", "CC", "+Subtitle", "Sub Sync", "Audio Only"},
-                {"Enhance HD", "Quality", "Decoder", "Snapshot", "Stats", "Blackout"},
-                {"Sound Lab", "Cast", "Party", "Queue", "Favourite", "Channels"}
+                {"Speed", "A-B Loop", "Frame Step", "Bookmarks", "Intro +85s", "Sleep", "Repeat"},
+                {"Audio", "Voice Clear", "Vol Boost", "CC", "+Subtitle", "Sub Sync", "Audio Only"},
+                {"Enhance HD", "Quality", "Decoder", "Snapshot", "Stats", "Blackout", "Sound Lab"},
+                iptv
+                        ? new String[]{"Channels", "Prev Ch", "Next Ch", "Reload", "Fav Ch", "Similar", "Cast", "Party"}
+                        : new String[]{"Sound Lab", "Cast", "Party", "Queue", "Favourite", "Brightness", "Channels"}
         };
-        View.OnClickListener[] actions = {
-                new View.OnClickListener() { @Override public void onClick(View v) { showAspectDialog(); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { showZoomMirrorDialog(); } },
+        View.OnClickListener[] baseActions = {
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); showAspectDialog(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); showZoomMirrorDialog(); } },
                 new View.OnClickListener() { @Override public void onClick(View v) {
+                    dlg.dismiss();
                     videoMirrored = !videoMirrored; applyVideoTransform();
                     showHud(videoMirrored ? "🪞 Mirror ON" : "Mirror Normal");
                 } },
-                new View.OnClickListener() { @Override public void onClick(View v) { cycleOrientation(); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { setScreenLocked(true); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { enterVideoPipMode(); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { showVideoSpeedSheet(); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { handleAbLoopTap(); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { showJumpAndFrameDialog(); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { showBookmarksDialog(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); cycleOrientation(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); setScreenLocked(true); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); enterVideoPipMode(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); showVideoSpeedSheet(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); handleAbLoopTap(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); showJumpAndFrameDialog(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); showBookmarksDialog(); } },
                 new View.OnClickListener() { @Override public void onClick(View v) {
-                    if (quickIntroSkipChipTv != null) quickIntroSkipChipTv.performClick();
-                    else showHud("⏭ Intro skip not available for this stream");
+                    dlg.dismiss();
+                    seekBy(85_000);
+                    showHud("⏭ Skipped Intro (+85s)");
                 } },
-                new View.OnClickListener() { @Override public void onClick(View v) { showSleepTimerDialog(); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { showAudioAndSubtitleDialog(); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { toggleVoiceClearPreset(); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { showSubtitleTrackDialog(); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { openSubtitlePicker(); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { showSyncDelayDialog(); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { switchVideoToAudioOnly(); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { showVideoEnhanceOverlay(); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { showVideoQualityDialog(); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { cycleDecoderMode(); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { captureVideoFrame(); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { showVideoMediaStatsDialog(); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { enableBlackoutMode(); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { showAtmosOverlay(); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { showCastDialog(); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { showPartyDialog(); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { showQueueOverlay(); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { toggleCurrentFavourite(); } },
-                new View.OnClickListener() { @Override public void onClick(View v) { showLiveChannelBrowserDialog(); } }
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); showSleepTimerDialog(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); cycleRepeatMode(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); showAudioAndSubtitleDialog(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); toggleVoiceClearPreset(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); showVolumeBoosterDialog(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); showSubtitleTrackDialog(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); openSubtitlePicker(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); showSyncDelayDialog(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); switchVideoToAudioOnly(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); showVideoEnhanceOverlay(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); showVideoQualityDialog(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); cycleDecoderMode(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); captureVideoFrame(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); showVideoMediaStatsDialog(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); enableBlackoutMode(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); showAtmosOverlay(); } }
         };
+        View.OnClickListener[] row5Actions = iptv ? new View.OnClickListener[]{
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); showLiveChannelBrowserDialog(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); playPrev(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); playNext(true); } },
+                new View.OnClickListener() { @Override public void onClick(View v) {
+                    dlg.dismiss();
+                    showHud("🔄 Reconnecting stream…");
+                    playAtIndex(currentIndex);
+                } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); toggleCurrentIptvFav(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); showSimilarChannelsSheet(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); showCastDialog(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); showPartyDialog(); } }
+        } : new View.OnClickListener[]{
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); showAtmosOverlay(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); showCastDialog(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); showPartyDialog(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); showQueueOverlay(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); toggleCurrentFavourite(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); toggleAutoBrightness(); } },
+                new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); showLiveChannelBrowserDialog(); } }
+        };
+
         int idx = 0;
-        String[] rowTitles = {"Display & View", "Playback Tools", "Audio & Subtitles", "Picture & Sound", "Share & More"};
+        String[] rowTitles = {"Display & View", "Playback Tools", "Audio & Subtitles", "Picture & Sound",
+                iptv ? "IPTV & Share" : "Share & More"};
         for (int r = 0; r < rows.length; r++) {
             TextView h = new TextView(this);
             h.setText((r + 1) + ". " + rowTitles[r]);
             h.setTextColor(UiHelper.ACCENT);
-            h.setTextSize(10.5f);
+            h.setTextSize(10f);
             h.setTypeface(null, Typeface.BOLD);
-            h.setPadding(UiHelper.dp(this, 2), UiHelper.dp(this, r == 0 ? 0 : 9), 0, UiHelper.dp(this, 5));
+            h.setPadding(UiHelper.dp(this, 2), UiHelper.dp(this, r == 0 ? 0 : 6), 0, UiHelper.dp(this, 3));
             root.addView(h);
 
             HorizontalScrollView hs = new HorizontalScrollView(this);
             hs.setHorizontalScrollBarEnabled(false);
             LinearLayout strip = new LinearLayout(this);
             strip.setOrientation(LinearLayout.HORIZONTAL);
-            for (String label : rows[r]) {
-                strip.addView(makeKmpChip(label, actions[idx++]));
+            for (int c = 0; c < rows[r].length; c++) {
+                View.OnClickListener cl = (r == 4) ? row5Actions[c] : baseActions[idx++];
+                TextView chip = makeKmpChip(rows[r][c], cl);
+                chip.setBackground(UiHelper.borderedRectPx(
+                        this, Color.argb(66, 16, 22, 36), Color.argb(92, 255, 255, 255), 1, 14));
+                strip.addView(chip);
             }
             hs.addView(strip);
             root.addView(hs);
         }
         scroll.addView(root);
-        new android.app.AlertDialog.Builder(this)
-                .setTitle("⚙ Advanced Player Functions")
-                .setView(scroll)
-                .setPositiveButton("Done", null)
-                .show();
+        card.addView(scroll);
+        dlg.setContentView(card);
+        android.view.Window w = dlg.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            w.setDimAmount(0.22f);
+            int screenW = getResources().getDisplayMetrics().widthPixels;
+            int maxW = Math.min(screenW - UiHelper.dp(this, 36), UiHelper.dp(this, 680));
+            w.setLayout(maxW, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        dlg.show();
     }
 
     /** Watch Party room controls (Wi-Fi LAN + 6-digit online room) via PartySyncManager. */
@@ -5916,15 +5990,13 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
         }
         eng.applySpeakerBalance(activePlayer());
         if (atmosBadgeTv != null && on) {
-            atmosBadgeTv.setTextColor(Color.parseColor("#0A0A0D"));
-            android.graphics.drawable.GradientDrawable onBg = new android.graphics.drawable.GradientDrawable();
-            onBg.setColor(Color.argb(236, 241, 245, 249));
-            onBg.setCornerRadius(UiHelper.dp(this, 14));
-            atmosBadgeTv.setBackground(UiHelper.wrapRipple(this, onBg, 14));
+            atmosBadgeTv.setTextColor(Color.WHITE);
+            atmosBadgeTv.setBackground(UiHelper.borderedRectPx(
+                    this, Color.argb(68, 56, 189, 248), Color.argb(140, 125, 211, 252), 1, 14));
         } else if (atmosBadgeTv != null) {
             atmosBadgeTv.setTextColor(Color.parseColor("#CBD5E1"));
             atmosBadgeTv.setBackground(UiHelper.borderedRectPx(
-                    this, Color.argb(180, 20, 21, 26), Color.argb(46, 255, 255, 255), 1, 14));
+                    this, Color.argb(56, 20, 21, 26), Color.argb(56, 255, 255, 255), 1, 14));
         }
 
         int step = settings.getSeekStepSec();
@@ -6170,8 +6242,8 @@ public class PlayerActivity extends Activity implements TextureView.SurfaceTextu
             topBar.setBackground(new GradientDrawable(
                     GradientDrawable.Orientation.TOP_BOTTOM,
                     audio
-                            ? new int[]{Color.argb(115, 0, 0, 0), Color.TRANSPARENT}
-                            : new int[]{Color.argb(235, 6, 8, 14), Color.argb(140, 6, 8, 14), Color.TRANSPARENT}));
+                            ? new int[]{Color.argb(58, 0, 0, 0), Color.TRANSPARENT}
+                            : new int[]{Color.argb(56, 0, 0, 0), Color.argb(14, 0, 0, 0), Color.TRANSPARENT}));
         }
         if (topBarTitleBox != null) topBarTitleBox.setVisibility(audio ? View.GONE : View.VISIBLE);
         if (topBarMusicSpacer != null) topBarMusicSpacer.setVisibility(audio ? View.VISIBLE : View.GONE);

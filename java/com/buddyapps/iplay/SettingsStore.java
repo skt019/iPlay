@@ -426,10 +426,22 @@ public class SettingsStore {
 
     public java.util.List<String> getBottomNavOrder() {
         java.util.List<String> order = readStringList("bottom_nav_order");
-        String[] defaults = {"Recent", "Folders", "Music", "Playlists", "IPTV", "All", "Radio"};
+        String[] defaults = {"Recent", "Folders", "Music", "Playlists", "All", "IPTV", "Radio"};
         java.util.LinkedHashSet<String> clean = new java.util.LinkedHashSet<>();
         if (order != null) for (String s : order) if (s != null && !s.trim().isEmpty()) clean.add(s.trim());
         for (String s : defaults) clean.add(s);
+        // One-time layout upgrade: place IPTV at the end, right before Radio.
+        if (!prefs.getBoolean("bottom_nav_iptv_before_radio_v1", false)) {
+            java.util.ArrayList<String> migrated = new java.util.ArrayList<>(clean);
+            migrated.remove("IPTV");
+            int radioIdx = migrated.indexOf("Radio");
+            if (radioIdx >= 0) migrated.add(radioIdx, "IPTV");
+            else migrated.add("IPTV");
+            clean.clear();
+            clean.addAll(migrated);
+            writeStringList("bottom_nav_order", migrated);
+            prefs.edit().putBoolean("bottom_nav_iptv_before_radio_v1", true).apply();
+        }
         java.util.List<String> filtered = new java.util.ArrayList<>();
         for (String s : clean) {
             if ("IPTV".equals(s) && !isIptvTabVisible()) continue;

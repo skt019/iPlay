@@ -239,7 +239,8 @@ public final class UpdateChecker {
                     String dl = a.optString("browser_download_url", "");
                     if (!lower.endsWith(".apk") || lower.contains("lite") || !dl.startsWith("https://")) continue;
                     long sz = a.optLong("size", 0L);
-                    boolean looksTv = lower.contains("-tv") || lower.contains("_tv");
+                    boolean looksTv = lower.contains("-tv") || lower.contains("_tv")
+                            || lower.contains(".tv") || lower.contains("iplaytv");
                     if (looksTv) {
                         if (tvUrl == null) {
                             tvUrl = dl;
@@ -346,8 +347,10 @@ public final class UpdateChecker {
                 ? String.format("%.1f MB", info.sizeBytes / (1024f * 1024f))
                 : "GitHub APK";
         String editionLabel = info.isTvBuild ? "iPlay TV APK" : "iPlay Pro APK";
+        String apkFile = (info.apkName != null && !info.apkName.isEmpty()) ? (" (" + info.apkName + ")") : "";
         TextView sub = new TextView(activity);
-        sub.setText("Installed: v" + localVer + "  •  " + editionLabel + ": " + sizeStr);
+        sub.setText("Installed: v" + localVer + "  •  " + editionLabel + apkFile + ": " + sizeStr
+                + "\nTip: If Android reports a signature conflict, uninstall the older build signed with a different key first.");
         sub.setTextColor(UiHelper.TEXT_SECONDARY);
         sub.setTextSize(12);
         LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
@@ -427,11 +430,18 @@ public final class UpdateChecker {
         // or installs APKs itself (that is what triggered the repeated "install unknown
         // apps / Play Protect" prompts). The browser or Obtainium handles the download and
         // Android shows its normal one-time confirmation for a sideloaded APK.
+        if (info.apkUrl == null || info.apkUrl.isEmpty()) {
+            Toast.makeText(activity,
+                    "Matching " + (info.isTvBuild ? "iPlay TV" : "iPlay Pro")
+                            + " APK not available in this release yet.",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
         Toast.makeText(activity,
-                "Downloading " + (info.isTvBuild ? "iPlay TV v" : "iPlay Pro v") + info.versionName + "…",
+                "Downloading " + (info.isTvBuild ? "iPlay TV v" : "iPlay Pro v") + info.versionName
+                        + (info.apkName != null && !info.apkName.isEmpty() ? " (" + info.apkName + ")" : "") + "…",
                 Toast.LENGTH_SHORT).show();
-        String target = (info.apkUrl != null && !info.apkUrl.isEmpty()) ? info.apkUrl : info.htmlUrl;
-        openInBrowser(activity, target);
+        openInBrowser(activity, info.apkUrl);
     }
 
     private static void openInBrowser(Activity activity, String url) {

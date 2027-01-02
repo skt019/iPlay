@@ -341,7 +341,6 @@ public class MainActivity extends Activity {
         UiHelper.applyTheme(this);
         buildUi();
         UiHelper.enableFullDisplayWindow(this);
-        iptvStore.warmCacheAsync();
         if (hasAnyMediaPermission() || activeTab == TAB_IPTV || activeTab == TAB_RADIO) {
             permissionBox.setVisibility(View.GONE);
             listView.setVisibility(View.VISIBLE);
@@ -350,14 +349,25 @@ public class MainActivity extends Activity {
             isLibraryScanning = true;
             updateScanOverlayVisibility();
             reloadLibraryAsync(false);
-            bgExecutor.execute(new Runnable() {
+            // Defer secondary folder/IPTV warmups until after first frame paints for faster startup
+            mainHandler.postDelayed(new Runnable() {
                 @Override public void run() {
-                    MediaRepository.scanCommonFolders(MainActivity.this, new Runnable() {
-                        @Override public void run() { reloadLibraryAsync(false); }
+                    if (isFinishing() || isDestroyed()) return;
+                    bgExecutor.execute(new Runnable() {
+                        @Override public void run() {
+                            MediaRepository.scanCommonFolders(MainActivity.this, new Runnable() {
+                                @Override public void run() { reloadLibraryAsync(false); }
+                            });
+                        }
                     });
                 }
-            });
+            }, 520);
         }
+        mainHandler.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (!isFinishing() && !isDestroyed()) iptvStore.warmCacheAsync();
+            }
+        }, 380);
         if (welcomeOverlay == null) {
             onWelcomeFinished();
         }
@@ -683,8 +693,8 @@ public class MainActivity extends Activity {
             visibleNavTabs.add(TAB_FOLDERS);
             visibleNavTabs.add(TAB_MUSIC);
             visibleNavTabs.add(TAB_PLAYLISTS);
-            if (settings.isIptvTabVisible()) visibleNavTabs.add(TAB_IPTV);
             visibleNavTabs.add(TAB_ALL);
+            if (settings.isIptvTabVisible()) visibleNavTabs.add(TAB_IPTV);
             if (settings.isRadioTabVisible()) visibleNavTabs.add(TAB_RADIO);
         }
         bottomNavSignature = settings.getBottomNavOrder().toString()
